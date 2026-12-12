@@ -4,11 +4,24 @@ import ThermalCore
 @MainActor final class LiveReadings:ObservableObject {
     private(set) var snapshot:Snapshot?
     private(set) var telemetry:SystemTelemetry?
-    func update(_ value:Snapshot,publish:Bool) {
-        if publish {objectWillChange.send()};snapshot=value
+    private(set) var network:NetworkSpeed?
+    func update(_ value:Snapshot,network:NetworkSpeed?=nil,publish:Bool) {
+        if publish {objectWillChange.send()};snapshot=value;self.network=network
     }
     func update(_ value:SystemTelemetry,publish:Bool) {
         if publish {objectWillChange.send()};telemetry=value
+    }
+    func value(_ kind:MetricKind)->Double? {
+        if let sensor=kind.sensor {return snapshot?.temperature(sensor)}
+        switch kind {
+        case .cpuUsage:return snapshot?.cpuUsage.flatMap{$0<=100 ? $0:nil}
+        case .download:return network?.download
+        case .upload:return network?.upload
+        case .memory:return telemetry?.memoryPercent.flatMap{$0<=100 ? $0:nil}
+        case .battery:return telemetry?.batteryPercent.flatMap{$0<=100 ? $0:nil}
+        case .fan:return snapshot?.fans.compactMap(\.rpm).max()
+        default:return nil
+        }
     }
     func resumeVisualUpdates(){objectWillChange.send()}
 }
@@ -43,13 +56,6 @@ struct MenuLivePreview:View {
         }.frame(height:32).appBackground(.primary.opacity(0.035),in:RoundedRectangle(cornerRadius:8))
     }
     func value(_ metric:MenuMetric)->String {
-        switch metric {
-        case .cpu:return valueText(readings.snapshot?.cpuUsage)+"%"
-        case .temperature:return valueText(readings.snapshot?.cpuTemperature)+"°"
-        case .gpu:return valueText(readings.snapshot?.temperature(.gpu))+"°"
-        case .battery:return valueText(readings.telemetry?.batteryPercent)+"%"
-        case .fan:return valueText(readings.snapshot?.fans.compactMap(\.rpm).max())+" rpm"
-        case .tokens,.tokenQuota:return "—"
-        }
+        metric.value(readings)+(metric == .fan ? " rpm":"")
     }
 }

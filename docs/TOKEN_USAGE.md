@@ -1,10 +1,12 @@
 # Local agent usage
 
-Usage statistics has separate Electricity and Token tabs. Day/week/month/year ranges use the system time zone. The homepage keeps a compact summary card.
+Token usage and Electricity usage have separate sidebar entries and independent dates. Day, week, month and year ranges use the system time zone. Token usage opens on the current month by default. The home card opens today, and the menu bar summary opens the period and agent of the first pinned usage component.
+
+The calendar shows the current week and the previous 17 weeks for the selected agent. Colors reflect daily totals relative to the highest day in that grid. Dates before the first record and future dates are inactive. Click a day to view its hourly breakdown. The latest allowance report stays independent of the history selection.
 
 ## Engine and coverage
 
-Starting in 1.18.16, ShowMac directly bundles the MIT-licensed [Tokscale core](https://github.com/junhoyeo/tokscale), pinned at `82613d2f5e96654ce3729892afbb0025979f1c75`. Its complete 60-client registry is exposed in the tool filter and searchable source list. No Node, Python, Rust installation, account login or API key is required on the user's Mac.
+Starting in 1.18.16, ShowMac directly bundles the MIT-licensed [Tokscale core](https://github.com/junhoyeo/tokscale), pinned at `82613d2f5e96654ce3729892afbb0025979f1c75`. The source sheet lists all 60 supported clients. The agent filter lists clients with recorded usage. No Node, Python, Rust installation, account login or API key is required on the user's Mac.
 
 Sources include Codex, Claude Code, Cursor, Gemini, OpenCode, Cline, Roo Code, Kilo Code, Kiro, Zed, Trae, Warp, GitHub Copilot, OpenClaw, Kimi, Qwen and the other clients listed in [the complete source catalog](AGENT-USAGE.md). ShowMac uses upstream parsers and deduplication directly rather than maintaining a second hand-written implementation.
 
@@ -14,9 +16,9 @@ Some upstream adapters (for example Kiro and Freebuff) estimate tokens from loca
 
 ## Counting and source controls
 
-The bridge uses `parse_local_unified_messages_with_pricing_uncached(..., None)` with all 60 clients selected explicitly, including Cursor. Upstream handles fork/mirror/stream deduplication. It does not combine two parsers for the same source. Input includes upstream input, cache read and cache write; output includes upstream output and reasoning. Total is input plus output, with cache/reasoning already included once. Unknown/partial data remains subject to upstream coverage.
+The bridge uses `parse_local_unified_messages_with_pricing_uncached(..., None)` with all 60 clients selected explicitly, including Cursor. Upstream handles fork/mirror/stream deduplication. It does not combine two parsers for the same source. Input includes upstream input, cache read and cache write; output includes upstream output and reasoning. Total includes input, output and any unclassified tokens. Cache and reasoning tokens count once. Unknown/partial data remains subject to upstream coverage.
 
-Expand **Sources and counting method** to pause scans, search clients, display all supported sources, restore defaults, or add a custom data folder where supported by the upstream scanner. Custom folders supplement default discovery. Kilo CLI, Crush and Goose keep upstream automatic discovery because its extra-directory scanner excludes those clients. GUI apps may not inherit shell environment variables; use the folder picker where available.
+Click the sliders button at the top right to open **Sources and counting method**. From there you can pause scans, search clients, display all supported sources, restore defaults, or add a custom data folder where supported by the upstream scanner. Custom folders supplement default discovery. Kilo CLI, Crush and Goose keep upstream automatic discovery because its extra-directory scanner excludes those clients. GUI apps may not inherit shell environment variables; use the folder picker where available.
 
 ## Storage and performance
 
@@ -48,8 +50,8 @@ The summary card shows recorded cache-read tokens / input tokens for the selecte
 
 ## Agent statistics
 
-Use the Agent selector to filter agents with locally recorded usage, or click an Agent statistics row. Click the selected row again to show all agents. Cards, trends, models and agent rows share the selected date range and agent filter. Sort the list by total tokens, input, output, cache hit rate or name, then use the arrow button to reverse the direction. Missing cache hit rates remain last; all model records for one agent are combined before the rate is calculated. The list scrolls to expose every recorded agent, without a top-six cutoff. All 60 supported source adapters remain available in data sources.
+Use the Agent selector to filter agents with locally recorded usage, or click an agent row in Breakdown. Click the selected row again to show all agents. Cards, trends, models and agent rows share the selected date range and agent filter. Sort the list by total tokens, input, output, cache hit rate or name, then use the arrow button to reverse the direction. Missing cache hit rates remain last; all model records for one agent are combined before the rate is calculated. The list scrolls to expose every recorded agent, without a top-six cutoff. All 60 supported source adapters remain available in data sources.
 
 ## Model total display
 
-By model uses the shared localized compact formatter, matching summary cards and agent rows: English K/M/B from 1,000; Chinese 万 / 百万 / 千万 / 亿 / 万亿 from 10,000, with Traditional Chinese equivalents where selected. Hover a model total to inspect its exact localized count; accessibility also retains the exact count. Raw records and exports are unchanged.
+The model chart groups identical model names across agents. With more than four groups, the chart shows the top three and combines the remainder. The sortable Models table keeps each agent and model pair separate. It shares the summary’s compact units, using English K/M/B from 1,000 and Chinese 万 / 百万 / 千万 / 亿 / 万亿 from 10,000 with Traditional Chinese equivalents where selected. Hover a model total to inspect its exact localized count; accessibility also retains the exact count. Raw records and exports are unchanged.

@@ -32,6 +32,43 @@ import ThermalCore
             try require(model.statusPanel.cards.count==4 && Set(model.statusPanel.cards.map(\.id)).count==4,"Default cards missing/duplicated")
             try require(StatusCardSource.metric(.memory).value(model.readings)==50 && StatusCardSource.metric(.battery).value(model.readings)==65,"Telemetry cards reused CPU usage")
             try require(StatusCardSource.metric(.cpuUsage).value(model.readings)==0 && StatusCardSource.metric(.fan).value(model.readings)==0,"Zero reading became unavailable")
+            let download=StatusCardSource.metric(.download),upload=StatusCardSource.metric(.upload)
+            let original=model.statusPanel
+            try require(model.addStatusCard(download) && model.addStatusCard(upload),"Network cards failed to insert")
+            let networkSettings=StatusPanelConfiguration.decode(try JSONEncoder().encode(model.statusPanel))
+            try require(networkSettings==model.statusPanel && download.destination=="download" && upload.destination=="upload","Network card settings or navigation lost")
+            model.statusPanel=original
+            let speed=NetworkSpeed(download:6_200_000,upload:384_000)
+            var widths=Set<CGFloat>(),pairedWidths=Set<CGFloat>()
+            for (seconds,rate) in [(0.0,speed),(5,nil),(10,NetworkSpeed(download:0,upload:1_500_000_000))] {
+                let reading=sample(seconds)
+                model.readings.update(reading,network:rate,publish:false)
+                model.metricHistory.record(reading,telemetry:nil,network:rate,publish:false)
+                let down=MenuBarAppearanceRenderer.tile(component:.template(metric:.download,style:.iconValue),model:model)
+                let up=MenuBarAppearanceRenderer.tile(component:.template(metric:.upload,style:.value),model:model)
+                try require(down.number==rate?.download && up.number==rate?.upload,"Transfer directions or unavailable rates were mixed")
+                try require(down.value==download.displayText(download.value(model.readings)) && up.value=="↑"+upload.displayText(upload.value(model.readings)),"Menu and popover speed labels differ")
+                let image=MenuBarAppearanceRenderer.image(tiles:[down,up],ending:reading.date,spacing:4,graphWidth:44,background:false)
+                widths.insert(image.size.width)
+                try require(image.tiffRepresentation != nil && image.accessibilityDescription?.contains(up.value)==true,"Missing network menu image or accessible value")
+                let pair=MenuBarAppearanceRenderer.tile(component:.template(metric:.network,style:.stacked),model:model)
+                let expectedUp=upload.displayText(rate?.upload),expectedDown=download.displayText(rate?.download)
+                try require(pair.networkRates?.upload==expectedUp && pair.networkRates?.download==expectedDown && pair.warningKind==nil && pair.points.isEmpty,"Combined speeds used the wrong direction, history or warning")
+                let paired=MenuBarAppearanceRenderer.image(tiles:[pair],ending:reading.date,spacing:4,graphWidth:44,background:false)
+                pairedWidths.insert(paired.size.width)
+                try require(paired.isTemplate && paired.size.height==22 && paired.size.width<image.size.width && paired.accessibilityDescription==L("上传速度")+" "+expectedUp+", "+L("下载速度")+" "+expectedDown,"Combined speeds lost a direction, compact layout or template tint")
+                guard let data=paired.tiffRepresentation,let pixels=NSBitmapImageRep(data:data) else{throw ScopeError.message("Combined speeds failed to draw")}
+                for half in 0..<2 {
+                    let rows=(pixels.pixelsHigh*half/2)..<(pixels.pixelsHigh*(half+1)/2)
+                    let visible=rows.contains{y in (pixels.pixelsWide/3..<pixels.pixelsWide).contains{x in (pixels.colorAt(x:x,y:y)?.alphaComponent ?? 0)>0.2}}
+                    try require(visible,"One row of the combined menu item is empty")
+                }
+            }
+            try require(widths.count==1 && pairedWidths.count==1,"Network menu items moved during unit changes")
+            try require(download.displayText(nil)=="—" && upload.displayText(0)=="0 B/s" && upload.displayText(0.3)=="<1 B/s","Unknown, idle and small rates must remain distinct")
+            try require(download.displayText(speed.download)=="6.20 MB/s" && upload.displayText(speed.upload)=="384 KB/s" && download.displayText(999_999)=="1.00 MB/s" && upload.displayText(1_500_000_000)=="1.50 GB/s","Network unit conversion or rounding failed")
+            let downloads=download.points(model,minutes:2)
+            try require(downloads.map(\.value)==[speed.download,nil,0] && downloads.first?.segment != downloads.last?.segment && upload.points(model,minutes:2).first?.value==speed.upload,"Network history crossed a gap or reused the other direction")
             let power=StatusCardSource.sensor(MenuSensorReference(key:"PSTR",kind:.power)),current=StatusCardSource.sensor(MenuSensorReference(key:"ID0R",kind:.current))
             try require(model.addStatusCard(power) && model.addStatusCard(current),"Actual sensor could not be added")
             try require(!model.addStatusCard(power) && !model.addStatusCard(.sensor(MenuSensorReference(key:"NOPE",kind:.power))),"Duplicate/unavailable sensor accepted")
@@ -101,7 +138,7 @@ import ThermalCore
             model.statusPanel.showProcesses=false;model.statusPanel.showFanControls=false
             try require(StatusPanelConfiguration.decode(try JSONEncoder().encode(model.statusPanel))==model.statusPanel,"Section visibility lost on reload")
             try require(model.effectiveMenuComponents==menu && model.menuSpacing==spacing && before.isEqual(preferences()),"Popover editing changed the menu configuration or saved preferences during checks")
-            print("PASS: native drag commit/cancel isolation, reorder, independent Token visibility, legacy configuration, compact-card defaults, bounded configuration, stable sensor identity/order, all source kinds, telemetry vs CPU, zero/signed/missing values, units/precision, range/gap preservation, shared history retention/release, section visibility, reload and isolated preferences. No hardware writes.")
+            print("PASS: native drag commit/cancel isolation, reorder, independent Token visibility, legacy configuration, compact-card defaults, bounded configuration, stable sensor identity/order, network units, menu width and gaps, all source kinds, telemetry vs CPU, zero/signed/missing values, units/precision, range/gap preservation, shared history retention/release, section visibility, reload and isolated preferences. No hardware writes.")
         } catch {print("FAIL: "+error.localizedDescription);exit(1)}
     }
 }

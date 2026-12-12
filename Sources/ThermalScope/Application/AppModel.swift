@@ -216,6 +216,7 @@ struct TimelineEvent: Identifiable {
     var statusChanged: ((Snapshot)->Void)?
     private let queue=DispatchQueue(label:"local.thermalscope.sampler",qos:.utility)
     private let sampler=HardwareSampler()
+    private let networkSampler=NetworkSpeedSampler()
     private var timer:DispatchSourceTimer?
     private var lastLimit:Bool?
     private var lastTurbo:TurboState?
@@ -265,37 +266,39 @@ struct TimelineEvent: Identifiable {
     func schedule() {
         timer?.cancel()
         let source=DispatchSource.makeTimerSource(queue:queue)
-        let sampler=self.sampler
+        let sampler=self.sampler,networkSampler=self.networkSampler
         source.schedule(deadline:.now(),repeating:interval,leeway:.milliseconds(200))
         var telemetryTick=0
         source.setEventHandler { [weak self] in
             let sample=sampler.sample()
+            let network=networkSampler.sample()
             let telemetry=telemetryTick % 5 == 0 ? SystemTelemetry.read():nil
             telemetryTick+=1
             DispatchQueue.main.async {
                 if let telemetry {self?.receiveTelemetry(telemetry)}
-                self?.receive(sample)
+                self?.receive(sample,network:network)
             }
         }
         timer=source; source.resume()
     }
     func refresh(reset:Bool=false) {
         optimization.refresh()
-        let sampler=self.sampler
+        let sampler=self.sampler,networkSampler=self.networkSampler
         queue.async { [weak self] in
-            if reset { sampler.reset() }
+            if reset { sampler.reset();networkSampler.reset() }
             sampler.refreshTurbo()
             let s=sampler.sample()
-            DispatchQueue.main.async { self?.receive(s) }
+            let network=networkSampler.sample()
+            DispatchQueue.main.async { self?.receive(s,network:network) }
         }
     }
-    private func receive(_ incoming:Snapshot) {
+    private func receive(_ incoming:Snapshot,network:NetworkSpeed?) {
         let sample=fanPreview?.decorate(incoming) ?? incoming
         let previous=snapshot
         let stateChanged=previous==nil || previous?.turbo != sample.turbo || previous?.fans.map(\.manual) != sample.fans.map(\.manual) || previous?.smcAvailable != sample.smcAvailable
         if stateChanged {objectWillChange.send()}
-        readings.update(sample,publish:visualUpdatesEnabled)
-        metricHistory.record(sample,telemetry:telemetry,publish:visualUpdatesEnabled)
+        readings.update(sample,network:network,publish:visualUpdatesEnabled)
+        metricHistory.record(sample,telemetry:telemetry,network:network,publish:visualUpdatesEnabled)
         sensorHistory.record(sample,menuSensors:retainedSensorReferences,publish:visualUpdatesEnabled)
         if !isFanControlPreview {electricity.record(sample,telemetry:telemetry,publish:visualUpdatesEnabled)}
         widgetPublisher.record(sample,mode:coolingStatus,language:AppLocalization.shared.resolvedLanguage,history:metricHistory)

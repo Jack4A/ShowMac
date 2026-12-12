@@ -32,8 +32,8 @@
   "温度较高，风扇仍接近最低转速。当前由 macOS 控制，可选择“均衡”或“强劲”主动散热。": {
     "en": "Temperature is high while fans remain near minimum speed. macOS is in control; choose Balanced or Boost for active cooling."
   },
-  "系统自动由 macOS 调速，下方曲线尚未启用。": {
-    "en": "macOS controls fan speed in Auto. The curve below is not active."
+  "macOS 正在自动调速，自定义曲线未启用。": {
+    "en": "macOS controls fan speed automatically. The custom curve is inactive."
   },
   "应用接管期间启用高温保护；30 分钟后交回 macOS。": {
     "en": "Thermal protection applies while the app controls the fans. Control returns to macOS after 30 minutes."
@@ -6744,6 +6744,45 @@
   "用电历史保存失败，已保留原文件；请检查可用空间和目录权限。": {
     "en": "History could not be saved. The original file is preserved; check free space and folder permissions."
   },
+  "查看最近记录": {
+    "en": "View latest activity"
+  },
+  "Token 统计": {
+    "en": "Token usage"
+  },
+  "其他模型": {
+    "en": "Other models"
+  },
+  "活跃记录": {
+    "en": "Activity"
+  },
+  "近 %d 周": {
+    "en": "Last %d weeks"
+  },
+  "%d 天活跃": {
+    "en": "%d active days"
+  },
+  "少": {
+    "en": "Less"
+  },
+  "多": {
+    "en": "More"
+  },
+  "模型分布": {
+    "en": "Model mix"
+  },
+  "模型": {
+    "en": "Models"
+  },
+  "用量明细": {
+    "en": "Breakdown"
+  },
+  "Token 明细": {
+    "en": "Token details"
+  },
+  "模型排序": {
+    "en": "Sort models"
+  },
   "用电统计": {
     "en": "Electricity usage"
   },
@@ -7457,5 +7496,125 @@
   },
   "编辑卡片": {
     "en": "Edit cards"
+  },
+  "网速": {
+    "en": "Network speed",
+    "ja": "通信速度",
+    "ko": "네트워크 속도",
+    "de": "Netzwerkgeschwindigkeit",
+    "fr": "Débit réseau",
+    "es": "Velocidad de red"
+  },
+  "上传 + 下载": {
+    "en": "Upload + Download",
+    "ja": "送信 + 受信",
+    "ko": "송신 + 수신",
+    "de": "Upload + Download",
+    "fr": "Envoi + Réception",
+    "es": "Subida + Descarga"
+  },
+  "在状态栏合并显示上传和下载速度": {
+    "en": "Show upload and download speeds together in the menu bar",
+    "ja": "メニューバーに送受信速度をまとめて表示",
+    "ko": "메뉴 막대에 업로드 및 다운로드 속도 함께 표시",
+    "de": "Upload- und Downloadrate zusammen in der Menüleiste anzeigen",
+    "fr": "Regrouper les débits montant et descendant dans la barre des menus",
+    "es": "Mostrar ambas velocidades juntas en la barra de menús"
+  },
+  "下载速度": {
+    "en": "Download speed",
+    "ja": "ダウンロード速度",
+    "ko": "다운로드 속도",
+    "de": "Downloadrate",
+    "fr": "Débit descendant",
+    "es": "Velocidad de descarga"
+  },
+  "上传速度": {
+    "en": "Upload speed",
+    "ja": "アップロード速度",
+    "ko": "업로드 속도",
+    "de": "Uploadrate",
+    "fr": "Débit montant",
+    "es": "Velocidad de subida"
+  },
+  "下载": {
+    "en": "Download",
+    "ja": "受信",
+    "ko": "수신",
+    "de": "Download",
+    "fr": "Réception",
+    "es": "Descarga"
+  },
+  "上传": {
+    "en": "Upload",
+    "ja": "送信",
+    "ko": "송신",
+    "de": "Upload",
+    "fr": "Envoi",
+    "es": "Subida"
+  },
+  "当前最快的风扇": {
+    "en": "Fastest fan now",
+    "ja": "現在最速のファン",
+    "ko": "현재 가장 빠른 팬",
+    "de": "Schnellster Lüfter",
+    "fr": "Ventilateur le plus rapide",
+    "es": "Ventilador más rápido"
+  },
+  "最近 2 分钟": {
+    "en": "Last 2 minutes",
+    "ja": "過去2分間",
+    "ko": "지난 2분",
+    "de": "Letzte 2 Minuten",
+    "fr": "2 dernières minutes",
+    "es": "Últimos 2 minutos"
+  },
+  "等待有效的网络采样": {
+    "en": "Waiting for network samples",
+    "ja": "通信量を測定中",
+    "ko": "네트워크 측정 대기 중",
+    "de": "Warten auf Netzwerkdaten",
+    "fr": "En attente de mesures réseau",
+    "es": "Esperando mediciones de red"
+  },
+  "按采样间隔计算 Wi-Fi 和以太网的平均传输速度，包含局域网流量。": {
+    "en": "Average transfer rate over each sample interval across Wi-Fi and Ethernet, including local network traffic.",
+    "ja": "各測定間隔での Wi-Fi と Ethernet の平均転送速度です。ローカルネットワークの通信も含みます。",
+    "ko": "측정 간격별 Wi-Fi 및 이더넷의 평균 전송 속도이며 로컬 네트워크 트래픽이 포함됩니다.",
+    "de": "Mittlere Übertragungsrate je Messintervall über WLAN und Ethernet, einschließlich des lokalen Netzwerkverkehrs.",
+    "fr": "Débit moyen par intervalle de mesure sur le Wi-Fi et Ethernet, trafic local inclus.",
+    "es": "Velocidad media por intervalo de muestreo en Wi-Fi y Ethernet, incluido el tráfico de la red local."
+  },
+  "CPU 测温": {
+    "en": "CPU temp",
+    "ja": "CPU温度",
+    "ko": "CPU 온도",
+    "de": "CPU-Temp.",
+    "fr": "Temp. CPU",
+    "es": "Temp. CPU"
+  },
+  "GPU 测温": {
+    "en": "GPU temp",
+    "ja": "GPU温度",
+    "ko": "GPU 온도",
+    "de": "GPU-Temp.",
+    "fr": "Temp. GPU",
+    "es": "Temp. GPU"
+  },
+  "低电量模式": {
+    "en": "Low Power Mode",
+    "ja": "低電力モード",
+    "ko": "저전력 모드",
+    "de": "Stromsparmodus",
+    "fr": "Mode économie d’énergie",
+    "es": "Modo de bajo consumo"
+  },
+  "从零开始": {
+    "en": "Start at zero",
+    "ja": "ゼロから",
+    "ko": "0부터 시작",
+    "de": "Ab null",
+    "fr": "Depuis zéro",
+    "es": "Desde cero"
   }
 }

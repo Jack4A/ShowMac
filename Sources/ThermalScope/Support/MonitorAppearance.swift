@@ -7,13 +7,19 @@ enum MonitorAppearance {
     static let accent=Palette.violet
     static let groupFill=Palette.surface
 
-    static func metric(_ kind:MetricKind)->Color {accent}
+    static func metric(_ kind:MetricKind)->Color {kind == .download ? Palette.cool:accent}
 
     static func symbol(_ kind:MetricKind)->String {
         switch kind {
+        case .cpuTemperature:return "thermometer.medium"
+        case .gpuTemperature:return "display"
+        case .storageTemperature:return "internaldrive"
         case .cpuUsage:return "cpu"
+        case .memory:return "memorychip"
         case .fan:return "fanblades"
-        default:return "thermometer.medium"
+        case .battery:return "battery.75percent"
+        case .download:return "arrow.down"
+        case .upload:return "arrow.up"
         }
     }
 

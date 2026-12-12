@@ -32,7 +32,10 @@ struct MenuSensorPicker:View {
                     List(selection:Binding<MenuComponentSource?>(get:{source},set:{item in
                         if let item {source=item;showing=false}
                     })) {
-                        let metrics=[MenuMetric.cpu,.battery,.tokens,.tokenQuota].filter{query.isEmpty || $0.title.localizedCaseInsensitiveContains(query)}
+                        let metrics=[MenuMetric.cpu,.battery,.network,.download,.upload,.tokens,.tokenQuota].filter {
+                            query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) ||
+                                ($0.isNetwork && L("网速").localizedCaseInsensitiveContains(query))
+                        }
                         let common=model.menuCommonSensorOptions.filter(matches)
                         let hardware=model.menuHardwareSensorOptions.filter(matches)
                         if !metrics.isEmpty || !common.isEmpty {

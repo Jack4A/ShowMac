@@ -129,10 +129,10 @@ struct MetricPlotView: View {
         return (line, area, markers)
     }
 
-    static func metricSeries(_ runs: [CPULoadRun], normal: Color = Palette.violet, filled: Bool = false) -> [Series] {
+    static func metricSeries(_ runs: [CPULoadRun], normal: Color = Palette.violet, filled: Bool = false, divisor: Double = 1) -> [Series] {
         runs.map { run in
             Series(id: String(run.id), points: run.points.compactMap { point in
-                point.value.map { Point(x: point.date.timeIntervalSince1970, y: $0, segment: point.segment) }
+                point.value.map { Point(x: point.date.timeIntervalSince1970, y: $0 / divisor, segment: point.segment) }
             }, color: run.level.plotColor(normal: normal), filled: filled)
         }
     }

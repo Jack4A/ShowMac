@@ -94,7 +94,7 @@ struct StatusCardEditor:View {
             List(selection:Binding<StatusCardSource?>(get:{nil},set:{source in
                 if let source,model.addStatusCard(source) {choosing=false}
             })) {
-                let metrics=MetricKind.allCases.filter{query.isEmpty || L($0.title).localizedCaseInsensitiveContains(query)}
+                let metrics=MetricKind.allCases.filter{query.isEmpty || L($0.title).localizedCaseInsensitiveContains(query) || ($0.isNetwork && L("网速").localizedCaseInsensitiveContains(query))}
                 let common=model.menuCommonSensorOptions.filter{matches($0) && $0.reference.isCommon && $0.reference.key=="memory"}
                 let hardware=model.menuHardwareSensorOptions.filter(matches)
                 if !metrics.isEmpty || !common.isEmpty {
@@ -125,7 +125,7 @@ struct StatusCardEditor:View {
                     if let detail {Text(detail).font(.system(size:10)).foregroundColor(.secondary).lineLimit(1)}
                 }
                 Spacer(minLength:2)
-                Text(source.valueText(value)+" "+source.unit).font(.system(size:11)).appMonospacedDigit().foregroundColor(.secondary)
+                Text(source.displayText(value)).font(.system(size:11)).appMonospacedDigit().foregroundColor(.secondary)
                 if selected {Image(systemName:AppSymbols.resolve("checkmark")).font(.system(size:10))}
             }.font(.system(size:12)).padding(.vertical,4).contentShape(Rectangle()).tag(source)
             .foregroundColor(selected ? Palette.violet:Palette.primaryText)

@@ -1,6 +1,42 @@
 import AppKit
 import SwiftUI
 
+/// Keep the action name available to keyboard, VoiceOver and pointer users.
+struct AppIconButton:View {
+    let title:String
+    let symbol:String
+    let action:()->Void
+
+    var body:some View {
+        Button(action:action) {
+            Image(systemName:AppSymbols.resolve(symbol)).font(.system(size:12,weight:.medium))
+                .frame(width:28,height:28).contentShape(Circle())
+        }.buttonStyle(.plain).modifier(AppControlSurface())
+            .help(title).accessibilityLabel(title)
+    }
+}
+
+struct AppControlSurface:ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.isEnabled) private var enabled
+    @State private var hovered=false
+    var active=false
+
+    @ViewBuilder func body(content:Content)->some View {
+        if #available(macOS 26,*),!PlatformUI.classic,!reduceTransparency,contrast != .increased {
+            content.foregroundColor(active ? Palette.violet:Palette.primaryText)
+                .appBackground(Color.primary.opacity(active ? 0.09:0.045),in:Capsule())
+                .glassEffect(.regular.interactive(enabled),in:Capsule())
+        } else {
+            content.foregroundColor(Palette.violet)
+                .appBackground(active || hovered ? Palette.controlHover:Palette.controlBackground,in:Capsule())
+                .appOverlay {Capsule().stroke(contrast == .increased ? Palette.secondaryText:Palette.controlBorder,lineWidth:contrast == .increased ? 1:0.5).allowsHitTesting(false)}
+                .onHover{hovered=$0 && enabled}
+        }
+    }
+}
+
 /// Keep system controls on Big Sur, and use the richer native APIs when present.
 struct AppNativeButtonStyle: PrimitiveButtonStyle {
     var prominent = false

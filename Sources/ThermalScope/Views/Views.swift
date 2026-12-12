@@ -7,36 +7,37 @@ struct ChartOptions:View {
     @Binding var filled:Bool
     let paused:Bool
     let onPause:()->Void
+    var baselineTitle="固定刻度"
+    @State private var showOptions=false
     var body:some View {
-        HStack(spacing:10) {
-            Button(action:onPause) {Label(L(paused ? "继续实时":"暂停图表"),systemImage:AppSymbols.resolve(paused ? "play.fill":"pause.fill"))}.buttonStyle(AppNativeButtonStyle()).appControlSize(.small)
-            AppSegmentedPicker(title:L("纵轴刻度"),selection:automatic,
-                               choices:[AppChoice(false,L("固定刻度")),AppChoice(true,L("自动刻度"))],compact:true,onSelect:{automatic=$0}).fixedSize()
-            AppSegmentedPicker(title:L("图形样式"),selection:filled,
-                               choices:[AppChoice(false,L("线条")),AppChoice(true,L("面积"))],compact:true,onSelect:{filled=$0}).fixedSize()
-            Spacer(minLength:0)
-        }.font(.system(size:12)).appControlSize(.small)
+        HStack(spacing:8) {
+            AppIconButton(title:L(paused ? "继续实时":"暂停图表"),symbol:paused ? "play.fill":"pause.fill",action:onPause)
+            AppIconButton(title:L("图表选项"),symbol:"slider.horizontal.3"){showOptions.toggle()}
+                .popover(isPresented:$showOptions,arrowEdge:.bottom) {
+                    VStack(alignment:.leading,spacing:12) {
+                        AppSegmentedPicker(title:L("纵轴刻度"),selection:automatic,
+                            choices:[AppChoice(false,L(baselineTitle)),AppChoice(true,L("自动刻度"))],expands:true,onSelect:{automatic=$0})
+                        AppSegmentedPicker(title:L("图形样式"),selection:filled,
+                            choices:[AppChoice(false,L("线条")),AppChoice(true,L("面积"))],expands:true,onSelect:{filled=$0})
+                    }.padding(14).frame(width:252)
+                }
+        }
     }
 }
+
 struct ChartReadout:View {
-    let date:Date?
+    let date:Date
     let value:String
     var mode:String?=nil
     var color:Color=Palette.violet
-    let paused:Bool
-    var supportsClickInspection=false
-    @Environment(\.neutralPanels) private var neutralPanels
-    private var accent:Color {neutralPanels ? MonitorAppearance.accent:Palette.violet}
     var body:some View {
-        HStack(spacing:10) {
-            if let date {
-                Text(value).font(AppTypography.number(16,weight:.semibold)).appMonospacedDigit()
-                Text(date,style:.time).font(.system(size:12)).appMonospacedDigit().foregroundColor(Palette.secondaryText)
-                if let mode {Text(L(mode)).font(.system(size:12)).lineLimit(1).foregroundColor(color).help(L(mode))}
-            } else {Image(systemName:AppSymbols.resolve("cursorarrow.rays")).foregroundColor(accent);Text(L(supportsClickInspection ? "悬停或点击查看读数":"悬停查看真实采样")).font(.system(size:12)).foregroundColor(Palette.secondaryText)}
-            Spacer(minLength:0)
-            Label(L(paused ? "已暂停图表":"实时"),systemImage:AppSymbols.resolve(paused ? "pause.circle":"waveform.path")).font(.system(size:12)).foregroundColor(accent)
-        }.frame(minHeight:24).accessibilityElement(children:.combine)
+        HStack(spacing:8) {
+            Text(value).font(AppTypography.number(14,weight:.semibold)).foregroundColor(color)
+            Text(date,style:.time).appMonospacedDigit().foregroundColor(Palette.secondaryText)
+            if let mode {Text(L(mode)).lineLimit(1)}
+        }.font(AppTypography.caption).padding(.vertical,6).padding(.horizontal,10)
+            .appBackground {Capsule().fill(Palette.surface).shadow(color:.black.opacity(0.12),radius:5,y:2)}
+            .padding(.horizontal,32).allowsHitTesting(false).accessibilityElement(children:.combine)
     }
 }
 struct TemperaturePanel:View,Equatable {
@@ -46,7 +47,6 @@ struct TemperaturePanel:View,Equatable {
     static func ==(lhs:Self,rhs:Self)->Bool {lhs.timeline === rhs.timeline && lhs.expanded==rhs.expanded && lhs.allowsSensorSelection==rhs.allowsSensorSelection}
     let expanded:Bool
     var allowsSensorSelection=true
-    @State private var showOptions=false
     @State private var hovered:ModeRecord?
     @State private var frozen:[ModeRecord]?
     @State private var frozenEnd:Date?
@@ -76,22 +76,29 @@ struct TemperaturePanel:View,Equatable {
             HStack(alignment:.firstTextBaseline,spacing:8) {
                 Text(L("温度趋势")).font(.system(size:14,weight:.semibold))
                 Text("°C").font(.system(size:11)).foregroundColor(Palette.secondaryText)
-                Spacer(minLength:16)
+                if expanded || !transitions.isEmpty {
+                    let hint=L(ControlAvailability.isAppleSilicon ? "竖线：检测到运行模式切换。":"虚线：睿频关闭；竖线：检测到切换。")
+                    Image(systemName:"info.circle").foregroundColor(Palette.secondaryText).help(hint).accessibilityLabel(hint)
+                }
+                Spacer(minLength:8)
                 if timeline.isPreview {Text(L("模拟")).font(AppTypography.caption).foregroundColor(.orange)}
                 HStack(spacing:8) {
                     if allowsSensorSelection {
                         temperatureSourceMenu
                     }
                     SensorTrendRangePicker(minutes:$timeline.minutes)
+                    if !points.isEmpty {ChartOptions(automatic:$automatic,filled:$filled,paused:frozen != nil,onPause:togglePause)}
                 }.fixedSize(horizontal:true,vertical:false)
             }
             if points.isEmpty {
                 SensorUnavailableNotice()
             } else {
-            if expanded {ChartOptions(automatic:$automatic,filled:$filled,paused:frozen != nil,onPause:togglePause)}
-            else if !neutralPanels {options}
-            temperatureChart
-            ChartReadout(date:hovered?.date,value:hovered.map{String(format:"%.1f°C",$0.temperature)} ?? "—",mode:hovered?.mode,color:hovered.map{color($0.mode)} ?? accent,paused:frozen != nil,supportsClickInspection:true)
+            temperatureChart.help(L("悬停或点击查看读数"))
+                .appOverlay(alignment:(hovered?.date ?? end)<start.addingTimeInterval(end.timeIntervalSince(start)/2) ? .topTrailing:.topLeading) {
+                    if let hovered {
+                        ChartReadout(date:hovered.date,value:String(format:"%.1f°C",hovered.temperature),mode:hovered.mode,color:color(hovered.mode))
+                    }
+                }
             Divider().opacity(0.4)
             if neutralPanels {
                 HStack(spacing:20) {
@@ -106,10 +113,6 @@ struct TemperaturePanel:View,Equatable {
                     summary(L("最新温度"),full.last?.temperature,"°C");summary(L("区间均温"),average,"°C");summary(L("最高"),full.map(\.temperature).max(),"°C");Spacer()
                 }
             }
-            if expanded || !transitions.isEmpty {
-                Text(L(ControlAvailability.isAppleSilicon ? "竖线：检测到运行模式切换。":"虚线：睿频关闭；竖线：检测到切换。")).font(.system(size:12)).foregroundColor(Palette.secondaryText)
-            }
-            if neutralPanels && !expanded {options}
             }
         }.modifier(TemperaturePanelSurface(neutral:neutralPanels)).onChange(of:timeline.sensor){_ in resume()}.onChange(of:timeline.minutes){_ in resume()}.onDisappear{resume()}
     }
@@ -117,11 +120,6 @@ struct TemperaturePanel:View,Equatable {
         AppChoicePicker(title:L("温度来源"),selection:$timeline.sensor,
                         choices:[AppChoice(.cpu,"CPU"),AppChoice(.gpu,"GPU"),AppChoice(.storage,L("存储")),AppChoice(.battery,L("电池"))])
             .accessibilityIdentifier("chartTemperatureSource")
-    }
-    private var options:some View {
-        AppDisclosureGroup(L("图表选项"),isExpanded:$showOptions) {
-            ChartOptions(automatic:$automatic,filled:$filled,paused:frozen != nil,onPause:togglePause).padding(.top,8)
-        }.font(.system(size:12))
     }
     @ViewBuilder var temperatureChart:some View {
         let grouped=Dictionary(grouping:points,by:\.segment)

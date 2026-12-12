@@ -19,7 +19,27 @@ import ThermalCore
             guard TokenFormat.compact(1_500_000,language:"en")=="1.5M",TokenFormat.compact(75_750,language:"en")=="75.75K",TokenFormat.compact(559_710_000,language:"zh-Hant")=="5.6億",!TokenFormat.compact(Int64.max,language:"zh-Hans").isEmpty else{throw ScopeError.message("Token magnitude locale or overflow")}
             guard TokenFormat.percent(nil,language:"zh-Hans")=="—",TokenFormat.percent(0,language:"zh-Hans")=="0%",TokenFormat.percent(0.4,language:"zh-Hans")=="40%",TokenFormat.percent(0.3984,language:"en")=="39.8%",TokenFormat.percent(1,language:"en")=="100%",TokenFormat.percent(0.0001,language:"en")=="<0.1%",TokenFormat.percent(.nan,language:"en")=="—",TokenFormat.percent(1.1,language:"en")=="—" else{throw ScopeError.message("Cache hit percent formatting or missing values")}
             let now=Date(),range=ElectricityPeriod.day.interval(containing:now)
+            guard TokenUsageChart.axisMaximum(0)==2,TokenUsageChart.axisMaximum(9)==10,TokenUsageChart.axisMaximum(99_150)==100_000,TokenUsageChart.axisMaximum(.max) == .max else{throw ScopeError.message("Invalid token chart bounds")}
+            let windowEvents=[
+                TokenUsageEvent(id:"end",provider:.claude,date:range.end,model:"later",counts:TokenCounts(input:100)),
+                TokenUsageEvent(id:"start",provider:.codex,date:range.start,model:"one",counts:TokenCounts(input:40,output:10,cacheRead:20)),
+                TokenUsageEvent(id:"other",provider:.claude,date:range.start,model:"two",counts:TokenCounts(unclassified:15)),
+                TokenUsageEvent(id:"before",provider:.codex,date:range.start.addingTimeInterval(-1),model:"earlier",counts:TokenCounts(output:30))]
+            try verifyDashboard(model.navigation)
+            model.tokens.setPreview(windowEvents)
+            let scoped=model.tokens.report(in:range)
+            guard scoped.counts.total==65,scoped.buckets.first?.counts==scoped.counts,scoped.counts.cacheHitRate==0.5,
+                  model.tokens.report(in:range,provider:.codex).counts.total==50,
+                  model.tokens.availableProviders==[.codex,.claude] else{throw ScopeError.message("Token period boundary, unclassified counts or provider filtering")}
+            let today=model.tokens.activity.days(weeks:2,ending:now,provider:nil)
+            let codex=model.tokens.activity.days(weeks:2,ending:now,provider:.codex)
+            guard today.count==14,today.first(where:{$0.id==range.start})?.total==65,
+                  codex.first(where:{$0.id==range.start})?.total==50,
+                  today.allSatisfy({$0.id<=now || $0.total==nil}),
+                  model.tokens.activity.lastDay(for:.claude,until:now)==range.start,
+                  model.tokens.activity.lastDay(for:.cursor,until:now)==nil else{throw ScopeError.message("Heatmap and report disagree")}
             model.tokens.setPreview([TokenUsageEvent(id:"fixture",provider:.codex,date:now,model:"sample",counts:TokenCounts(input:100,output:20,cacheRead:40))])
+            guard model.tokens.availableProviders==[.codex] else{throw ScopeError.message("Stale token provider filter after refresh")}
             model.menuComposition=[MenuBarComponent(metric:.cpu,style:.iconValue)]
             model.pinTokenMetric(.tokens,provider:"codex")
             model.pinTokenMetric(.tokens,provider:"codex")
@@ -59,7 +79,47 @@ import ThermalCore
             let cached=try String(contentsOf:directory.appendingPathComponent("quota.json"),encoding:.utf8)
             guard !cached.contains("PRIVATE"),cached.contains("usedPercent") else{throw ScopeError.message("Capture retained non-quota data")}
             guard before.isEqual(NSDictionary(dictionary:UserDefaults.standard.persistentDomain(forName:key) ?? [:])) else{throw ScopeError.message("Token fixtures changed preferences")}
-            print("PASS: cache hit percent formatting, Chinese/English/Traditional token magnitudes, token menu pinning/dedup, period and provider totals, real graph scale, monochrome rendering, quota expiration, configuration round trip, opt-in Claude status-line preservation/restoration and metadata-only capture. Isolated fixtures; no hardware or real CLI settings changed.")
+            print("PASS: independent navigation, activity across DST, model ranking, cache hit percent formatting, Chinese/English/Traditional token magnitudes, token menu pinning/dedup, period and provider totals, real graph scale, monochrome rendering, quota expiration, configuration round trip, opt-in Claude status-line preservation/restoration and metadata-only capture. Isolated fixtures; no hardware or real CLI settings changed.")
         }catch{fputs("Token feature check failed: \(error)\n",stderr);exit(1)}
+    }
+
+    private static func verifyDashboard(_ navigation:DiagnosticNavigation)throws {
+        let yesterday=Calendar.current.date(byAdding:.day,value:-1,to:Date())!
+        navigation.energySelection = .day(yesterday)
+        navigation.showTokens(period:.week,provider:"codex")
+        guard navigation.page == .tokens,navigation.tokenProvider=="codex",navigation.tokenSelection.period == .week,
+              navigation.energySelection.anchor==yesterday else{throw ScopeError.message("Independent usage page navigation")}
+        navigation.tokenSelection = .day(yesterday)
+        navigation.tokenSelection.move(1)
+        guard navigation.tokenSelection.anchor==nil,navigation.tokenSelection.period == .day,
+              navigation.tokenProvider=="codex" else{throw ScopeError.message("Selected calendar day must preserve the agent")}
+
+        var cal=Calendar(identifier:.gregorian)
+        cal.timeZone=TimeZone(identifier:"America/Los_Angeles")!
+        cal.firstWeekday=2
+        let start=cal.date(from:DateComponents(year:2026,month:3,day:8))!
+        let end=cal.date(byAdding:.day,value:1,to:start)!
+        let now=cal.date(byAdding:.day,value:3,to:start)!
+        let events=[
+            TokenUsageEvent(id:"midnight",provider:.codex,date:end,model:"A",counts:TokenCounts(input:30)),
+            TokenUsageEvent(id:"last",provider:.claude,date:end.addingTimeInterval(-1),model:"A",counts:TokenCounts(input:40)),
+            TokenUsageEvent(id:"first",provider:.codex,date:start,model:"B",counts:TokenCounts(input:50)),
+            TokenUsageEvent(id:"third",provider:.codex,date:now,model:"C",counts:TokenCounts(output:20)),
+            TokenUsageEvent(id:"fourth",provider:.codex,date:now,model:"D",counts:TokenCounts(output:10)),
+            TokenUsageEvent(id:"other",provider:.claude,date:now,model:"E",counts:TokenCounts(unclassified:5))]
+        let activity=TokenActivity(events:events,calendar:cal)
+        let grid=activity.days(weeks:2,ending:now,provider:nil)
+        guard grid.count==14,grid[5].total==nil,grid[6].total==90,grid[7].total==30,
+              grid[8].total==0,grid[9].total==35,grid[10].total==nil else{throw ScopeError.message("Local activity day boundaries")}
+        let report=TokenUsageReport(events:events,in:DateInterval(start:start,end:now.addingTimeInterval(1)),intervals:[])
+        let distribution=TokenModelDistribution(report.models)
+        guard distribution.modelCount==5,distribution.slices.count==4,
+              distribution.slices.first?.total==70,distribution.slices.last?.total==15,
+              distribution.slices.last?.end==1,distribution.slices.reduce(0,{$0+$1.total})==report.counts.total,
+              report.sortedModels(by:.input).first?.model=="B",
+              report.sortedModels(by:.output,ascending:false).first?.model=="C",
+              report.sortedModels(by:.name,ascending:false).first?.model=="E",
+              report.sortedModels(by:.cacheHitRate,ascending:true).last?.counts.cacheHitRate==nil,
+              TokenModelDistribution([]).slices.isEmpty else{throw ScopeError.message("Model grouping, sorting and totals")}
     }
 }

@@ -104,11 +104,11 @@ struct MenuTileEditor:View {
             Form {
                 if metric.isToken {TokenMenuControls(model:model,id:componentID,metric:metric)}
                 Section(header:Text(L("显示方式"))) {
-                    HStack {
+                    if metric != .network {HStack {
                         Text(L("项目样式"));Spacer()
                         AppChoicePicker(title:L("项目样式"),selection:style,choices:styles.map{AppChoice($0,L($0.title))})
                             .accessibilityLabel(component.title(in:model)+" · "+L("项目样式"))
-                    }
+                    }}
                     HStack {Text(L("图标"));Spacer();iconMenu}
                 }
                 Section {

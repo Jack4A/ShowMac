@@ -244,6 +244,25 @@ public struct TokenModelUsage:Identifiable {
 }
 public enum TokenAgentSort:String,CaseIterable {
     case total,input,output,cacheHitRate,name
+    fileprivate func sorted<Row:Identifiable>(_ rows:[Row],ascending:Bool,name:(Row)->String,counts:(Row)->TokenCounts)->[Row] where Row.ID==String {
+        rows.sorted {left,right in
+            let comparison:ComparisonResult
+            switch self {
+            case .name:comparison=name(left).localizedCaseInsensitiveCompare(name(right))
+            case .cacheHitRate:
+                // Missing rates stay last in either direction, rather than becoming 0%.
+                guard let a=counts(left).cacheHitRate else{return counts(right).cacheHitRate == nil ? left.id<right.id:false}
+                guard let b=counts(right).cacheHitRate else{return true}
+                comparison=a==b ? .orderedSame:(a<b ? .orderedAscending:.orderedDescending)
+            default:
+                let a=self == .input ? counts(left).input:(self == .output ? counts(left).output:counts(left).total)
+                let b=self == .input ? counts(right).input:(self == .output ? counts(right).output:counts(right).total)
+                comparison=a==b ? .orderedSame:(a<b ? .orderedAscending:.orderedDescending)
+            }
+            if comparison == .orderedSame {return left.id<right.id}
+            return comparison == (ascending ? .orderedAscending:.orderedDescending)
+        }
+    }
 }
 public struct TokenAgentUsage:Identifiable {
     public var id:String {provider.rawValue}
@@ -258,25 +277,12 @@ public struct TokenUsageReport {
     public let models:[TokenModelUsage]
     public let agents:[TokenAgentUsage]
     public func sortedAgents(by sort:TokenAgentSort = .total,ascending:Bool=false)->[TokenAgentUsage] {
-        agents.sorted {left,right in
-            let comparison:ComparisonResult
-            switch sort {
-            case .name:comparison=left.provider.title.localizedCaseInsensitiveCompare(right.provider.title)
-            case .cacheHitRate:
-                // Missing rates stay last in either direction, rather than becoming 0%.
-                guard let a=left.counts.cacheHitRate else{return right.counts.cacheHitRate == nil ? left.id<right.id:false}
-                guard let b=right.counts.cacheHitRate else{return true}
-                comparison=a==b ? .orderedSame:(a<b ? .orderedAscending:.orderedDescending)
-            default:
-                let a=sort == .input ? left.counts.input:(sort == .output ? left.counts.output:left.counts.total)
-                let b=sort == .input ? right.counts.input:(sort == .output ? right.counts.output:right.counts.total)
-                comparison=a==b ? .orderedSame:(a<b ? .orderedAscending:.orderedDescending)
-            }
-            if comparison == .orderedSame {return left.id<right.id}
-            return comparison == (ascending ? .orderedAscending:.orderedDescending)
-        }
+        sort.sorted(agents,ascending:ascending,name:{$0.provider.title},counts:{$0.counts})
     }
-    public init(events:[TokenUsageEvent],in range:DateInterval,provider:TokenProvider?=nil,intervals:[DateInterval]) {
+    public func sortedModels(by sort:TokenAgentSort = .total,ascending:Bool=false)->[TokenModelUsage] {
+        sort.sorted(models,ascending:ascending,name:{$0.model},counts:{$0.counts})
+    }
+    public init(events:some Collection<TokenUsageEvent>,in range:DateInterval,provider:TokenProvider?=nil,intervals:[DateInterval]) {
         let selected=events.filter{range.start<=$0.date && $0.date<range.end && (provider==nil || $0.provider==provider)}
         self.events=selected;counts=selected.reduce(TokenCounts()){$0.adding($1.counts)}
         var models:[String:TokenModelUsage]=[:]

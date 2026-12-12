@@ -2,50 +2,23 @@ import SwiftUI
 import ThermalCore
 
 struct ElectricityUsagePage:View {
-    @ObservedObject var model:AppModel
     @ObservedObject var navigation:DiagnosticNavigation
     @ObservedObject var store:ElectricityHistoryStore
-    @ObservedObject var tokens:TokenUsageStore
-    private struct HistorySelection {
-        var period:ElectricityPeriod = .day
-        var date=Date()
-        var followsCurrent=true
-    }
-    @State private var electricitySelection=HistorySelection()
-    @State private var tokenSelection=HistorySelection()
-    private var selection:HistorySelection {
-        get {navigation.usageTab == .tokens ? tokenSelection:electricitySelection}
-        nonmutating set {if navigation.usageTab == .tokens {tokenSelection=newValue}else{electricitySelection=newValue}}
-    }
-    private var period:ElectricityPeriod {get{selection.period} nonmutating set{selection.period=newValue}}
-    private var date:Date {get{selection.date} nonmutating set{selection.date=newValue}}
-    private var followsCurrent:Bool {get{selection.followsCurrent} nonmutating set{selection.followsCurrent=newValue}}
+    private var period:ElectricityPeriod {navigation.energySelection.period}
     @State private var powerHour = -1
     @State private var showRate=false
     @State private var showMethod=false
-    init(model:AppModel) {self.model=model;self.navigation=model.navigation;self.store=model.electricity;self.tokens=model.tokens}
-    private var range:DateInterval {period.interval(containing:followsCurrent ? Date():date)}
+    init(model:AppModel) {self.navigation=model.navigation;self.store=model.electricity}
+    private var range:DateInterval {navigation.energySelection.range}
     private var total:ElectricityTotals {store.history.totals(source:store.source,in:range)}
     private var hours:[DateInterval] {ElectricityPeriod.day.chartIntervals(containing:range.start)}
     private var powerRange:DateInterval {period == .day && hours.indices.contains(powerHour) ? hours[powerHour]:range}
     var body:some View {
         VStack(alignment:.leading,spacing:16) {
-            HStack {
-                AppSegmentedPicker(title:L("用量类型"),selection:navigation.usageTab,choices:UsageTab.allCases.map{AppChoice($0,L($0.title))},onSelect:{navigation.usageTab=$0})
-                    .accessibilityIdentifier("usageTabs")
-                Spacer()
-            }
-            if navigation.usageTab == .tokens {
-                AgentQuotaPanel(model:model)
-                historyToolbar
-                TokenUsageSection(store:tokens,range:range,period:period,model:model)
-            } else {
-                historyToolbar
-                energySummary
-                chart
-            }
+            historyToolbar
+            energySummary
+            chart
             if let issue=store.storageIssue {Label(L(issue),systemImage:"exclamationmark.triangle").font(AppTypography.caption).foregroundColor(.orange)}
-            if navigation.usageTab == .electricity {
             AppDisclosureGroup(L("统计说明"),isExpanded:$showMethod,inset:18) {
                 VStack(alignment:.leading,spacing:9) {
                     Text(L(store.source.detail))
@@ -57,34 +30,30 @@ struct ElectricityUsagePage:View {
                     Text(L("开始记录")+" · "+ElectricityFormat.date(store.firstDate(for:store.source) ?? store.history.createdAt))
                 }.font(AppTypography.caption).foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true).padding(.top,8)
             }.subtlePanel(padding:0)
-            }
         }.onChange(of:store.source){_ in powerHour = -1}
             .accessibilityElement(children:.contain)
             .accessibilityIdentifier("electricityUsagePage")
     }
     private var dateNavigation:some View {
         HStack(spacing:12) {
-            Button {move(-1)} label:{Image(systemName:"chevron.left")}
-                .buttonStyle(AppChoiceButtonStyle()).help(L("上一周期")).accessibilityLabel(L("上一周期"))
-                .disabled((navigation.usageTab == .tokens ? tokens.firstDate:store.firstDate(for:store.source)).map{range.start<=$0} ?? true)
+            AppIconButton(title:L("上一周期"),symbol:"chevron.left"){move(-1)}
+                .disabled(store.firstDate(for:store.source).map{range.start<=$0} ?? true)
             Text(ElectricityFormat.period(range,period:period)).font(.system(size:13,weight:.medium)).appMonospacedDigit()
-            Button {move(1)} label:{Image(systemName:"chevron.right")}
-                .buttonStyle(AppChoiceButtonStyle()).help(L("下一周期")).accessibilityLabel(L("下一周期")).disabled(range.end>Date())
+            AppIconButton(title:L("下一周期"),symbol:"chevron.right"){move(1)}.disabled(range.end>Date())
             Spacer(minLength:0)
-            Button(L(period.currentTitle)){followsCurrent=true;date=Date();powerHour = -1}.buttonStyle(AppChoiceButtonStyle())
+            AppIconButton(title:L(period.currentTitle),symbol:"calendar"){navigation.energySelection.anchor=nil;powerHour = -1}
+                .disabled(navigation.energySelection.anchor==nil && powerHour == -1)
         }
     }
     private var historyToolbar:some View {
         VStack(alignment:.leading,spacing:14) {
             HStack(spacing:12) {
-                AppSegmentedPicker(title:L("统计周期"),selection:period,choices:ElectricityPeriod.allCases.map{AppChoice($0,L($0.title))},onSelect:{period=$0;powerHour = -1})
+                AppSegmentedPicker(title:L("统计周期"),selection:period,choices:ElectricityPeriod.allCases.map{AppChoice($0,L($0.title))},onSelect:{navigation.energySelection.period=$0;powerHour = -1})
                     .accessibilityIdentifier("electricityPeriod")
                 Spacer(minLength:8)
-                if navigation.usageTab == .electricity {
-                    AppChoicePicker(title:L("统计来源"),selection:Binding(get:{store.source},set:{store.selectSource($0)}),choices:(store.sources.isEmpty ? [.system]:store.sources).map{AppChoice($0,L($0.title))}).accessibilityIdentifier("electricitySource")
-                } else {dateNavigation}
+                AppChoicePicker(title:L("统计来源"),selection:Binding(get:{store.source},set:{store.selectSource($0)}),choices:(store.sources.isEmpty ? [.system]:store.sources).map{AppChoice($0,L($0.title))}).accessibilityIdentifier("electricitySource")
             }
-            if navigation.usageTab == .electricity {dateNavigation}
+            dateNavigation
         }
     }
     private var energySummary:some View {
@@ -128,7 +97,7 @@ struct ElectricityUsagePage:View {
         }.subtlePanel(padding:18)
     }
     private func move(_ offset:Int) {
-        if let next=Calendar.current.date(byAdding:period.component,value:offset,to:range.start) {followsCurrent=false;date=next;powerHour = -1}
+        navigation.energySelection.move(offset);powerHour = -1
     }
 }
 

@@ -29,6 +29,7 @@ enum Palette {
     static let controlBorder=adaptive((0.859,0.812,0.914),(0.294,0.239,0.376))
     static let border=adaptive((0.851,0.871,0.906),(0.231,0.212,0.271))
     static let highlight=adaptive((1,1,1),(0.24,0.23,0.32))
+    static let teal=adaptive((0.185,0.510,0.509),(0.462,0.804,0.772))
     static let cool=adaptive((0.337,0.471,0.569),(0.600,0.741,0.831))
     static let secondaryText=Color(NSColor(name:nil,dynamicProvider:{appearance in
         appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ? native(0xA09CA8):native(0x5D6470)
@@ -41,7 +42,7 @@ enum Palette {
         case "均衡":return adaptive((0.365,0.388,0.569),(0.654,0.686,0.839))
         case "性能","散热优先":return cool
         case "节能":return adaptive((0.384,0.502,0.451),(0.635,0.769,0.686))
-        case "静音","安静优先":return adaptive((0.337,0.494,0.486),(0.600,0.769,0.729))
+        case "静音","安静优先":return teal
         case "手动转速","指定转速":return adaptive((0.39,0.43,0.54),(0.64,0.69,0.80))
         case "自定义曲线","自定义":return adaptive((0.529,0.384,0.616),(0.772,0.659,0.851))
         case "独立风扇策略":return cool

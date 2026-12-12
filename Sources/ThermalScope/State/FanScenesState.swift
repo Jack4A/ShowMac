@@ -7,7 +7,7 @@ extension AppModel {
         return fanScenes.scenes.first{$0.id==id && $0.curve==curve}
     }
     var fanControlSummary:String {
-        if systemFansAutomatic {return "系统自动由 macOS 调速，下方曲线尚未启用。"}
+        if systemFansAutomatic {return "macOS 正在自动调速，自定义曲线未启用。"}
         return fanStopTimer==nil ? "持续运行，退出软件时交回 macOS；高温保护始终有效。":"到期恢复系统自动，监控继续；高温保护始终有效。"
     }
     func confirmFanSelection(_ selection:FanModeSelection,curve:FanCurve,automatic:Bool=false) {

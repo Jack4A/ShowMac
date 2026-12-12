@@ -4,6 +4,8 @@ import ThermalCore
 
 @MainActor final class TokenUsageStore:ObservableObject {
     @Published private(set) var snapshot=TokenScanSnapshot()
+    private(set) var activity=TokenActivity()
+    var availableProviders:Set<TokenProvider> {activity.providers}
     @Published private(set) var quotas:[AgentQuotaWindow]=[]
     var onChange:(()->Void)?
     @Published private(set) var hasScanned=false
@@ -50,7 +52,18 @@ import ThermalCore
     func report(in range:DateInterval,provider:TokenProvider?=nil,period:ElectricityPeriod = .day)->TokenUsageReport {
         let query=Query(start:range.start,end:range.end,provider:provider,period:period)
         if let report=reports[query] {return report}
-        let result=TokenUsageReport(events:snapshot.events,in:range,provider:provider,intervals:period.chartIntervals(containing:range.start))
+        // The engine sorts events by date. Only visit the requested half-open window on a cache miss.
+        let events=snapshot.events
+        func lowerBound(_ date:Date)->Int {
+            var low=0,high=events.count
+            while low<high {
+                let middle=(low+high)/2
+                if events[middle].date<date {low=middle+1} else {high=middle}
+            }
+            return low
+        }
+        let window=events[lowerBound(range.start)..<lowerBound(range.end)]
+        let result=TokenUsageReport(events:window,in:range,provider:provider,intervals:period.chartIntervals(containing:range.start))
         if reports.count>=8 {reports.removeAll(keepingCapacity:true)};reports[query]=result;return result
     }
     var firstDate:Date? {snapshot.events.first?.date}
@@ -78,15 +91,23 @@ import ThermalCore
         queue.async{[weak self,worker] in
             let quotas=worker.quota(custom:custom)
             let result=worker.scan(custom:custom,cache:cache)
+            let activity=TokenActivity(events:result.events)
             DispatchQueue.main.async {
                 guard let self,!self.stopped else{return}
                 self.isScanning=false
                 guard self.enabled,self.generation==current else{self.refresh();return}
-                self.reports.removeAll(keepingCapacity:true);self.snapshot=result;self.quotas=quotas;self.hasScanned=true;self.onChange?()
+                self.reports.removeAll(keepingCapacity:true);self.activity=activity;self.snapshot=result;self.quotas=quotas;self.hasScanned=true;self.onChange?()
             }
         }
     }
-    func setPreview(_ events:[TokenUsageEvent]){guard !persistent else{return};enabled=true;reports.removeAll();snapshot.events=events;snapshot.fileCount=2;snapshot.sourceStates=Dictionary(uniqueKeysWithValues:TokenProvider.allCases.map{provider in (provider.rawValue,events.contains{$0.provider==provider} ? "ready":"missing")});hasScanned=true
+    func setPreview(_ events:[TokenUsageEvent]) {
+        guard !persistent else{return}
+        enabled=true;reports.removeAll()
+        activity=TokenActivity(events:events)
+        snapshot.events=events.sorted{$0.date<$1.date}
+        snapshot.fileCount=2
+        snapshot.sourceStates=Dictionary(uniqueKeysWithValues:TokenProvider.allCases.map{($0.rawValue,availableProviders.contains($0) ? "ready":"missing")})
+        hasScanned=true
         quotas=[AgentQuotaWindow(provider:.codex,pool:"codex",window:"primary",minutes:300,usedPercent:32,resetsAt:Date().addingTimeInterval(7200),observedAt:Date()),AgentQuotaWindow(provider:.codex,pool:"codex",window:"secondary",minutes:10080,usedPercent:58,resetsAt:Date().addingTimeInterval(172800),observedAt:Date())]
     }
     func setPreviewQuotas(_ rows:[AgentQuotaWindow]) {guard !persistent else{return};quotas=rows}

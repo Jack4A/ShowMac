@@ -6,8 +6,17 @@ import ThermalCore
         if value>0,value<0.1 {return "<0.1%"}
         return ElectricityFormat.number(value,maximum:value>0 && value<1 ? 1:0)+"%"
     }
-    static func window(_ row:AgentQuotaWindow)->String {
+    static func window(_ row:AgentQuotaWindow,compact:Bool=false)->String {
         guard let minutes=row.minutes else{return row.window=="secondary" ? L("长周期额度"):L("当前额度")}
+        if compact {
+            let formatter=DateComponentsFormatter()
+            var calendar=Calendar.current
+            calendar.locale=ElectricityFormat.locale
+            formatter.calendar=calendar
+            formatter.unitsStyle = .short
+            formatter.allowedUnits=minutes.isMultiple(of:1440) ? .day:(minutes.isMultiple(of:60) ? .hour:.minute)
+            if let duration=formatter.string(from:TimeInterval(minutes)*60) {return duration}
+        }
         if minutes.isMultiple(of:1440) {return String(format:L("%d 天额度"),minutes/1440)}
         if minutes.isMultiple(of:60) {return String(format:L("%d 小时额度"),minutes/60)}
         return String(format:L("%d 分钟额度"),minutes)
@@ -47,89 +56,85 @@ struct AgentQuotaPanel:View {
             return Group(provider:first.provider,pool:first.pool,rows:rows.sorted{($0.minutes ?? 0)<($1.minutes ?? 0)})
         }.sorted{$0.id<$1.id}
     }
+    private var quotaHelp:String {L("余量来自工具报告，与本机 Token 累计独立；超过 15 分钟未更新或已重置的读数不作为当前余量。")}
     var body:some View {
-        VStack(alignment:.leading,spacing:14) {
-            HStack {
-                Text(L("账户额度")).font(AppTypography.section)
+        VStack(alignment:.leading,spacing:12) {
+            HStack(spacing:6) {
+                Text(L("额度余量")).font(AppTypography.section)
+                Image(systemName:"info.circle").foregroundColor(Palette.secondaryText)
+                    .help(quotaHelp).accessibilityLabel(quotaHelp)
                 Spacer()
-                Button {connecting=true} label:{HStack(spacing:5) {AgentProviderBadge(provider:.claude,size:17,background:false);Text(L("Claude Code 同步"))}}.buttonStyle(AppChoiceButtonStyle()).font(AppTypography.caption)
+                Button {connecting=true} label:{
+                    HStack(spacing:4) {
+                        AgentProviderBadge(provider:.claude,size:18,background:false)
+                        Image(systemName:"link")
+                    }
+                }.buttonStyle(AppChoiceButtonStyle())
+                    .help(L("Claude Code 同步")).accessibilityLabel(L("Claude Code 同步"))
                     .accessibilityIdentifier("claudeQuotaConnection")
             }
-            if groups.isEmpty {
-                HStack(spacing:12) {
-                    AgentProviderBadge(provider:.codex,size:36)
-                    VStack(alignment:.leading,spacing:6) {
-                        Text(L("等待工具报告额度")).font(AppTypography.body)
-                        Text(L("Codex 自动读取最近的额度记录；Claude Code 可启用本机同步。"))
-                            .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-                    }
-                    Spacer(minLength:0)
-                }.padding(.vertical,6)
+            let sections=groups
+            if sections.isEmpty {
+                Label(L("等待工具报告额度"),systemImage:"clock").font(AppTypography.body)
+                    .foregroundColor(Palette.secondaryText)
+                    .help(L("Codex 自动读取最近的额度记录；Claude Code 可启用本机同步。"))
             } else {
-                ForEach(groups) {group in providerCard(group)}
+                ForEach(sections) {group in
+                    if group.id != sections.first?.id {Divider().opacity(0.45)}
+                    providerRow(group)
+                }
             }
-            HStack(spacing:5) {
-                Image(systemName:"info.circle")
-                Text(L("工具报告的额度，与 Token 累计分开统计。"))
-            }.font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-                .help(L("余量来自工具报告，与本机 Token 累计独立；超过 15 分钟未更新或已重置的读数不作为当前余量。"))
-        }.subtlePanel(padding:18).sheet(isPresented:$connecting){ClaudeQuotaConnectionSheet(store:store,preview:model.isFanControlPreview)}
+        }.subtlePanel(padding:16).sheet(isPresented:$connecting){ClaudeQuotaConnectionSheet(store:store,preview:model.isFanControlPreview)}
     }
-    private func providerCard(_ group:Group)->some View {
-        VStack(alignment:.leading,spacing:14) {
-            HStack(spacing:10) {
+    private func providerRow(_ group:Group)->some View {
+        HStack(spacing:16) {
+            HStack(spacing:9) {
                 AgentProviderBadge(provider:group.provider,size:32)
-                VStack(alignment:.leading,spacing:3) {
+                VStack(alignment:.leading,spacing:4) {
                     Text(AgentProviderArtwork.title(group.provider)).font(AppTypography.body).fontWeight(.semibold)
-                    if !["codex","default"].contains(group.pool) {Text(group.rows.first?.poolName ?? group.pool).font(AppTypography.caption).foregroundColor(Palette.secondaryText)}
-                }
-                Spacer(minLength:4)
-                if let latest=group.rows.max(by:{$0.observedAt<$1.observedAt}) {
-                    Text(L("最近报告")+" · "+QuotaFormat.updated(latest)).font(.system(size:10)).foregroundColor(Palette.secondaryText)
-                        .help(ElectricityFormat.powerDate(latest.observedAt))
-                }
-            }
-            if group.rows.count==1,let row=group.rows.first {quotaWindow(row,compact:true)}
-            else {
-                LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],alignment:.leading,spacing:14) {
-                    ForEach(group.rows) {row in quotaWindow(row)}
-                }
-            }
-        }.padding(14).appBackground(AgentProviderArtwork.color(group.provider).opacity(0.04),in:RoundedRectangle(cornerRadius:14,style:.continuous))
-    }
-    private func quotaWindow(_ row:AgentQuotaWindow,compact:Bool=false)->some View {
-        let remaining=row.remaining(),pinned=model.hasTokenMetric(.tokenQuota,provider:row.provider.rawValue,quotaID:row.id)
-        return VStack(alignment:.leading,spacing:9) {
-            HStack(alignment:.firstTextBaseline,spacing:6) {
-                if compact {
-                    VStack(alignment:.leading,spacing:5) {
-                        Text(QuotaFormat.window(row)).font(AppTypography.body)
-                        resetLabel(row)
+                    if !["codex","default"].contains(group.pool) {
+                        Text(group.rows.first?.poolName ?? group.pool).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                     }
-                    Spacer(minLength:4)
-                } else {Text(QuotaFormat.window(row)).font(AppTypography.caption).foregroundColor(Palette.secondaryText);Spacer(minLength:4)}
-                if compact {percent(remaining)}
-                Button {model.pinTokenMetric(.tokenQuota,provider:row.provider.rawValue,quotaID:row.id)} label:{Image(systemName:pinned ? "checkmark":"pin")}
-                    .buttonStyle(.borderless).disabled(pinned || model.effectiveMenuComponents.count>=MenuBarComponent.limit).help(L("显示在状态栏")).accessibilityLabel(AgentProviderArtwork.title(row.provider)+" · "+QuotaFormat.window(row)+" · "+L("显示在状态栏"))
-            }
-            if !compact {percent(remaining)}
-            GeometryReader {proxy in
-                ZStack(alignment:.leading) {
-                    Capsule().fill(Palette.violet.opacity(0.09))
-                    if let remaining {Capsule().fill(QuotaFormat.color(remaining)).frame(width:max(0,proxy.size.width*remaining/100))}
+                    if let latest=group.rows.max(by:{$0.observedAt<$1.observedAt}) {
+                        Text(QuotaFormat.updated(latest)).font(.system(size:11)).foregroundColor(Palette.secondaryText)
+                            .help(L("最近报告")+" · "+ElectricityFormat.powerDate(latest.observedAt))
+                    }
                 }
-            }.frame(height:5).accessibilityLabel(L("额度余量")).accessibilityValue(remaining.map{QuotaFormat.percent($0)} ?? L("未提供"))
-            if !compact {resetLabel(row)}
-        }.padding(compact ? 0:12).appBackground(compact ? Color.clear:Palette.surface.opacity(0.65),in:RoundedRectangle(cornerRadius:10))
+            }.frame(width:126,alignment:.leading)
+            Divider().frame(height:36).opacity(0.5)
+            LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:22),count:min(2,group.rows.count)),alignment:.leading,spacing:14) {
+                ForEach(group.rows) {row in quotaWindow(row)}
+            }
+        }
     }
-    private func percent(_ remaining:Double?)->some View {
-        HStack(alignment:.firstTextBaseline,spacing:5) {
-            Text(remaining.map{QuotaFormat.percent($0)} ?? "—").font(AppTypography.number(29,weight:.semibold)).foregroundColor(QuotaFormat.color(remaining)).appMonospacedDigit()
-            Text(L(remaining==nil ? "等待更新":"剩余")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-        }.fixedSize(horizontal:true,vertical:false)
-    }
-    private func resetLabel(_ row:AgentQuotaWindow)->some View {
-        Label(QuotaFormat.reset(row),systemImage:"clock").font(.system(size:10)).foregroundColor(Palette.secondaryText).lineLimit(1)
+    private func quotaWindow(_ row:AgentQuotaWindow)->some View {
+        let remaining=row.remaining(),pinned=model.hasTokenMetric(.tokenQuota,provider:row.provider.rawValue,quotaID:row.id)
+        let color=QuotaFormat.color(remaining)
+        let value=remaining.map(QuotaFormat.percent) ?? "—"
+        let title=AgentProviderArtwork.title(row.provider)+" · "+QuotaFormat.window(row)
+        return HStack(spacing:10) {
+            ZStack {
+                Circle().stroke(color.opacity(0.14),lineWidth:4)
+                if let remaining {
+                    Circle().trim(from:0,to:remaining/100).stroke(color,style:StrokeStyle(lineWidth:4,lineCap:.round))
+                        .rotationEffect(.degrees(-90))
+                }
+            }.frame(width:32,height:32).padding(2).accessibilityHidden(true)
+            VStack(alignment:.leading,spacing:3) {
+                HStack(alignment:.firstTextBaseline,spacing:6) {
+                    Text(value).font(AppTypography.number(19,weight:.semibold)).foregroundColor(color)
+                    Text(QuotaFormat.window(row,compact:true)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                        .help(QuotaFormat.window(row))
+                }
+                Text(remaining==nil ? L("等待更新"):QuotaFormat.reset(row))
+                    .font(.system(size:11)).foregroundColor(Palette.secondaryText).help(QuotaFormat.reset(row))
+            }.accessibilityElement(children:.combine)
+            Spacer(minLength:0)
+            Button {model.pinTokenMetric(.tokenQuota,provider:row.provider.rawValue,quotaID:row.id)} label:{
+                Image(systemName:pinned ? "checkmark":"pin").font(.system(size:12)).frame(width:22,height:28)
+            }.buttonStyle(.borderless).disabled(pinned || model.effectiveMenuComponents.count>=MenuBarComponent.limit)
+                .help(L(pinned ? "已添加":"显示在状态栏")).accessibilityLabel(title+" · "+L(pinned ? "已添加":"显示在状态栏"))
+        }
     }
 }
 
@@ -168,6 +173,7 @@ struct StatusTokenSummary:View {
     init(model:AppModel,onOpen:@escaping()->Void){self.model=model;self.store=model.tokens;self.onOpen=onOpen}
     var body:some View {
         let usage=model.effectiveMenuComponents.first{$0.metric == .tokens},quota=model.effectiveMenuComponents.first{$0.metric == .tokenQuota}
+        let period=usage?.token?.period ?? .day
         let count=model.tokenMenuReading(metric:.tokens,configuration:usage?.token ?? TokenMenuConfiguration())
         let quotaConfig=quota?.token ?? TokenMenuConfiguration(provider:usage?.token?.tool?.rawValue ?? "codex")
         let provider=quotaConfig.tool ?? .codex
@@ -175,7 +181,7 @@ struct StatusTokenSummary:View {
         return Button(action:onOpen) {
             HStack(spacing:12) {
                 Image(systemName:"number.circle").foregroundColor(Palette.violet)
-                VStack(alignment:.leading,spacing:4) {Text(L((usage?.token?.period ?? .day).currentTitle)+" Token").font(AppTypography.caption).foregroundColor(Palette.secondaryText);Text(count.text).font(AppTypography.number(18,weight:.semibold))}
+                VStack(alignment:.leading,spacing:4) {Text(period == .day ? L("今日 Token"):L(period.currentTitle)+" Token").font(AppTypography.caption).foregroundColor(Palette.secondaryText);Text(count.text).font(AppTypography.number(18,weight:.semibold))}
                 Spacer(minLength:4)
                 VStack(alignment:.trailing,spacing:4) {HStack(spacing:4) {AgentProviderBadge(provider:provider,size:15,background:false);Text(AgentProviderArtwork.title(provider)+" · "+L("余量"))}.font(AppTypography.caption).foregroundColor(Palette.secondaryText);Text(remaining.text).font(AppTypography.number(18,weight:.semibold))}
                 Image(systemName:"chevron.right").font(.system(size:10)).foregroundColor(Palette.secondaryText)

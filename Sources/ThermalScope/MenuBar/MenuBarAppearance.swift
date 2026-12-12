@@ -17,16 +17,39 @@ enum MenuBarPreset:Int,CaseIterable,Identifiable {
     var background:Bool {self == .graphs}
 }
 extension MenuMetric {
-    var historyKind:MetricKind {switch self {case .cpu:return .cpuUsage;case .temperature:return .cpuTemperature;case .gpu:return .gpuTemperature;case .fan:return .fan;case .battery:return .battery;case .tokens,.tokenQuota:return .cpuUsage}}
-    var barLabel:String {switch self {case .cpu:return "CPU";case .temperature:return ["zh","ja","ko"].contains(where:{AppLocalization.shared.resolvedLanguage.hasPrefix($0)}) ? L("温度"):"TEMP";case .gpu:return "GPU";case .fan:return "RPM";case .battery:return L("电池");case .tokens:return "Token";case .tokenQuota:return L("余量")}}
-    var reservedValue:String {switch self {case .cpu,.battery:return "100%";case .temperature,.gpu:return "130°";case .fan:return "30000";case .tokens:return "999.9M";case .tokenQuota:return "100%"}}
-    var defaultTileStyle:MenuTileStyle {self == .cpu ? .historyValue:.iconValue}
+    var historyKind:MetricKind? {switch self {case .cpu:return .cpuUsage;case .temperature:return .cpuTemperature;case .gpu:return .gpuTemperature;case .fan:return .fan;case .battery:return .battery;case .download:return .download;case .upload:return .upload;case .network,.tokens,.tokenQuota:return nil}}
+    var isNetwork:Bool {self == .network || historyKind?.isNetwork == true}
+    var barLabel:String {switch self {case .cpu:return "CPU";case .temperature:return ["zh","ja","ko"].contains(where:{AppLocalization.shared.resolvedLanguage.hasPrefix($0)}) ? L("温度"):"TEMP";case .gpu:return "GPU";case .fan:return "RPM";case .battery:return L("电池");case .network,.download,.upload:return shortTitle;case .tokens:return "Token";case .tokenQuota:return L("余量")}}
+    var reservedValue:String {switch self {case .cpu,.battery:return "100%";case .temperature,.gpu:return "130°";case .fan:return "30000";case .network,.download,.upload:return "9.99 MB/s";case .tokens:return "999.9M";case .tokenQuota:return "100%"}}
+    func barValue(_ number:Double?,style:MenuTileStyle)->String {
+        if historyKind?.isNetwork == true {
+            let prefix=style == .iconValue ? "":shortTitle
+            return prefix+NetworkRateFormat(number).text
+        }
+        let value=number.map{String(format:"%.0f",$0)} ?? "—"
+        return value+(self == .cpu || self == .battery ? "%":(self == .fan ? "":"°"))
+    }
+    var defaultTileStyle:MenuTileStyle {
+        switch self {case .cpu:return .historyValue;case .network:return .stacked;default:return .iconValue}
+    }
     @MainActor func barNumber(_ readings:LiveReadings)->Double? {
-        let n:Double?
-        switch self {case .cpu:n=readings.snapshot?.cpuUsage;case .temperature:n=readings.snapshot?.cpuTemperature;case .gpu:n=readings.snapshot?.temperature(.gpu);case .fan:n=readings.snapshot?.fans.compactMap(\.rpm).max();case .battery:n=readings.telemetry?.batteryPercent;case .tokens,.tokenQuota:n=nil}
+        guard let historyKind else {return nil}
+        let n=readings.value(historyKind)
         return n.flatMap{$0.isFinite && $0>=0 && (!(self == .cpu || self == .battery) || $0<=100) ? $0:nil}
     }
 }
+struct NetworkMenuRates {
+    let upload:String
+    let download:String
+
+    init(_ speed:NetworkSpeed?) {
+        upload=NetworkRateFormat(speed?.upload).text
+        download=NetworkRateFormat(speed?.download).text
+    }
+    var text:String {"↑"+upload+"  ↓"+download}
+    var accessibilityDescription:String {L("上传速度")+" "+upload+", "+L("下载速度")+" "+download}
+}
+
 struct MenuBarTile {
     let metric:MenuMetric
     let style:MenuTileStyle
@@ -41,9 +64,10 @@ struct MenuBarTile {
     var displayTitle:String?
     var lower:Double=0
     var historyRange:DateInterval?
+    var networkRates:NetworkMenuRates?
     var warningKind:MetricKind? {
         if let sensor {return MetricWarningBands.kind(sensor:sensor)}
-        return metric.isToken ? nil:metric.historyKind
+        return metric.historyKind
     }
 }
 enum MenuBarLayout {
@@ -65,17 +89,14 @@ enum MenuBarAppearanceRenderer {
         return String(format:"%02X%02X%02X",Int((min(1,max(0,c.redComponent))*255).rounded()),Int((min(1,max(0,c.greenComponent))*255).rounded()),Int((min(1,max(0,c.blueComponent))*255).rounded()))
     }
     @MainActor static func tiles(model:AppModel,preset:MenuBarPreset?=nil)->[MenuBarTile] {
-        if preset==nil {
-            let sensors=Dictionary(grouping:model.menuSensorOptions,by:\.id).mapValues{$0[0]}
-            return model.effectiveMenuComponents.map{tile(component:$0,model:model,sensors:sensors)}
+        if let preset {
+            return preset.items.map {metric in
+                let style=MenuTileStyle(rawValue:preset.styles[metric.rawValue] ?? "") ?? metric.defaultTileStyle
+                return tile(component:MenuBarComponent(metric:metric,style:style),model:model)
+            }
         }
-        return (preset?.items ?? model.menuItems).map {metric in
-            let n=metric.barNumber(model.readings),points=model.metricHistory.points(metric.historyKind,minutes:2)
-            let upper=max(metric.historyKind.fixedUpper,points.compactMap(\.value).max() ?? 0,n ?? 0)
-            let value=n.map{String(format:"%.0f",$0)} ?? "—"
-            let unit=metric == .cpu || metric == .battery ? "%":(metric == .fan ? "":"°")
-            return MenuBarTile(metric:metric,style:MenuTileStyle(rawValue:(preset?.styles ?? model.menuTileStyles)[metric.rawValue] ?? "") ?? metric.defaultTileStyle,label:MenuIconStore.label(preset == nil ? model.menuTileLabels[metric.rawValue]:nil,fallback:metric.barLabel),value:value+unit,number:n,points:points,upper:upper,color:color(hex:preset == nil ? model.menuTileColors[metric.rawValue]:nil),icon:preset == nil ? MenuIconStore.icon(model.menuTileIcons[metric.rawValue],metric:metric,preview:model.isFanControlPreview):.automatic)
-        }
+        let sensors=Dictionary(grouping:model.menuSensorOptions,by:\.id).mapValues{$0[0]}
+        return model.effectiveMenuComponents.map{tile(component:$0,model:model,sensors:sensors)}
     }
     @MainActor static func tile(component:MenuBarComponent,model:AppModel,sensors:[String:MenuSensorOption]?=nil)->MenuBarTile {
         if let sensor=component.sensor {
@@ -92,15 +113,22 @@ enum MenuBarAppearanceRenderer {
             if component.icon==nil || component.icon=="auto",let provider,let artwork=AgentProviderArtwork.image(provider) {icon = .image(artwork)}
             return MenuBarTile(metric:component.metric,style:component.style,label:MenuIconStore.label(component.label,fallback:component.metric.barLabel),value:value.text,number:value.number,points:value.points,upper:value.upper,color:color(hex:component.colorHex),icon:icon,displayTitle:value.title,historyRange:value.range)
         }
-        let metric=component.metric,n=metric.barNumber(model.readings)
-        let points=model.metricHistory.points(metric.historyKind,minutes:2)
-        let upper=max(metric.historyKind.fixedUpper,points.compactMap(\.value).max() ?? 0,n ?? 0)
-        let value=n.map{String(format:"%.0f",$0)} ?? "—"
-        let unit=metric == .cpu || metric == .battery ? "%":(metric == .fan ? "":"°")
-        return MenuBarTile(metric:metric,style:component.style,label:MenuIconStore.label(component.label,fallback:metric.barLabel),value:value+unit,number:n,points:points,upper:upper,color:color(hex:component.colorHex),icon:MenuIconStore.icon(component.icon,metric:metric,preview:model.isFanControlPreview))
+        let metric=component.metric
+        if metric == .network {
+            let rates=NetworkMenuRates(model.readings.network)
+            return MenuBarTile(metric:metric,style:.stacked,label:metric.barLabel,value:rates.text,number:nil,points:[],upper:1,
+                               color:color(hex:component.colorHex),icon:MenuIconStore.icon(component.icon,metric:metric,preview:model.isFanControlPreview),
+                               networkRates:rates)
+        }
+        let n=metric.barNumber(model.readings)
+        let points=metric.historyKind.map{model.metricHistory.points($0,minutes:2)} ?? []
+        let upper=max(metric.historyKind?.fixedUpper ?? 1,points.compactMap(\.value).max() ?? 0,n ?? 0)
+        return MenuBarTile(metric:metric,style:component.style,label:MenuIconStore.label(component.label,fallback:metric.barLabel),value:metric.barValue(n,style:component.style),number:n,points:points,upper:upper,color:color(hex:component.colorHex),icon:MenuIconStore.icon(component.icon,metric:metric,preview:model.isFanControlPreview))
     }
     static func image(tiles:[MenuBarTile],ending:Date,spacing:Double,graphWidth:Double,background:Bool,appearance:NSAppearance?=nil,warningsEnabled:Bool=true,typography:MenuTypography = .standard,dividers:Bool=false,outerPadding:Double=0,innerPadding:Double=0)->NSImage {
         let small=typography.labelFont,large=typography.numberFont
+        let rateFont=NSFont(descriptor:large.fontDescriptor,size:min(10.5,typography.safeSize*0.87)) ?? large
+        let arrowWidth:CGFloat=11
         let gap:CGFloat=MenuBarLayout.spacing(spacing)
         let inset:CGFloat=outerPadding.isFinite ? min(20,max(0,outerPadding)):0
         let inner:CGFloat=innerPadding.isFinite ? min(20,max(0,innerPadding)):0
@@ -108,7 +136,16 @@ enum MenuBarAppearanceRenderer {
         let iconGap:CGFloat=4
         let plotWidth:CGFloat=graphWidth.isFinite ? min(100,max(28,graphWidth)):44
         func measured(_ s:String,_ font:NSFont)->CGFloat {(s as NSString).size(withAttributes:[.font:font]).width.rounded(.up)}
-        let textWidths=tiles.map {measured($0.value,large)}
+        // Reserve enough room for unit changes without moving adjacent menu items.
+        let textWidths=tiles.map { tile -> CGFloat in
+            if let rates=tile.networkRates {
+                return arrowWidth+max(measured(tile.metric.reservedValue,rateFont),measured(rates.upload,rateFont),measured(rates.download,rateFont))
+            }
+            let width=measured(tile.value,large)
+            guard tile.metric.isNetwork else {return width}
+            let prefix=tile.style == .iconValue ? "":tile.metric.shortTitle
+            return max(width,measured(prefix+tile.metric.reservedValue,large))
+        }
         let icons=tiles.map {tile -> NSImage? in
             let fallback=NSImage(systemSymbolName:AppSymbols.resolve(tile.sensor?.symbol ?? tile.metric.symbol),accessibilityDescription:nil)
             switch tile.icon {
@@ -138,12 +175,12 @@ enum MenuBarAppearanceRenderer {
             func draw() {
                 let dark=(appearance ?? NSAppearance.currentDrawing()).bestMatch(from:[.darkAqua,.aqua]) == .darkAqua
                 let foreground=dark ? NSColor.white:NSColor.black
-                func text(_ value:String,_ font:NSFont,_ x:CGFloat,_ width:CGFloat,_ baseline:CGFloat,_ color:NSColor) {
+                func text(_ value:String,_ font:NSFont,_ x:CGFloat,_ width:CGFloat,_ baseline:CGFloat,_ color:NSColor,trailing:Bool=false) {
                     guard let context=NSGraphicsContext.current?.cgContext else{return}
                     let line=CTLineCreateWithAttributedString(NSAttributedString(string:value,attributes:[.font:font,.foregroundColor:color]))
                     let lineWidth=CGFloat(CTLineGetTypographicBounds(line,nil,nil,nil))
                     context.saveGState();context.textMatrix = .identity
-                    context.textPosition=CGPoint(x:x+(width-lineWidth)/2,y:baseline)
+                    context.textPosition=CGPoint(x:x+(width-lineWidth)*(trailing ? 1:0.5),y:baseline)
                     CTLineDraw(line,context);context.restoreGState()
                 }
                 func alignedValue(_ tile:MenuBarTile,_ x:CGFloat,_ width:CGFloat,_ color:NSColor) {
@@ -169,7 +206,16 @@ enum MenuBarAppearanceRenderer {
                         symbol(icon,x+inner,tile.style == .icon ? 15:([.history,.bars].contains(tile.style) ? 11:14),accent)
                     }
                     switch tile.style {
-                    case .stacked:alignedValue(tile,start,textWidths[index],valueColor)
+                    case .stacked:
+                        if let rates=tile.networkRates {
+                            func row(_ arrow:String,_ value:String,_ y:CGFloat) {
+                                let baseline=y+(11-rateFont.capHeight)/2
+                                text(arrow,rateFont,start,arrowWidth,baseline,valueColor)
+                                text(value,rateFont,start+arrowWidth,textWidths[index]-arrowWidth,baseline,valueColor,trailing:true)
+                            }
+                            row("↑",rates.upload,11)
+                            row("↓",rates.download,0)
+                        } else {alignedValue(tile,start,textWidths[index],valueColor)}
                     case .value,.iconValue:text(tile.value,large,start,textWidths[index],(22-large.capHeight)/2,valueColor)
                     case .icon:break
                     case .history,.bars:
@@ -206,6 +252,7 @@ enum MenuBarAppearanceRenderer {
         let hasWarnings=warningsEnabled && tiles.contains{MetricWarningBands.level($0.number,kind:$0.warningKind) > .normal || MetricWarningBands.samples($0.points,kind:$0.warningKind).contains{$0.level > .normal}}
         image.isTemplate=tiles.allSatisfy{$0.color==nil} && !hasWarnings
         image.accessibilityDescription=tiles.map{tile in
+            if let rates=tile.networkRates {return rates.accessibilityDescription}
             let level=MetricWarningBands.current(tile.number,points:tile.points,at:ending,kind:tile.warningKind,enabled:warningsEnabled)
             return (tile.displayTitle ?? tile.metric.title)+" "+tile.value+(tile.sensor==nil && tile.metric == .fan ? " RPM":"")+(level > .normal ? " · "+L(MetricWarningBands.title(level,kind:tile.warningKind)):"")
         }.joined(separator:", ")

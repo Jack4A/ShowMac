@@ -26,6 +26,8 @@ func expectThrows(_ expression:@autoclosure () throws ->Any,file:StaticString=#f
     static func main() {
         let core=CoreTests(),cooling=CoolingTests(),history=HistoryTests(),curve=CurveTests()
         let checks:[(String,() throws ->Void)]=[
+            ("Network rates use per-interface 64-bit deltas over elapsed time",NetworkSpeedTests().testRates),
+            ("Network resets, gaps and unavailable counters stay missing",NetworkSpeedTests().testDiscontinuities),
             ("Clamshell mode rejects desktops, battery power, unknown states and external owners",ClamshellTests().testPreflightAndOtherOwners),
             ("Clamshell runtime ownership verifies activation and restores on power or thermal changes",ClamshellTests().testVerifiedLifetimeAndRestoration),
             ("Partial clamshell activation and AC changes roll back",ClamshellTests().testPartialAcquisitionRollsBack),

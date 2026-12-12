@@ -44,6 +44,20 @@ import ThermalCore
             try require(!model.removeMenuComponent(id:model.effectiveMenuComponents[0].id),"Last item was removed")
             while model.effectiveMenuComponents.count<MenuBarComponent.limit {try require(model.insertMenuComponent(metric:.cpu,style:.value),"Insert below limit failed")}
             try require(!model.insertMenuComponent(metric:.cpu,style:.value),"Component bound was ignored")
+            model.pinCombinedNetwork()
+            try require(model.effectiveMenuComponents.count==MenuBarComponent.limit && !model.effectiveMenuComponents.contains{$0.metric == .network},"Network pin exceeded the component limit")
+            let down=MenuBarComponent(metric:.download,style:.iconValue,colorHex:"123456")
+            let graph=MenuBarComponent(metric:.upload,style:.history)
+            let up=MenuBarComponent(metric:.upload,style:.value)
+            model.menuComposition=[legacy[0],down,graph,up,legacy[1]]
+            model.pinCombinedNetwork()
+            model.pinCombinedNetwork()
+            let network=MenuBarComponent(id:down.id,metric:.network,style:.stacked,colorHex:down.colorHex)
+            let combined=[legacy[0],network,graph,legacy[1]]
+            try require(model.effectiveMenuComponents==combined,"Combining speeds duplicated a pin, lost its position or changed independent graphs")
+            try require(MenuBarComponent.decode(try JSONEncoder().encode(combined))==combined,"Combined network component failed to round-trip")
+            model.menuComposition=legacy
+            try require(model.applyMenuDrop([MenuComponentDrag.template(.network,.stacked).token],before:nil) && model.effectiveMenuComponents.last?.style == .stacked,"Network template lost its two-row layout")
             var bad=legacy;bad[1].id=bad[0].id
             try require(MenuBarComponent.decode(try JSONEncoder().encode(bad))==nil && MenuBarComponent.decode(Data("bad".utf8))==nil && MenuBarComponent.decode(Data("[]".utf8))==nil,"Invalid storage was accepted")
             model.applyMenuPreset(0)

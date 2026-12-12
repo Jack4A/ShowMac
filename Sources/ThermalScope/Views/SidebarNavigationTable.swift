@@ -77,10 +77,11 @@ struct SidebarNavigationTable:NSViewRepresentable {
         func numberOfRows(in tableView:NSTableView)->Int {items.isEmpty ? 0:items.count+2}
         func tableView(_ tableView:NSTableView,heightOfRow row:Int)->CGFloat {
             let height=scroll?.contentView.bounds.height ?? 600
-            let top=min(44,max(24,height*0.06))
+            let top:CGFloat=10
+            let rowHeight:CGFloat=42
             if row==0 {return top}
-            if row==spacer {return max(24,height-top-CGFloat(items.count)*52)}
-            return 52
+            if row==spacer {return max(24,height-top-CGFloat(items.count)*rowHeight)}
+            return rowHeight
         }
         func tableView(_ tableView:NSTableView,shouldSelectRow row:Int)->Bool {item(row) != nil}
         func tableView(_ tableView:NSTableView,rowViewForRow row:Int)->NSTableRowView? {SidebarMaterialRow()}
@@ -120,13 +121,13 @@ private final class SidebarNavigationCell:NSTableCellView {
     }
     override func layout() {
         super.layout()
-        imageView?.frame=NSRect(x:27,y:(bounds.height-24)/2,width:24,height:24)
+        imageView?.frame=NSRect(x:22,y:(bounds.height-20)/2,width:20,height:20)
         guard let label=textField else{return}
-        let width=max(1,bounds.width-78)
+        let width=max(1,bounds.width-70)
         label.preferredMaxLayoutWidth=width
         let measured=(label.stringValue as NSString).boundingRect(with:NSSize(width:width,height:40),options:[.usesLineFragmentOrigin,.usesFontLeading],attributes:[.font:label.font ?? NSFont.systemFont(ofSize:13)])
         let height=min(38,max(18,ceil(measured.height)))
-        label.frame=NSRect(x:64,y:(bounds.height-height)/2,width:width,height:height)
+        label.frame=NSRect(x:52,y:(bounds.height-height)/2,width:width,height:height)
     }
 }
 
@@ -153,7 +154,7 @@ private final class SidebarMaterialRow:NSTableRowView {
     override func drawBackground(in dirtyRect:NSRect) {
         guard isSelected else{return}
         let dark=effectiveAppearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua
-        let shape=NSBezierPath(roundedRect:bounds.insetBy(dx:12,dy:4),xRadius:14,yRadius:14)
+        let shape=NSBezierPath(roundedRect:bounds.insetBy(dx:10,dy:3),xRadius:18,yRadius:18)
         Palette.navigationSelection(dark:dark).setFill();shape.fill()
         NSGradient(starting:Palette.navigationSelectionTop(dark:dark),ending:Palette.navigationSelectionBottom(dark:dark))?.draw(in:shape,angle:-90)
         if dark {

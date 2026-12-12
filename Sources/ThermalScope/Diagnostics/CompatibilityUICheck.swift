@@ -20,10 +20,13 @@ import ThermalCore
             var evidence:[String:RenderEvidence]=[:]
             for index in 0..<25 {
                 let sample=Snapshot(date:end.addingTimeInterval(Double(index-24)*5),cpuUsage:index>15 ? 95:Double(index*4),sensors:[SensorReading(key:"TC0P",label:"CPU",celsius:Double(60+index)),SensorReading(key:"TG0P",label:"GPU",celsius:50),SensorReading(key:"TH0x",label:"Storage",celsius:38)],fans:[FanReading(id:0,rpm:1500,minimum:1000,maximum:6000,manual:false,controllable:true)],speedLimit:100,schedulerLimit:100,availableCPUs:8,totalCPUs:8,thermalState:0,thermalWarning:nil,turbo:.unsupported,acPower:true,lowPower:false,smcAvailable:true,memoryPressure:.normal)
-                model.readings.update(sample,publish:false)
+                let network=NetworkSpeed(
+                    download:Double([3,5,2,8,6,9,4,7,5,10,6,4,8][index%13])*1_550_000,
+                    upload:Double([6,3,4,7,2,5,3,8,7,4,5][index%11])*96_000)
+                model.readings.update(sample,network:network,publish:false)
                 let telemetry=try JSONDecoder().decode(SystemTelemetry.self,from:JSONSerialization.data(withJSONObject:["date":sample.date.timeIntervalSinceReferenceDate,"memoryUsed":8_589_934_592.0,"memoryTotal":17_179_869_184.0,"batteryPercent":65.0]))
                 model.readings.update(telemetry,publish:false)
-                model.metricHistory.record(sample,telemetry:telemetry,publish:false)
+                model.metricHistory.record(sample,telemetry:telemetry,network:network,publish:false)
                 model.sensorHistory.record(sample,menuSensors:[],publish:false)
                 model.timeline.append(sample,mode:index<12 ? "系统自动":"均衡",publish:false)
             }
@@ -36,36 +39,63 @@ import ThermalCore
             }
             model.electricity.selectSource(.system);model.electricity.rate=0.6;model.electricity.currency="CNY"
             var tokenPreview:[TokenUsageEvent]=[]
-            for index in 0..<40 {
-                let provider:TokenProvider=[.claude,.codex,.gemini,.cursor][index%4]
-                let counts=TokenCounts(input:Int64(12000+index*300),output:Int64(600+index*25),cacheRead:Int64(8000+index*100))
-                let event=TokenUsageEvent(id:"preview-\(index)",provider:provider,date:energyEnd.addingTimeInterval(Double(index-40)*900),model:provider.rawValue+"-example",counts:counts)
-                tokenPreview.append(event)
+            let models=["Claude Sonnet","GPT-5","Gemini Pro","GPT-5 mini"]
+            for day in (0..<126).reversed() where day%11 != 5 && day%13 != 3 {
+                let start=Calendar.current.date(byAdding:.day,value:-day,to:Calendar.current.startOfDay(for:energyEnd))!
+                let requests=4+(day*43+day*day*17+39)%79
+                for index in 0..<requests {
+                    let i=index%4
+                    let provider:TokenProvider=[.claude,.codex,.gemini,.cursor][i]
+                    let input=Int64((1900+(day+index*37)%2400)*[4,6,2,1][i])
+                    let counts=TokenCounts(input:input,output:input/Int64(4+i+day%6),cacheRead:input*Int64(5+i)/10)
+                    let date=start.addingTimeInterval(Double(7*3600+index*675))
+                    tokenPreview.append(TokenUsageEvent(id:"preview-\(day)-\(index)",provider:provider,date:date,model:models[i],counts:counts))
+                }
             }
             model.tokens.setPreview(tokenPreview)
             var count=0
             for theme in ["light","dark"] {
                 model.theme=theme
                 for page in [ConsolePage.metrics,.thermal,.sensors,.optimization,.electricity] {
-                    model.tab=0;model.navigation.metric=nil;model.navigation.usageTab = .electricity;model.navigation.page=page
+                    model.tab=0;model.navigation.metric=nil;model.navigation.page=page
                     evidence[theme+"-"+page.rawValue]=try render(ConsoleShell(model:model),name:theme+"-"+page.rawValue,size:CGSize(width:1000,height:760))
                     count+=1
                 }
-                model.navigation.page = .electricity;model.navigation.usageTab = .tokens
-                _=try render(ConsoleShell(model:model),name:theme+"-tokens",size:CGSize(width:1000,height:1180));count+=1
-                _=try render(TokenUsageSection(store:model.tokens,range:ElectricityPeriod.day.interval(containing:energyEnd),period:.day).padding(20).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading).background(Color(Palette.windowBackground)).preferredColorScheme(model.colorScheme),name:theme+"-token-usage-popover",size:CGSize(width:740,height:740));count+=1
+                model.navigation.showTokens(period:.month)
+                evidence[theme+"-tokens"]=try render(ConsoleShell(model:model),name:theme+"-tokens",size:CGSize(width:1000,height:840));count+=1
+                _=try render(ConsoleShell(model:model),name:theme+"-tokens-compact",size:CGSize(width:900,height:740));count+=1
+                _=try render(ConsoleShell(model:model),name:theme+"-tokens-detail",size:CGSize(width:1060,height:1100));count+=1
+                model.navigation.showTokens(period:.day,provider:"codex")
+                _=try render(ConsoleShell(model:model),name:theme+"-tokens-day",size:CGSize(width:900,height:740));count+=1
+                model.navigation.showTokens(period:.week)
+                _=try render(ConsoleShell(model:model),name:theme+"-tokens-week",size:CGSize(width:900,height:740));count+=1
+                model.navigation.tokenSelection=UsageSelection(period:.day,anchor:Calendar.current.date(byAdding:.day,value:-3,to:energyEnd))
+                _=try render(ConsoleShell(model:model),name:theme+"-tokens-empty",size:CGSize(width:900,height:740));count+=1
+                model.tokens.enabled=false
+                _=try render(ConsoleShell(model:model),name:theme+"-tokens-paused",size:CGSize(width:900,height:740));count+=1
+                model.tokens.enabled=true
                 model.navigation.metric = .cpuUsage
                 model.navigation.page = .metrics
                 evidence[theme+"-metric"]=try render(ConsoleShell(model:model),name:theme+"-metric",size:CGSize(width:1000,height:760));count+=1
+                model.navigation.showMetric(.download)
+                _=try render(ConsoleShell(model:model),name:theme+"-network",size:CGSize(width:900,height:740));count+=1
                 model.tab=1
                 evidence[theme+"-settings"]=try render(ConsoleShell(model:model),name:theme+"-settings",size:CGSize(width:1000,height:760));count+=1
                 let previousComponents=model.menuComposition
+                model.pinCombinedNetwork()
+                let menuImage=MenuBarAppearanceRenderer.image(tiles:MenuBarAppearanceRenderer.tiles(model:model),ending:end,spacing:18,graphWidth:44,background:false,appearance:NSAppearance(named:theme=="dark" ? .darkAqua:.aqua))
+                _=try render(Image(nsImage:menuImage).fixedSize().padding(.horizontal,16).padding(.vertical,6).background(Palette.surface).preferredColorScheme(model.colorScheme),name:theme+"-network-menu-popover",size:CGSize(width:menuImage.size.width+32,height:34));count+=1
                 model.pinTokenMetric(.tokens)
                 model.pinTokenMetric(.tokenQuota,provider:"codex")
                 let previousProcesses=model.statusPanel.showProcesses
                 model.statusPanel.showProcesses=false
                 let previewHeight:CGFloat=100+78+StatusCardLayout.height(count:model.statusPanel.cards.count)+94
                 evidence[theme+"-popover"]=try render(StatusOverview(model:model,height:previewHeight,onNavigate:{_ in},onSettings:{},onActions:{},onResize:{_ in}),name:theme+"-popover",size:CGSize(width:390,height:previewHeight));count+=1
+                let originalCards=model.statusPanel.cards
+                model.statusPanel.cards += [.metric(.download),.metric(.upload)]
+                let networkHeight=previewHeight+StatusCardLayout.tileHeight+StatusCardLayout.spacing
+                _=try render(StatusOverview(model:model,height:networkHeight,onNavigate:{_ in},onSettings:{},onActions:{},onResize:{_ in}),name:theme+"-network-popover",size:CGSize(width:390,height:networkHeight));count+=1
+                model.statusPanel.cards=originalCards
                 let dragging=StatusCardDragController(model:model)
                 dragging.begin(model.statusPanel.cards[0].id);dragging.removalTarget=true
                 _=try render(StatusOverview(model:model,height:previewHeight,onNavigate:{_ in},onSettings:{},onActions:{},onResize:{_ in},dragController:dragging),name:theme+"-card-drag-popover",size:CGSize(width:390,height:previewHeight));count+=1
@@ -108,7 +138,8 @@ import ThermalCore
         // A fixed backing color keeps offscreen material captures independent of the CI desktop.
         window.backgroundColor = Palette.windowBackground;window.isOpaque=false
         window.contentViewController=controller
-        window.setFrame(CGRect(origin:.zero,size:size),display:false)
+        // Keep the live pointer from selecting a column in offscreen chart captures.
+        window.setFrame(CGRect(origin:CGPoint(x:-10000,y:-10000),size:size),display:false)
         host.frame=CGRect(origin:.zero,size:size)
         host.layoutSubtreeIfNeeded()
         host.layoutSubtreeIfNeeded()

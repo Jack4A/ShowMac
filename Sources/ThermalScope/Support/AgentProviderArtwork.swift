@@ -11,7 +11,17 @@ import ThermalCore
         image.isTemplate=true;cache[provider.rawValue]=image;return image
     }
     static func title(_ provider:TokenProvider)->String {provider == .codex ? "Codex":provider.title}
-    static func color(_ provider:TokenProvider)->Color {provider == .claude ? Color(red:0.77,green:0.40,blue:0.27):Palette.violet}
+    static func symbol(_ provider:TokenProvider)->String {
+        switch provider {case .cursor:return "cursorarrow";case .gemini:return "sparkles";default:return "terminal"}
+    }
+    static func color(_ provider:TokenProvider)->Color {
+        switch provider {
+        case .claude:return Color(red:0.77,green:0.40,blue:0.27)
+        case .gemini:return Palette.cool
+        case .cursor:return Palette.primaryText
+        default:return Palette.violet
+        }
+    }
 }
 struct AgentProviderBadge:View {
     let provider:TokenProvider
@@ -20,7 +30,7 @@ struct AgentProviderBadge:View {
     var body:some View {
         Group {
             if let image=AgentProviderArtwork.image(provider) {Image(nsImage:image).renderingMode(.template).resizable().scaledToFit()}
-            else {Image(systemName:AppSymbols.resolve("terminal")).resizable().scaledToFit()}
+            else {Image(systemName:AppSymbols.resolve(AgentProviderArtwork.symbol(provider))).resizable().scaledToFit()}
         }.foregroundColor(AgentProviderArtwork.color(provider)).padding(size*0.12).frame(width:size,height:size)
             .appBackground(background ? AgentProviderArtwork.color(provider).opacity(0.08):Color.clear,in:RoundedRectangle(cornerRadius:size*0.25))
             .accessibilityLabel(AgentProviderArtwork.title(provider))

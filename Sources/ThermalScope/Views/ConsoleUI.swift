@@ -14,15 +14,7 @@ struct ConsoleShell:View {
             ConsoleSidebar(model:model)
         } detail: {
             VStack(spacing:0) {
-                if model.tab==0 {HStack {
-                    VStack(alignment:.leading,spacing:6) {
-                        if model.tab==0,let metric=navigation.metric {
-                            Text(L(metric.title)).font(AppTypography.title)
-                        }
-                        Text(L(navigation.metric != nil ? "指标详情":(navigation.page == .thermal && AppDistribution.isAppStore ? AppDistribution.monitoringOnlyMessage:(navigation.page == .thermal && ControlAvailability.isAppleSilicon ? "选择档位，或直接拖动曲线调速。":navigation.page.subtitle)))).font(.system(size:12)).foregroundColor(Palette.secondaryText)
-                    }
-                    Spacer()
-                }.consolePageContent().padding(.top,navigation.metric != nil ? 25:20).padding(.bottom,14)}
+                pageHeader.consolePageContent().padding(.top,14).padding(.bottom,14)
                 if model.noticeVisible,(model.messageIsError || (model.tab==0 && navigation.page != .thermal)) {OperationNotice(model:model).consolePageContent().padding(.bottom,12)}
                 if model.tab==0,navigation.page == .thermal {
                     FanControlPage(model:model)
@@ -31,17 +23,19 @@ struct ConsoleShell:View {
                 } else {
                 ScrollViewReader { proxy in
                 ScrollView(showsIndicators:false) {
-                    VStack(alignment:.leading,spacing:monitorSample ? 20:16) {
+                    VStack(alignment:.leading,spacing:monitorSample ? 12:16) {
                         if model.tab==1 { PreferencesPage(model:model) }
                         else if navigation.page == .electricity {ElectricityUsagePage(model:model)}
+                        else if navigation.page == .tokens {TokenDashboard(model:model)}
                         else if model.snapshot != nil {
                             switch navigation.page {
                             case .metrics:
                                 if let metric=navigation.metric {
                                     MetricDetailView(model:model,kind:metric).id(metric)
                                 } else {
-                                    MetricsDashboard(readings:model.readings,history:model.metricHistory,mode:model.coolingStatus,onTemperature:{sensor in showMetric(sensor == .gpu ? .gpuTemperature:(sensor == .storage ? .storageTemperature:.cpuTemperature))},onControl:{showMetric(.fan)},onMode:{navigation.metric=nil;navigation.page = .thermal},onCPU:{showMetric(.cpuUsage)})
-                                    ElectricityOverviewCard(store:model.electricity,tokens:model.tokens,onOpen:{navigation.metric=nil;navigation.usageTab = .electricity;navigation.page = .electricity},onTokens:{navigation.metric=nil;navigation.usageTab = .tokens;navigation.page = .electricity})
+                                    MetricsDashboard(readings:model.readings,history:model.metricHistory,onTemperature:{sensor in showMetric(sensor == .gpu ? .gpuTemperature:(sensor == .storage ? .storageTemperature:.cpuTemperature))},onControl:{showMetric(.fan)},onCPU:{showMetric(.cpuUsage)})
+                                    NetworkOverview(readings:model.readings,history:model.metricHistory,onOpen:showMetric)
+                                    ElectricityOverviewCard(store:model.electricity,tokens:model.tokens,onOpen:{navigation.page = .electricity},onTokens:{navigation.showTokens(period:.day)})
                                     TemperaturePanel(timeline:model.timeline,expanded:false,initialArea:true).equatable().id(ConsoleSection.temperature)
                                     SupplementaryMetrics(readings:model.readings,onTemperature:{showMetric($0)},onMemory:{showMetric(.memory)})
                                     OverviewRecommendations(store:model.diagnostics,onAction:model.follow,onReview:{navigation.go(.findings)})
@@ -49,7 +43,7 @@ struct ConsoleShell:View {
                                 }
                             case .optimization:
                                 PerformanceDiagnosisPage(model:model)
-                            case .electricity:EmptyView()
+                            case .electricity,.tokens:EmptyView()
                             case .thermal:EmptyView()
                             case .sensors:EmptyView()
                             case .processes:
@@ -70,7 +64,7 @@ struct ConsoleShell:View {
                                 }.subtlePanel()
                             }
                         } else { ProgressView(L("正在读取这台 Mac 的状态…")).frame(maxWidth:.infinity,minHeight:400) }
-                    }.consolePageContent().padding(.top,model.tab==1 ? 20:0).padding(.bottom,24)
+                    }.consolePageContent().padding(.bottom,24)
                 }.id(model.tab==1 ? "settings":(navigation.metric?.rawValue ?? navigation.page.rawValue)).onReceive(navigation.$section) {section in
                     guard model.tab==0,let section else{return}
                     DispatchQueue.main.async {proxy.scrollTo(section,anchor:.top)}
@@ -106,6 +100,24 @@ struct ConsoleShell:View {
                 SleepRequestsSheet(optimizer:model.optimization,onInspect:model.processes.openActivityMonitor,onClose:{navigation.showWakeRequests=false}).preferredColorScheme(model.colorScheme)
             }
 
+    }
+    private var pageHeader:some View {
+        HStack(spacing:14) {
+            Text(L(model.tab == 1 ? "设置":navigation.metric?.title ?? navigation.page.title))
+                .font(.system(size:22,weight:.bold)).accessibilityAddTraits(.isHeader)
+                .fixedSize(horizontal:true,vertical:false)
+            if monitorSample {
+                Spacer(minLength:0)
+                MonitorStatus(readings:model.readings,mode:model.coolingStatus) {
+                    navigation.page = .thermal
+                }
+            } else if model.tab==0,navigation.page == .tokens {
+                Spacer(minLength:4)
+                TokenToolbar(model:model)
+            } else if model.tab==0,navigation.page == .thermal,AppDistribution.isAppStore {
+                Text(L(AppDistribution.monitoringOnlyMessage)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+            }
+        }
     }
     func showMetric(_ kind:MetricKind) {
         navigation.showMetric(kind)

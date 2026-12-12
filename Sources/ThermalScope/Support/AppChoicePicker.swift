@@ -19,18 +19,12 @@ struct AppChoiceAction {
 
 struct AppChoiceButtonStyle:ButtonStyle {
     var expanded=false
-    @State private var hovered=false
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration:Configuration)->some View {
-        configuration.label.font(.system(size:12,weight:.medium)).foregroundColor(Palette.violet)
-            .padding(.horizontal,10).frame(minHeight:28)
-            .appBackground {
-                RoundedRectangle(cornerRadius:7,style:.continuous)
-                    .fill(expanded || hovered || configuration.isPressed ? Palette.controlHover:Palette.controlBackground)
-            }.appOverlay {
-                RoundedRectangle(cornerRadius:7,style:.continuous).stroke(Palette.controlBorder,lineWidth:expanded ? 1:0.5)
-                    .allowsHitTesting(false)
-            }.opacity(enabled ? 1:0.5).onHover{hovered=$0}
+        configuration.label.font(.system(size:12,weight:.medium))
+            .padding(.horizontal,12).frame(minHeight:28)
+            .modifier(AppControlSurface(active:expanded || configuration.isPressed))
+            .opacity(enabled ? 1:0.5)
     }
 }
 
@@ -54,10 +48,9 @@ struct AppChoicePicker<Value:Hashable>:View {
     var listWidth:CGFloat?=nil
     var maximumListHeight:CGFloat?=nil
     @State private var presented=false
-    @State private var hovered=false
     @State private var focusedIndex=0
-    @Environment(\.isEnabled) private var enabled
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.isEnabled) private var enabled
     private var selectedChoice:AppChoice<Value>? {choices.first{$0.value==selection}}
     private var selectedTitle:String {selectedChoice?.title ?? placeholder ?? "—"}
     var body:some View {
@@ -66,21 +59,12 @@ struct AppChoicePicker<Value:Hashable>:View {
                 if let choice=selectedChoice {choiceIcon(choice)}
                 Text(selectedTitle).lineLimit(1).frame(width:labelWidth,alignment:.leading)
                 Image(systemName:"chevron.down").font(.system(size:9,weight:.semibold))
-                    .foregroundColor(Palette.violet.opacity(0.8))
-            }.font(.system(size:12,weight:.medium)).foregroundColor(Palette.violet)
-                .padding(.horizontal,10).frame(minWidth:minimumWidth,minHeight:28)
-                .appBackground {
-                    RoundedRectangle(cornerRadius:7,style:.continuous)
-                        .fill(presented || hovered ? Palette.controlHover:Palette.controlBackground)
-                }
-                .appOverlay {
-                    RoundedRectangle(cornerRadius:7,style:.continuous)
-                        .stroke(contrast == .increased ? Palette.primaryText:Palette.controlBorder,
-                                lineWidth:contrast == .increased || presented ? 1:0.5)
-                        .allowsHitTesting(false)
-                }.contentShape(RoundedRectangle(cornerRadius:7,style:.continuous))
-        }.buttonStyle(.plain).fixedSize().opacity(enabled ? 1:0.5)
-            .onHover{hovered=$0}.help(title)
+                    .foregroundColor(Palette.secondaryText)
+            }.font(.system(size:12,weight:.medium))
+                .padding(.horizontal,12).frame(minWidth:minimumWidth,minHeight:28)
+                .modifier(AppControlSurface(active:presented))
+                .contentShape(Capsule())
+        }.buttonStyle(.plain).fixedSize().opacity(enabled ? 1:0.5).help(title)
             .accessibilityLabel(title).accessibilityValue(selectedTitle)
             .popover(isPresented:$presented,arrowEdge:.bottom) {options}
     }
@@ -173,7 +157,17 @@ struct AppSegmentedPicker<Value:Hashable>:View {
     @State private var hovered:Int?
     @Environment(\.isEnabled) private var enabled
     @Environment(\.colorSchemeContrast) private var contrast
-    var body:some View {
+    @ViewBuilder var body:some View {
+        if #available(macOS 26,*),!PlatformUI.classic,!expands,let selection,
+           choices.allSatisfy({isEnabled($0.value) && $0.help==nil}) {
+            Picker(title,selection:Binding(get:{selection},set:onSelect)) {
+                ForEach(choices.indices,id:\.self) {index in
+                    Text(choices[index].title).tag(choices[index].value)
+                }
+            }.labelsHidden().pickerStyle(.segmented).fixedSize().accessibilityLabel(title)
+        } else {customSegments}
+    }
+    private var customSegments:some View {
         HStack(spacing:2) {
             ForEach(choices.indices,id:\.self) {index in
                 let choice=choices[index]

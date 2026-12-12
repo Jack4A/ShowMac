@@ -12,16 +12,18 @@ enum StatusCardSource:Codable,Hashable,Identifiable {
     var symbol:String {
         switch self {
         case .sensor(let ref):return ref.symbol
-        case .metric(let kind):
-            switch kind {
-            case .cpuTemperature:return "thermometer.medium"
-            case .gpuTemperature:return "display"
-            case .storageTemperature:return "internaldrive"
-            case .cpuUsage:return "cpu"
-            case .memory:return "memorychip"
-            case .fan:return "fanblades"
-            case .battery:return "battery.75percent"
-            }
+        case .metric(let kind):return MonitorAppearance.symbol(kind)
+        }
+    }
+    @MainActor func compactTitle(_ model:AppModel)->String {
+        if !isNetwork && AppLocalization.shared.resolvedLanguage.hasPrefix("zh") {return title(model)}
+        switch self {
+        case .metric(.download):return L("下载")
+        case .metric(.upload):return L("上传")
+        case .metric(.cpuTemperature):return L("CPU 测温")
+        case .metric(.gpuTemperature):return L("GPU 测温")
+        case .metric(.fan):return L("风扇")
+        default:return title(model)
         }
     }
     var unit:String {switch self {case .metric(let kind):return kind.unit.trimmingCharacters(in:.whitespaces);case .sensor(let ref):return ref.kind.unit}}
@@ -32,15 +34,7 @@ enum StatusCardSource:Codable,Hashable,Identifiable {
     @MainActor func value(_ readings:LiveReadings)->Double? {
         let value:Double?
         switch self {
-        case .metric(let kind):
-            if let category=kind.sensor {value=readings.snapshot?.temperature(category)}
-            else {switch kind {
-                case .cpuUsage:value=readings.snapshot?.cpuUsage.flatMap{$0<=100 ? $0:nil}
-                case .memory:value=readings.telemetry?.memoryPercent.flatMap{$0<=100 ? $0:nil}
-                case .battery:value=readings.telemetry?.batteryPercent.flatMap{$0<=100 ? $0:nil}
-                case .fan:value=readings.snapshot?.fans.compactMap(\.rpm).max()
-                default:value=nil
-            }}
+        case .metric(let kind):value=readings.value(kind)
         case .sensor(let ref):
             if ref.isCommon {
                 value=readings.snapshot.flatMap {sample in SensorCatalog.common(SensorInventory.readings(sample),platform:.current).first{$0.id==ref.key}?.value}
@@ -49,6 +43,21 @@ enum StatusCardSource:Codable,Hashable,Identifiable {
             }
         }
         return value.flatMap{$0.isFinite ? $0:nil}
+    }
+    var isNetwork:Bool {
+        if case .metric(let kind)=self {return kind.isNetwork}
+        return false
+    }
+    func display(_ value:Double?)->(value:String,unit:String) {
+        if isNetwork {
+            let rate=NetworkRateFormat(value)
+            return (rate.value,rate.unit)
+        }
+        return (valueText(value),unit)
+    }
+    func displayText(_ value:Double?)->String {
+        let reading=display(value)
+        return reading.unit.isEmpty ? reading.value:reading.value+" "+reading.unit
     }
     func valueText(_ value:Double?)->String {
         guard let value else{return "—"}
@@ -155,6 +164,7 @@ struct StatusMetricCard:View {
     init(model:AppModel,source:StatusCardSource,wide:Bool=false,onOpen:@escaping()->Void) {
         self.model=model;readings=model.readings;metrics=model.metricHistory;sensors=model.sensorHistory;self.source=source;self.wide=wide;self.onOpen=onOpen
     }
+    private var accent:Color {source.warningKind.map(MonitorAppearance.metric) ?? Palette.violet}
     private var full:[MetricPoint] {source.points(model,minutes:model.statusMinutes)}
     private var end:Date {source.sensor == nil ? metrics.end:sensors.end}
     private var runs:[CPULoadRun] {MetricWarningBands.runs(full,kind:source.warningKind,enabled:model.menuCPUWarnings,budget:80)}
@@ -164,7 +174,7 @@ struct StatusMetricCard:View {
         return min(0,values.min() ?? 0)...max(source.upper,values.max() ?? 0)
     }
     private var cardDescription:String {
-        let value=source.valueText(source.value(readings))+" "+source.unit
+        let value=source.displayText(source.value(readings))
         let warning=level > .normal ? " · "+L(MetricWarningBands.title(level,kind:source.warningKind)):""
         return source.title(model)+" · "+value+warning+" · "+L(source.sensor == nil ? "指标详情":"查看完整读数")
     }
@@ -193,16 +203,18 @@ struct StatusMetricCard:View {
             .accessibilityLabel(cardDescription)
     }
     private var reading:some View {
-        HStack(alignment:.firstTextBaseline,spacing:5) {
-            Image(systemName:AppSymbols.resolve(source.symbol)).font(.system(size:11,weight:.medium)).foregroundColor(Palette.violet.opacity(0.85)).frame(width:12)
-            Text(source.title(model)).font(.system(size:11,weight:.medium)).foregroundColor(Palette.secondaryText).lineLimit(1).minimumScaleFactor(0.9)
+        let display=source.display(source.value(readings))
+        let title=wide ? source.title(model):source.compactTitle(model)
+        return HStack(alignment:.firstTextBaseline,spacing:5) {
+            Image(systemName:AppSymbols.resolve(source.symbol)).font(.system(size:11,weight:.medium)).foregroundColor(accent).frame(width:12)
+            Text(title).font(.system(size:11,weight:.medium)).foregroundColor(Palette.secondaryText).lineLimit(1).minimumScaleFactor(0.9)
             Spacer(minLength:2)
-            MetricValue(value:source.valueText(source.value(readings)),unit:source.unit,size:21,unitSize:10,foreground:level > .normal ? level.plotColor():.primary)
+            MetricValue(value:display.value,unit:display.unit,size:source.isNetwork ? 18:21,unitSize:10,foreground:level > .normal ? level.plotColor():.primary)
                 .fixedSize(horizontal:true,vertical:false)
         }
     }
     @ViewBuilder private var graph:some View {
-        MetricPlotView(series:MetricPlotView.metricSeries(runs,filled:true),xRange:end.addingTimeInterval(-Double(model.statusMinutes*60)).timeIntervalSince1970...end.timeIntervalSince1970,yRange:scale)
+        MetricPlotView(series:MetricPlotView.metricSeries(runs,normal:accent,filled:true),xRange:end.addingTimeInterval(-Double(model.statusMinutes*60)).timeIntervalSince1970...end.timeIntervalSince1970,yRange:scale)
             .allowsHitTesting(false).accessibilityHidden(true)
 
     }

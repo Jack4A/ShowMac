@@ -109,8 +109,9 @@ struct TokenPinButton:View {
     let period:ElectricityPeriod
     private var pinned:Bool {model.hasTokenMetric(.tokens,provider:provider,period:period)}
     var body:some View {
-        Button {model.pinTokenMetric(.tokens,provider:provider,period:period)} label:{Image(systemName:pinned ? "checkmark":"pin")}
-            .buttonStyle(AppChoiceButtonStyle()).disabled(pinned || model.effectiveMenuComponents.count>=MenuBarComponent.limit)
-            .help(L("显示在状态栏")).accessibilityLabel(L("Token 用量加入状态栏")).accessibilityIdentifier("pinTokenUsage")
+        AppIconButton(title:L(pinned ? "已添加":"Token 用量加入状态栏"),symbol:pinned ? "checkmark":"pin") {
+            model.pinTokenMetric(.tokens,provider:provider,period:period)
+        }.disabled(pinned || model.effectiveMenuComponents.count>=MenuBarComponent.limit)
+            .accessibilityIdentifier("pinTokenUsage")
     }
 }

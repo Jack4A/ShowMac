@@ -14,6 +14,9 @@ struct MenuBarComponent:Codable,Equatable,Identifiable {
     var icon:String?
 
     var source:MenuComponentSource {sensor.map(MenuComponentSource.sensor) ?? .metric(metric)}
+    var isSingleNetworkValue:Bool {
+        sensor==nil && (metric == .upload || metric == .download) && (style == .iconValue || style == .value)
+    }
     @MainActor func title(in model:AppModel)->String {metric.isToken && sensor==nil ? model.tokenMenuReading(metric:metric,configuration:token ?? TokenMenuConfiguration()).title:source.title(in:model)}
 
     static func template(source:MenuComponentSource,style:MenuTileStyle)->Self {
@@ -28,7 +31,8 @@ struct MenuBarComponent:Codable,Equatable,Identifiable {
 
     func normalized()->Self {
         var result=self
-        if style == .stacked {result.style = .iconValue}
+        if metric == .network {result.style = .stacked}
+        else if style == .stacked {result.style = .iconValue}
         result.token=token?.normalized()
         if metric == .tokens,result.style == .ring {result.style = .historyValue}
         if metric == .tokenQuota,![.icon,.value,.iconValue,.ring].contains(result.style) {result.style = .ring}
@@ -71,6 +75,21 @@ enum MenuComponentDrag:Equatable {
 }
 
 extension AppModel {
+    /// Reuse the first plain speed readout's position and color. Keep graphs and intentional repeats.
+    func pinCombinedNetwork() {
+        var items=effectiveMenuComponents
+        guard !items.contains(where:{$0.metric == .network}) else{return}
+        guard let first=items.firstIndex(where:{$0.isSingleNetworkValue}) else {
+            insertMenuComponent(metric:.network,style:.stacked)
+            return
+        }
+        let original=items[first]
+        if let other=items.firstIndex(where:{$0.isSingleNetworkValue && $0.metric != original.metric}) {
+            items.remove(at:other)
+        }
+        items[first]=MenuBarComponent(id:original.id,metric:.network,style:.stacked,colorHex:original.colorHex)
+        menuStyle="custom";menuComposition=items
+    }
     var effectiveMenuComponents:[MenuBarComponent] {
         if let menuComposition,!menuComposition.isEmpty {return menuComposition}
         return menuItems.map {metric in

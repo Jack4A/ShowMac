@@ -48,11 +48,22 @@ struct StatusFanControl:View {
             }
         }.padding(12).modifier(StatusCardSurface())
     }
+    private func selectMode(_ value:FanModeSelection?) {
+        switch value {
+        case .strategy(let strategy):model.applyFanStrategy(strategy)
+        case .scene(let id):model.applyFanScene(id)
+        case nil:break
+        }
+    }
+    private var modeHelp:String {
+        let speeds=readings.snapshot?.fans.map{valueText($0.rpm)}.joined(separator:" / ") ?? "—"
+        let application=model.fanAutomationApplication.map{" · "+$0.name} ?? ""
+        return speeds+" RPM"+application
+    }
     private var modePicker:some View {
-        AppChoicePicker(title:L("风扇模式"),selection:Binding(get:{selection},set:{value in
-            switch value {case .strategy(let strategy):model.applyFanStrategy(strategy);case .scene(let id):model.applyFanScene(id);case nil:break}
-        }),choices:choices,placeholder:L("状态未知"),labelWidth:116,listWidth:250,maximumListHeight:320)
-            .disabled(model.busy).accessibilityIdentifier("statusFanMode")
-            .help((readings.snapshot?.fans.map{valueText($0.rpm)}.joined(separator:" / ") ?? "—")+" RPM"+(model.fanAutomationApplication.map{" · "+$0.name} ?? ""))
+        let selectedMode=Binding<FanModeSelection?>(get:{selection},set:selectMode)
+        return AppChoicePicker(title:L("风扇模式"),selection:selectedMode,choices:choices,
+                               placeholder:L("状态未知"),labelWidth:116,listWidth:250,maximumListHeight:320)
+            .disabled(model.busy).accessibilityIdentifier("statusFanMode").help(modeHelp)
     }
 }

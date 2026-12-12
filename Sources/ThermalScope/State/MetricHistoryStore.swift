@@ -2,24 +2,27 @@ import SwiftUI
 import ThermalCore
 
 enum MetricKind:String,Identifiable,CaseIterable,Codable {
-    case cpuTemperature,gpuTemperature,storageTemperature,cpuUsage,memory,fan,battery
+    case cpuTemperature,gpuTemperature,storageTemperature,cpuUsage,memory,fan,battery,download,upload
     var id:String {rawValue}
-    var title:String {switch self {case .cpuTemperature:return "CPU 温度";case .gpuTemperature:return "GPU 温度";case .storageTemperature:return "存储温度";case .cpuUsage:return "CPU 使用率";case .memory:return "内存";case .fan:return "风扇转速";case .battery:return "电池"}}
+    var title:String {switch self {case .cpuTemperature:return "CPU 温度";case .gpuTemperature:return "GPU 温度";case .storageTemperature:return "存储温度";case .cpuUsage:return "CPU 使用率";case .memory:return "内存";case .fan:return "风扇转速";case .battery:return "电池";case .download:return "下载速度";case .upload:return "上传速度"}}
     var sensor:SensorCategory? {switch self {case .cpuTemperature:return .cpu;case .gpuTemperature:return .gpu;case .storageTemperature:return .storage;default:return nil}}
-    var unit:String {self == .fan ? " RPM":(sensor != nil ? "°C":"%")}
-    var fixedUpper:Double {self == .fan ? 6000:(sensor != nil ? 130:100)}
+    var isNetwork:Bool {self == .download || self == .upload}
+    var unit:String {isNetwork ? " B/s":(self == .fan ? " RPM":(sensor != nil ? "°C":"%"))}
+    var fixedUpper:Double {isNetwork ? 1:(self == .fan ? 6000:(sensor != nil ? 130:100))}
 }
 @MainActor final class MetricHistoryStore:ObservableObject {
     @Published private(set) var revision=0
     private(set) var end=Date()
     private var histories:[MetricKind:MetricHistory]=[:]
     private var latestRecordDate:Date?
-    func record(_ sample:Snapshot,telemetry:SystemTelemetry?,publish:Bool=true) {
+    func record(_ sample:Snapshot,telemetry:SystemTelemetry?,network:NetworkSpeed?=nil,publish:Bool=true) {
         guard sample.date.timeIntervalSince1970.isFinite else{return}
         let telemetryDate=telemetry?.date.timeIntervalSince1970.isFinite == true ? telemetry!.date:sample.date
         end=max(latestRecordDate ?? sample.date,max(sample.date,telemetryDate))
         latestRecordDate=end
         append(.cpuUsage,value:sample.cpuUsage.flatMap{$0<=100 ? $0:nil},date:sample.date)
+        append(.download,value:network?.download,date:sample.date)
+        append(.upload,value:network?.upload,date:sample.date)
         append(.fan,value:sample.fans.compactMap(\.rpm).max(),date:sample.date)
         for kind in [MetricKind.cpuTemperature,.gpuTemperature,.storageTemperature] {
             append(kind,value:sample.temperature(kind.sensor!),date:sample.date)

@@ -182,7 +182,7 @@ import WidgetUI
             info(L("运行模式")+"  "+L(model.coolingStatus),"thermal")
             let turboText=snapshot.turbo == .disabledDriverLoaded ? L("已关闭"):(snapshot.turbo == .driverNotLoaded ? L("允许开启"):L("状态不可用"))
             if !ControlAvailability.isAppleSilicon {info(L("睿频")+"  "+turboText,"thermal")}
-            if SystemCapabilities.lowPowerMode {info(L("系统低电量模式")+"  "+L(snapshot.lowPower ? "开启":"关闭"),"optimization")}
+            if SystemCapabilities.lowPowerMode {info(L("系统低电量模式")+"  "+L(snapshot.lowPower ? "开启":"已关闭"),"optimization")}
             info(L("GPU 温度")+"  "+valueText(snapshot.temperature(.gpu))+"°C",MetricKind.gpuTemperature.rawValue)
             info(L("硬盘温度")+"  "+valueText(snapshot.temperature(.storage))+"°C",MetricKind.storageTemperature.rawValue)
             for fan in snapshot.fans {
@@ -220,7 +220,8 @@ import WidgetUI
         if model.snapshot?.limited==true { info(L("系统正在限制性能")) }
         menu.addItem(.separator())
         action(L("打开ShowMac"),#selector(showWindow))
-        info(L("用量统计"),"electricity")
+        info(L(ConsolePage.tokens.title),ConsolePage.tokens.rawValue)
+        info(L(ConsolePage.electricity.title),ConsolePage.electricity.rawValue)
         action(L("偏好设置…"),#selector(showPreferences))
         action(L("GitHub 项目"),#selector(openProject))
         action(model.updates.availableVersion == nil ? L("检查更新…"):model.updates.statusText+"…",#selector(checkForUpdates))
@@ -233,8 +234,9 @@ import WidgetUI
     }
     func navigateStatusDestination(_ value:String) {
         model.tab=0
-        if value=="tokens" {
-            model.navigation.metric=nil;model.navigation.page = .electricity;model.navigation.usageTab = .tokens
+        if value=="tokenSummary" {
+            let pinned=model.effectiveMenuComponents.first{$0.metric == .tokens}?.token
+            model.navigation.showTokens(period:pinned?.period ?? .day,provider:pinned?.provider ?? "all")
         } else if let kind=MetricKind(rawValue:value) {
             model.navigation.showMetric(kind)
             if let sensor=kind.sensor {model.timeline.sensor=sensor}

@@ -19,6 +19,13 @@ struct MenuCompositionCanvas:View {
     }
     private static let dragType="public.utf8-plain-text"
     private var components:[MenuBarComponent] {model.effectiveMenuComponents}
+    private var templateStyles:[MenuTileStyle] {
+        switch source.metric {
+        case .network:return [.stacked]
+        case .tokenQuota:return [.icon,.value,.ring]
+        default:return [.icon,.value,.history]
+        }
+    }
     private var dark:Bool {scheme == .dark}
     @ViewBuilder var body:some View {
         if embedded {contents}
@@ -46,7 +53,7 @@ struct MenuCompositionCanvas:View {
                 .help(L("拖动添加或排序，点按编辑。"))
             HStack(spacing:8) {
                 MenuSensorPicker(model:model,source:$source)
-                ForEach(source.metric == .tokenQuota ? [MenuTileStyle.icon,.value,.ring]:[MenuTileStyle.icon,.value,.history]) {style in template(style)}
+                ForEach(templateStyles) {style in template(style)}
                 Spacer(minLength:0)
                 Image(systemName:AppSymbols.resolve("trash")).foregroundColor(targetedRemoval ? Color.red:Color.secondary)
                     .frame(width:32,height:32).contentShape(Rectangle())
@@ -101,8 +108,12 @@ struct MenuCompositionCanvas:View {
     private func template(_ style:MenuTileStyle)->some View {
         return Button {_ = model.insertMenuComponent(source:source,style:style)} label:{
             HStack(spacing:5) {
-                Image(systemName:AppSymbols.resolve(style == .icon ? source.symbol:style == .value ? "textformat.123":(style == .ring ? "chart.pie":"waveform.path")))
-                Text(L(style == .icon ? "图标":style == .value ? "数值":"趋势")).font(AppTypography.caption)
+                if style == .stacked {
+                    Image(nsImage:image(.template(source:source,style:style))).fixedSize()
+                } else {
+                    Image(systemName:AppSymbols.resolve(style == .icon ? source.symbol:style == .value ? "textformat.123":(style == .ring ? "chart.pie":"waveform.path")))
+                    Text(L(style == .icon ? "图标":style == .value ? "数值":"趋势")).font(AppTypography.caption)
+                }
             }.frame(height:22).padding(6)
                 .modifier(MenuActionSurface(fallbackOpacity:0.035))
                 .contentShape(Rectangle())

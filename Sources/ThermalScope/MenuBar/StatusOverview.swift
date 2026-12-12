@@ -51,9 +51,9 @@ struct StatusOverview:View {
                             }
                         }.padding(.top,2).padding(.horizontal,1)
                         if model.showsStatusTokenSummary {
-                            StatusTokenSummary(model:model,onOpen:{onNavigate("tokens")})
+                            StatusTokenSummary(model:model,onOpen:{onNavigate("tokenSummary")})
                                 .opacity(drag.sourceID==StatusCardDragController.tokenSummary ? 0.45:1)
-                                .appOverlay {StatusCardDragSurface(controller:drag,id:StatusCardDragController.tokenSummary,title:L("Token 用量与余量"),onOpen:{onNavigate("tokens")})}
+                                .appOverlay {StatusCardDragSurface(controller:drag,id:StatusCardDragController.tokenSummary,title:L("Token 用量与余量"),onOpen:{onNavigate("tokenSummary")})}
                         }
                         if model.statusPanel.showFanControls {
                             StatusFanControl(model:model,onManage:{model.navigation.showFanSceneManager=true;onNavigate("thermal")})
@@ -90,7 +90,7 @@ struct StatusOverview:View {
             .appOverlay {
                 RoundedRectangle(cornerRadius:12).stroke(drag.targetID==source.id ? Palette.violet:Color.clear,lineWidth:2).allowsHitTesting(false)
             }
-            .appOverlay {StatusCardDragSurface(controller:drag,id:source.id,title:source.title(model),detail:source.valueText(source.value(readings))+" "+source.unit,onOpen:{onNavigate(source.destination)})}
+            .appOverlay {StatusCardDragSurface(controller:drag,id:source.id,title:source.title(model),detail:source.displayText(source.value(readings)),onOpen:{onNavigate(source.destination)})}
     }
     var header:some View {
         HStack(spacing:8) {

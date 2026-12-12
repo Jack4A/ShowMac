@@ -7,21 +7,27 @@ struct MetricDetailView:View {
     @ObservedObject var history:MetricHistoryStore
     let kind:MetricKind
     init(model:AppModel,kind:MetricKind) {self.model=model;self.readings=model.readings;self.history=model.metricHistory;self.kind=kind}
-    var current:Double? {
-        if let sensor=kind.sensor {return readings.snapshot?.temperature(sensor)}
-        switch kind {case .cpuUsage:return readings.snapshot?.cpuUsage;case .memory:return readings.telemetry?.memoryPercent;case .fan:return readings.snapshot?.fans.compactMap(\.rpm).max();case .battery:return readings.telemetry?.batteryPercent;default:return nil}
-    }
+    var current:Double? {readings.value(kind)}
     var body:some View {
-        VStack(alignment:.leading,spacing:18) {
+        VStack(alignment:.leading,spacing:kind.isNetwork ? 12:18) {
             if kind.sensor != nil,current == nil,model.timeline.fullPoints.isEmpty {
                 SensorUnavailableNotice().subtlePanel()
             } else {
-            if current == nil {Label(L("当前读数暂时中断，以下为已有历史采样。"),systemImage:AppSymbols.resolve("exclamationmark.circle")).font(.system(size:12)).foregroundColor(.orange)}
+            if current == nil && !kind.isNetwork {Label(L("当前读数暂时中断，以下为已有历史采样。"),systemImage:AppSymbols.resolve("exclamationmark.circle")).font(.system(size:12)).foregroundColor(.orange)}
             HStack(alignment:.firstTextBaseline) {
-                Text(valueText(current)+kind.unit).font(AppTypography.number(38,weight:.medium)).appMonospacedDigit()
+                if kind.isNetwork {
+                    let display=NetworkRateFormat(current)
+                    MetricValue(value:display.value,unit:display.unit,size:34,unitSize:16)
+                    if current == nil {
+                        Text(L("等待有效的网络采样")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                    }
+                } else {
+                    Text(valueText(current)+kind.unit).font(AppTypography.number(38,weight:.medium)).appMonospacedDigit()
+                }
                 Spacer()
                 if let date=kind == .memory || kind == .battery ? readings.telemetry?.date:readings.snapshot?.date {Text(date,style:.time).font(.system(size:12)).foregroundColor(Palette.secondaryText)}
-            }.subtlePanel()
+                if kind.isNetwork {networkPin}
+            }.subtlePanel(padding:kind.isNetwork ? 16:22)
             if kind.sensor != nil {TemperaturePanel(timeline:model.timeline,expanded:true,allowsSensorSelection:false).equatable()}
             else {MetricTrendChart(history:history,kind:kind,warningsEnabled:model.menuCPUWarnings)}
             facts
@@ -29,9 +35,36 @@ struct MetricDetailView:View {
             }
         }.onAppear {if let sensor=kind.sensor {model.timeline.sensor=sensor}}
     }
+    private var networkPin:some View {
+        let metric:MenuMetric=kind == .download ? .download:.upload
+        let items=model.effectiveMenuComponents
+        let combined=items.contains{$0.metric == .network}
+        let pinned=items.contains{$0.metric == metric && [.iconValue,.value,.historyValue,.ring].contains($0.style)}
+        let full=items.count>=MenuBarComponent.limit
+        return HStack(spacing:8) {
+            if !combined {
+                AppIconButton(title:metric.title+" · "+L(pinned ? "已添加":"显示在状态栏"),symbol:pinned ? "checkmark":"pin") {
+                    model.insertMenuComponent(metric:metric,style:.iconValue)
+                }.disabled(pinned || full).accessibilityIdentifier("pin."+kind.rawValue)
+            }
+            Button {model.pinCombinedNetwork()} label:{
+                Label(L("上传 + 下载"),systemImage:combined ? "checkmark":"arrow.up.arrow.down")
+            }.buttonStyle(AppChoiceButtonStyle())
+                .disabled(combined || (full && !items.contains(where:{$0.isSingleNetworkValue})))
+                .help(L(combined ? "已添加":"在状态栏合并显示上传和下载速度"))
+                .accessibilityLabel(L(combined ? "已添加":"在状态栏合并显示上传和下载速度"))
+                .accessibilityIdentifier("pin.network")
+        }
+    }
     var facts:some View {
         VStack(alignment:.leading,spacing:14) {
-            Text(L("指标详情")).font(AppTypography.section)
+            HStack(spacing:6) {
+                Text(L("指标详情")).font(AppTypography.section)
+                if kind.isNetwork {
+                    let hint=L("按采样间隔计算 Wi-Fi 和以太网的平均传输速度，包含局域网流量。")
+                    Image(systemName:"info.circle").foregroundColor(Palette.secondaryText).help(hint).accessibilityLabel(hint)
+                }
+            }
             if let sensor=kind.sensor {
                 fact("热压力",L(readings.snapshot?.thermalTitle ?? "未知"))
                 fact("运行模式",L(model.coolingStatus))
@@ -42,6 +75,17 @@ struct MetricDetailView:View {
                 }
                 Button(L("查看传感器")){model.navigation.metric=nil;model.navigation.page = .sensors}.buttonStyle(.borderless)
                 Text(L("汇总温度取该类可读传感器的最高值。")).font(.system(size:12)).foregroundColor(Palette.secondaryText)
+            } else if kind.isNetwork {
+                let other:MetricKind=kind == .download ? .upload:.download
+                Button {model.navigation.showMetric(other)} label:{
+                    HStack {
+                        Label(L(other.title),systemImage:MonitorAppearance.symbol(other))
+                        Spacer()
+                        Text(NetworkRateFormat(readings.value(other)).text)
+                            .appMonospacedDigit()
+                        Image(systemName:"chevron.right").font(.caption).foregroundColor(Palette.secondaryText)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain)
             } else if kind == .cpuUsage {
                 fact("CPU 使用率",valueText(current)+"%")
                 Text(L("100% 表示全部核心")).font(.system(size:12)).foregroundColor(Palette.secondaryText)
@@ -63,7 +107,7 @@ struct MetricDetailView:View {
                 fact("电池温度",valueText(readings.snapshot?.temperature(.battery))+"°C")
                 fact("充电循环",readings.telemetry?.cycles.map(String.init) ?? "—")
             }
-        }.subtlePanel()
+        }.subtlePanel(padding:kind.isNetwork ? 16:22)
     }
     func fact(_ title:String,_ value:String,translate:Bool=true)->some View {
         HStack {Text(translate ? L(title):title).foregroundColor(Palette.secondaryText);Spacer();Text(value).appMonospacedDigit()}.font(.system(size:12))
@@ -83,36 +127,57 @@ struct MetricTrendChart:View {
     var end:Date {frozenEnd ?? history.end}
     var full:[MetricPoint] {frozen ?? history.points(kind,minutes:minutes)}
     var values:[Double] {full.compactMap(\.value)}
-    var points:[MetricPoint] {MetricPlot.decimated(full)}
-    var runs:[CPULoadRun] {MetricWarningBands.runs(full,kind:kind,enabled:warningsEnabled,budget:240)}
+    private var axis:(divisor:Double,unit:String) {
+        kind.isNetwork ? NetworkRateFormat.scale(for:values.max() ?? 0):(1,kind.unit)
+    }
+    private func formatted(_ value:Double?)->String {
+        if kind.isNetwork {return NetworkRateFormat(value).text}
+        return valueText(value,"%.1f")+kind.unit
+    }
     var start:Date {end.addingTimeInterval(-Double(minutes*60))}
     var scale:ClosedRange<Double> {MetricPlot.scale(values,automatic:automatic,upper:kind.fixedUpper)}
     var body:some View {
         VStack(alignment:.leading,spacing:16) {
             HStack(alignment:.firstTextBaseline,spacing:8) {
                 Text(L("趋势图")).font(AppTypography.section)
-                Text(kind.unit).font(.system(size:11)).foregroundColor(Palette.secondaryText)
+                Text(axis.unit).font(.system(size:11)).foregroundColor(Palette.secondaryText)
                 Spacer(minLength:16)
                 SensorTrendRangePicker(minutes:$minutes)
+                ChartOptions(automatic:$automatic,filled:$filled,paused:frozen != nil,onPause:togglePause,baselineTitle:kind.isNetwork ? "从零开始":"固定刻度")
             }
-            ChartOptions(automatic:$automatic,filled:$filled,paused:frozen != nil,onPause:togglePause)
             if kind == .cpuUsage && warningsEnabled {Text(L("全机 CPU ≥70% 显示橙色；≥90% 连续采样满 10 秒显示红色。缺失或断档重新计时。")).font(.system(size:12)).foregroundColor(Palette.secondaryText)}
-            trendChart
-            ChartReadout(date:hovered?.date,value:hovered?.value.map{String(format:"%.1f",$0)+kind.unit} ?? "—",paused:frozen != nil)
+            trendChart.help(L("悬停或点击查看读数"))
+                .appOverlay(alignment:(hovered?.date ?? end)<start.addingTimeInterval(Double(minutes)*30) ? .topTrailing:.topLeading) {
+                    if let hovered {ChartReadout(date:hovered.date,value:formatted(hovered.value),color:MonitorAppearance.metric(kind))}
+                }
             Divider().opacity(0.4)
-            HStack(spacing:28) {stat("最低",values.min());stat("采样均值",values.isEmpty ? nil:values.reduce(0,+)/Double(values.count));stat("最高",values.max());Spacer()}
-        }.subtlePanel().onChange(of:minutes){_ in resume()}.onDisappear{resume()}
+            HStack(spacing:20) {
+                stat("最低",values.min())
+                Divider().frame(height:36).opacity(0.45)
+                stat("采样均值",values.isEmpty ? nil:values.reduce(0,+)/Double(values.count))
+                Divider().frame(height:36).opacity(0.45)
+                stat("最高",values.max())
+            }
+        }.subtlePanel(padding:kind.isNetwork ? 16:22).onChange(of:minutes){_ in resume()}.onDisappear{resume()}
     }
     @ViewBuilder var trendChart:some View {
-        MetricPlotView(series:MetricPlotView.metricSeries(runs,filled:filled),xRange:start.timeIntervalSince1970...end.timeIntervalSince1970,yRange:scale,axes:true,xLabel:MetricPlotView.timeLabel,selection:hovered.flatMap{point in point.value.map{.init(x:point.date.timeIntervalSince1970,y:$0)}},onInspect:{value in
+        let divisor=axis.divisor
+        let range=scale
+        let tone=MonitorAppearance.metric(kind)
+        let runs=MetricWarningBands.runs(full,kind:kind,enabled:warningsEnabled,budget:240)
+        let series=MetricPlotView.metricSeries(runs,normal:tone,filled:filled,divisor:divisor)
+        MetricPlotView(series:series,xRange:start.timeIntervalSince1970...end.timeIntervalSince1970,
+                       yRange:(range.lowerBound/divisor)...(range.upperBound/divisor),axes:true,xLabel:MetricPlotView.timeLabel,
+                       selection:hovered.flatMap{point in point.value.map{.init(x:point.date.timeIntervalSince1970,y:$0/divisor)}},
+                       selectionColor:tone,onInspect:{value in
             hovered=value.flatMap{MetricPlot.nearest(full,to:Date(timeIntervalSince1970:$0),maximumDistance:kind == .memory || kind == .battery ? 30:15)}
-        }).frame(height:250).accessibilityLabel(L(kind.title)+" · "+L("趋势图"))
+        }).frame(height:kind.isNetwork ? 210:250).accessibilityLabel(L(kind.title)+" · "+L("趋势图"))
 
     }
 
     func togglePause(){if frozen != nil {resume()} else {frozen=full;frozenEnd=history.end;hovered=nil}}
     func resume(){frozen=nil;frozenEnd=nil;hovered=nil}
-    func stat(_ title:String,_ value:Double?)->some View {VStack(alignment:.leading,spacing:5){Text(L(title)).font(.system(size:12)).foregroundColor(Palette.secondaryText);Text(valueText(value,"%.1f")+kind.unit).font(AppTypography.number(18)).appMonospacedDigit()}}
+    func stat(_ title:String,_ value:Double?)->some View {VStack(alignment:.leading,spacing:5){Text(L(title)).font(.system(size:12)).foregroundColor(Palette.secondaryText);Text(formatted(value)).font(AppTypography.number(18)).appMonospacedDigit()}.frame(maxWidth:.infinity,alignment:.leading)}
 }
 
 struct MetricCPUProcesses:View {
