@@ -15,7 +15,17 @@ preview=args.preview_screenshots.resolve() if args.preview_screenshots else None
 if preview:
  assert preview.is_dir() and (preview/'README.md').is_file(), 'Preview captures need a documented source'
  assert re.fullmatch(r'v\d+\.\d+\.\d+',preview.name), 'Preview capture directory must identify its version'
-screenshot_version=preview.name[1:] if preview else arm['version']
+# Keep the newest documented capture no later than the downloadable release.
+# A release without new screenshots must not restore an older panel layout.
+release_version=tuple(map(int,arm['version'].split('.')))
+capture_roots=[]
+for candidate in (ROOT/'docs/screenshots').iterdir():
+ match=re.fullmatch(r'v(\d+)\.(\d+)\.(\d+)',candidate.name)
+ if candidate.is_dir() and match and tuple(map(int,match.groups()))<=release_version:
+  capture_roots.append((tuple(map(int,match.groups())),candidate))
+capture_roots=[directory for _,directory in sorted(capture_roots,reverse=True)]
+capture_root=preview or (capture_roots[0] if capture_roots else args.screenshots)
+screenshot_version=capture_root.name[1:] if re.fullmatch(r'v\d+\.\d+\.\d+',capture_root.name) else arm['version']
 subprocess.run(['python3',str(ROOT/'scripts/verify-release-assets.py'),str(release),'--version',arm['version'],'--commit',arm['source_commit']],check=True)
 dist=SITE/'dist'
 if dist.exists():shutil.rmtree(dist)
@@ -49,7 +59,10 @@ for lang in ['en','zh']:
   text=re.sub(r'(href|src)="([^"]*)"',url,text)
   text=text.replace('assets/en/','assets/'+lang+'/')
   if lang=='zh':
-   text=text.replace('Skip to content','跳至正文').replace('ShowMac — A clearer view of your Mac','ShowMac — 你的 Mac，就在状态栏').replace('Support — ShowMac','支持 — ShowMac').replace('Privacy policy — ShowMac','隐私政策 — ShowMac')
+   text=text.replace('Skip to content','跳至正文').replace('ShowMac — Mac monitoring, network speed and token usage','ShowMac — Mac 实时监测、网速与 Token 统计').replace('Support — ShowMac','支持 — ShowMac').replace('Privacy policy — ShowMac','隐私政策 — ShowMac')
+   text=text.replace('Customizable menu bar monitoring, fan scenes, electricity and local AI token statistics. Free and open source for Intel and Apple Silicon Macs.','用 ShowMac 在 Mac 状态栏监测网速、温度、风扇和用电，按天或模型查看本机 AI Token 用量。免费开源，支持 Intel 和 Apple Silicon。')
+   text=text.replace('aria-label="Main navigation"','aria-label="主导航"').replace('aria-label="At a glance"','aria-label="功能概览"').replace('aria-label="ShowMac home"','aria-label="ShowMac 首页"')
+   text=text.replace('aria-label="Illustration of customizable menu bar components"','aria-label="带双向网速的状态栏示例"').replace('alt="ShowMac Token usage"','alt="ShowMac Token 统计"')
   canonical='https://show-mac.cc/'+lang+'/'+(page+'/' if page else '')
   seo=f'<link rel="canonical" href="{canonical}"><link rel="alternate" hreflang="en" href="https://show-mac.cc/en/{page+"/" if page else ""}"><link rel="alternate" hreflang="zh-CN" href="https://show-mac.cc/zh/{page+"/" if page else ""}">'
   text=text.replace('</head>',seo+'</head>').replace('</body>',credit+'</body>')
@@ -59,33 +72,37 @@ for lang in ['en','zh']:
 for page in ['support','privacy']:
  target=dist/page;target.mkdir();(target/'index.html').write_text(version_assets('<!doctype html><html lang="en"><head><meta charset="utf-8"><script src="../app.js" defer></script><title>showmac</title></head><body><a href="../en/'+page+'/">English</a> · <a href="../zh/'+page+'/">中文</a></body></html>'))
 assets=dist/'assets';assets.mkdir();shutil.copy2(ROOT/'Resources/AppIcon.png',assets/'app-icon.png')
-# Keep the newest documented capture no later than the downloadable release.
-# A release without new screenshots must not restore an older panel layout.
-release_version=tuple(map(int,arm['version'].split('.')))
-capture_roots=[]
-for candidate in (ROOT/'docs/screenshots').iterdir():
- match=re.fullmatch(r'v(\d+)\.(\d+)\.(\d+)',candidate.name)
- if candidate.is_dir() and match and tuple(map(int,match.groups()))<=release_version:
-  capture_roots.append((tuple(map(int,match.groups())),candidate))
-capture_roots=[directory for _,directory in sorted(capture_roots,reverse=True)]
+def capture_source(lang,name):
+ if preview:return preview/lang/name
+ return next((folder/lang/name for folder in capture_roots if (folder/lang/name).is_file()),args.screenshots/lang/name)
+
 for lang in ['en','zh']:
  target=assets/lang;target.mkdir()
- for name in ['overview-dark','overview-light','thermal-control','sensors','status-panel-dark','status-panel-light']+(['electricity-dark','electricity-light'] if release_version>=(1,18,11) else [])+(['token-usage-dark','token-usage-light'] if release_version>=(1,18,14) else []):
-  source=args.screenshots/lang/(name+'.png')
-  for directory in capture_roots:
-   refreshed=directory/lang/(name+'.png')
-   if refreshed.is_file():source=refreshed;break
-  if preview:
-   source=preview/lang/(name+'.png')
-   assert source.is_file(), 'Missing preview capture: '+str(source)
-  shutil.copy2(source,target/(name+'.png'))
- # The gallery follows the website theme for every page, including settings.
- for name in ['thermal-control','sensors','settings']:
+ names=['overview-dark','overview-light','thermal-control','sensors','status-panel-dark','status-panel-light']
+ if release_version>=(1,18,11):names+=['electricity-dark','electricity-light']
+ if release_version>=(1,18,14):names+=['token-usage-dark','token-usage-light']
+ for name in names:
+  filename=name+'.png'
+  shutil.copy2(capture_source(lang,filename),target/filename)
+ # Only older releases lack separate captures for some themes.
+ for name in ['network','thermal-control','sensors','settings']:
   for theme in ['light','dark']:
-   source=(preview or args.screenshots)/lang/(name+'-'+theme+'.png')
-   if not source.is_file():
-    source=target/(name+'.png') if name!='settings' else args.screenshots/lang/'settings.png'
-   shutil.copy2(source,target/(name+'-'+theme+'.png'))
+   filename=name+'-'+theme+'.png'
+   source=capture_source(lang,filename)
+   if not source.is_file() and release_version<(1,18,29):
+    fallback='overview-'+theme if name=='network' else name
+    source=capture_source(lang,fallback+'.png')
+   shutil.copy2(source,target/filename)
+# Keep screenshots tied to the native fixture records for the new gallery.
+if tuple(map(int,screenshot_version.split('.')))>=(1,18,29):
+ manifest=json.loads((capture_root/'capture.json').read_text())
+ assert manifest['version']==screenshot_version and manifest['sampleData'] and not manifest['hardwareWrites']
+ if screenshot_version==arm['version']:assert str(manifest['build'])==str(arm['build']), 'Capture and download build numbers differ'
+ for lang in ['en','zh']:
+  for name in ['token-usage','network','overview','thermal-control','sensors','electricity','settings','status-panel']:
+   for theme in ['dark','light']:
+    path=lang+'/'+name+'-'+theme+'.png'
+    assert hashlib.sha256((assets/path).read_bytes()).hexdigest()==manifest['images'][path]['sha256'], 'Capture mismatch: '+path
 downloads=dist/'downloads';downloads.mkdir()
 for file in release.iterdir():
  if file.is_file():shutil.copy2(file,downloads/file.name)

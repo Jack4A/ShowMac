@@ -1,6 +1,6 @@
 # ShowMac website
 
-Free, MIT-licensed native Mac monitoring, with a menu bar first product page. The website provides the full desktop download and invites visitors to [Star or contribute on GitHub](https://github.com/Jack4A/ShowMac). No payment, license activation, external fonts or third-party analytics scripts are used. A small first-party counter displays cumulative website page views and download starts.
+Free, MIT-licensed native Mac monitoring. The bilingual homepage opens on the Token usage screenshot. The seven-view gallery follows the site theme and keeps the selected view across language switches. Add `?view=network` to a localized URL for a direct link to the network view. Click a screenshot to enlarge it and press Escape to close. The website provides the full desktop download and invites visitors to [Star or contribute on GitHub](https://github.com/Jack4A/ShowMac). No payment, license activation, external fonts or third-party analytics scripts are used. A small first-party counter displays cumulative website page views and download starts.
 
 Production: https://show-mac.cc/ · English `/en/` · Chinese `/zh/`.
 
@@ -8,12 +8,12 @@ Production: https://show-mac.cc/ · English `/en/` · Chinese `/zh/`.
 
 ```sh
 # Download the public release assets into a fresh local directory first.
-gh release download v1.18.23 --repo Jack4A/ShowMac --dir build/site-release-v1.18.23
-python3 website/scripts/build.py --releases build/site-release-v1.18.23 --preview-screenshots docs/screenshots/v1.18.28
+gh release download v1.18.29 --repo Jack4A/ShowMac --dir build/site-release-v1.18.29
+python3 website/scripts/build.py --releases build/site-release-v1.18.29 --screenshots docs/screenshots/v1.18.29
 python3 -m http.server 8714 --bind 127.0.0.1 --directory website/dist
 ```
 
-The public app download is **1.18.23 (290)**. Current source and the explicitly labeled screenshot preview are **1.18.28 (295)**. A site-only deployment must not advertise an unpublished app in download metadata or replace verified archives with local builds. Update `docs/releases/`, the paired language guides and screenshot capture records when app behavior changes. Preview captures require the explicit `--preview-screenshots` argument and documented provenance; `release.json` records screenshot and public app versions separately.
+The public app and screenshots are **1.18.29 (296)**. A site-only deployment must not advertise an unpublished app in download metadata or replace verified archives with local builds. Update `docs/releases/`, the paired language guides and screenshot capture records when app behavior changes. Preview captures require the explicit `--preview-screenshots` argument and documented provenance; `release.json` records screenshot and public app versions separately.
 
 The builder verifies both architecture archives, source commit, minimum macOS versions and checksums before copying downloads unchanged. Without an explicit preview argument it selects documented captures no newer than the download. All gallery pages now follow the selected light/dark appearance, including Settings; English and Chinese use their own captures. Product and curve previews are labeled example data and do not control hardware.
 

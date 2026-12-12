@@ -15,8 +15,11 @@
     else fetch(new URL('locale.json',siteBase),{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('locale');return r.json();}).then(data=>route(data.language==='zh'?'zh':'en')).catch(()=>route(fallback));
     return;
   }
-  let theme=stored('showmac-theme')==='light'?'light':'dark';
-  let screen='overview';
+  const savedTheme=stored('showmac-theme');
+  let theme=savedTheme==='light'||savedTheme==='dark'?savedTheme:(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');
+  const galleryButtons=[...document.querySelectorAll('[data-screen]')];
+  const requestedView=new URL(location.href).searchParams.get('view');
+  let screen=galleryButtons.some(button=>button.dataset.screen===requestedView)?requestedView:'tokens';
   let release=null;
   let toastTimer;
   const toast=message=>{
@@ -29,23 +32,28 @@
     document.querySelectorAll('[data-en][data-zh]').forEach(el=>{el.innerHTML=el.dataset[value];});
     const toggle=document.querySelector('#language-toggle');
     if(toggle){toggle.textContent=value==='en'?'中文':'EN';toggle.setAttribute('aria-label',value==='en'?'切换到中文':'Switch to English');}
-    updateThemeLabel();setScreen(screen);
   }
   function updateThemeLabel(){
     const toggle=document.querySelector('#theme-toggle');
     if(toggle)toggle.setAttribute('aria-label',language==='zh'?(theme==='dark'?'切换到浅色主题':'切换到深色主题'):(theme==='dark'?'Switch to light appearance':'Switch to dark appearance'));
   }
-  function setTheme(value){theme=value;root.dataset.theme=value;save('showmac-theme',value);updateThemeLabel();setScreen(screen);}
+  function setTheme(value){
+    theme=value;
+    root.dataset.theme=value;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',value==='dark'?'#19181e':'#f4f5f7');
+    updateThemeLabel();
+    setScreen(screen);
+  }
   function setScreen(value){
     screen=value;
     document.querySelectorAll('[data-product-image]').forEach(img=>{img.src=new URL('assets/'+language+'/'+img.dataset.productImage+'-'+theme+'.png',siteBase);img.alt=language==='zh'?'ShowMac 状态栏弹窗、指标卡片和风扇控制':'ShowMac menu bar panel with live cards and fan controls';});
     const image=document.querySelector('#product-screenshot');
     if(image){
       image.closest('.screenshot-frame')?.setAttribute('data-preview',value);
-      const files={overview:'overview-'+theme,thermal:'thermal-control-'+theme,sensors:'sensors-'+theme,electricity:'electricity-'+theme,tokens:'token-usage-'+theme,settings:'settings-'+theme};
-      const names={overview:'ShowMac live metrics UI preview with today’s electricity card and sample readings',thermal:'ShowMac fan presets and editable temperature-to-RPM curve',sensors:'ShowMac sensor overview with readable names and recent trends',electricity:'ShowMac combined electricity and token usage preview with sample readings',tokens:'ShowMac Agent filtering, sortable token statistics and cache hit rate with sample data'};
-      image.src=new URL('assets/'+language+'/'+files[value]+'.png',siteBase);image.alt=language==='zh'?{overview:'ShowMac 实时监测界面预览，包含今日用电卡片和示例读数',thermal:'ShowMac 温度控制档位与风扇曲线',sensors:'ShowMac 传感器名称、读数与近期趋势',electricity:'ShowMac 用电统计界面预览，使用示例数据',tokens:'ShowMac Agent 筛选、排序统计和缓存命中率界面预览，使用示例数据',settings:'ShowMac 精简设置：通用、状态栏、功能和底部关于'}[value]:(names[value] || 'ShowMac compact General, Menu bar and Features settings');
-      document.querySelectorAll('[data-screen]').forEach(button=>{const active=button.dataset.screen===value;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
+      const files={network:'network-'+theme,overview:'overview-'+theme,thermal:'thermal-control-'+theme,sensors:'sensors-'+theme,electricity:'electricity-'+theme,tokens:'token-usage-'+theme,settings:'settings-'+theme};
+      const names={network:'ShowMac upload and download speeds and recent trends',overview:'ShowMac live metrics UI preview with today’s electricity card and sample readings',thermal:'ShowMac fan presets and editable temperature-to-RPM curve',sensors:'ShowMac sensor overview with readable names and recent trends',electricity:'ShowMac electricity usage and measured power with sample readings',tokens:'ShowMac token trends, 18-week activity calendar, model shares and sortable usage with sample data'};
+      image.src=new URL('assets/'+language+'/'+files[value]+'.png',siteBase);image.alt=language==='zh'?{network:'ShowMac 上传与下载速度和双向趋势',overview:'ShowMac 实时监测界面预览，包含今日用电卡片和示例读数',thermal:'ShowMac 温度控制档位与风扇曲线',sensors:'ShowMac 传感器名称、读数与近期趋势',electricity:'ShowMac 用电统计界面预览，使用示例数据',tokens:'ShowMac Token 统计页的用量趋势、18 周活动日历、模型占比和明细，使用示例数据',settings:'ShowMac 精简设置：通用、状态栏、功能和底部关于'}[value]:(names[value] || 'ShowMac compact General, Menu bar and Features settings');
+      galleryButtons.forEach(button=>{const active=button.dataset.screen===value;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
     }
   }
   document.querySelector('#language-toggle')?.addEventListener('click',()=>{
@@ -53,8 +61,34 @@
     document.cookie='showmac_language='+next+'; Path='+siteBase.pathname+'; Max-Age=31536000; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'');
     location.assign(new URL(relativePath.replace(/^(en|zh)/,next)+location.search+location.hash,siteBase));
   });
-  document.querySelector('#theme-toggle')?.addEventListener('click',()=>setTheme(theme==='dark'?'light':'dark'));
-  document.querySelectorAll('[data-screen]').forEach(button=>button.addEventListener('click',()=>setScreen(button.dataset.screen)));
+  document.querySelector('#theme-toggle')?.addEventListener('click',()=>{
+    setTheme(theme==='dark'?'light':'dark');
+    save('showmac-theme',theme);
+  });
+  galleryButtons.forEach(button=>button.addEventListener('click',()=>{
+    setScreen(button.dataset.screen);
+    const address=new URL(location.href);
+    if(screen==='tokens')address.searchParams.delete('view');
+    else address.searchParams.set('view',screen);
+    history.replaceState(history.state,'',address);
+  }));
+  const preview=document.querySelector('#zoom-preview');
+  const dialog=document.querySelector('#screenshot-dialog');
+  if(preview && dialog){
+    const close=dialog.querySelector('#close-preview');
+    const shot=preview.querySelector('img');
+    preview.setAttribute('aria-label',language==='zh'?'放大截图':'Enlarge screenshot');
+    close.setAttribute('aria-label',language==='zh'?'关闭':'Close');
+    document.querySelector('.view-switcher').setAttribute('aria-label',language==='zh'?'切换界面预览':'Explore the app');
+    preview.addEventListener('click',()=>{
+      if(!dialog.showModal){location.assign(shot.src);return;}
+      const image=dialog.querySelector('img');
+      image.src=shot.src;image.alt=shot.alt;
+      dialog.showModal();
+    });
+    close.addEventListener('click',()=>dialog.close());
+    dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
+  }
   setLanguage(language);setTheme(theme);
   if(document.querySelector('#download-cards')){
     fetch(new URL('release.json',siteBase)).then(response=>{if(!response.ok)throw Error('metadata');return response.json();}).then(data=>{
