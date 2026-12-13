@@ -63,6 +63,8 @@ for lang in ['en','zh']:
    text=text.replace('Customizable menu bar monitoring, fan scenes, electricity and local AI token statistics. Free and open source for Intel and Apple Silicon Macs.','用 ShowMac 在 Mac 状态栏监测网速、温度、风扇和用电，按天或模型查看本机 AI Token 用量。免费开源，支持 Intel 和 Apple Silicon。')
    text=text.replace('aria-label="Main navigation"','aria-label="主导航"').replace('aria-label="At a glance"','aria-label="功能概览"').replace('aria-label="ShowMac home"','aria-label="ShowMac 首页"')
    text=text.replace('aria-label="Illustration of customizable menu bar components"','aria-label="带双向网速的状态栏示例"').replace('alt="ShowMac Token usage"','alt="ShowMac Token 统计"')
+   text=text.replace('aria-label="Menu bar example with CPU usage, temperature, upload and download speeds"','aria-label="显示 CPU 使用率、温度和双向网速的菜单栏示例"')
+   text=text.replace('aria-label="切换到中文">中文','aria-label="Switch to English">EN').replace('aria-label="Explore the app"','aria-label="切换界面预览"').replace('aria-label="Enlarge screenshot"','aria-label="放大截图"')
   canonical='https://show-mac.cc/'+lang+'/'+(page+'/' if page else '')
   seo=f'<link rel="canonical" href="{canonical}"><link rel="alternate" hreflang="en" href="https://show-mac.cc/en/{page+"/" if page else ""}"><link rel="alternate" hreflang="zh-CN" href="https://show-mac.cc/zh/{page+"/" if page else ""}">'
   text=text.replace('</head>',seo+'</head>').replace('</body>',credit+'</body>')

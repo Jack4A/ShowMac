@@ -4,26 +4,30 @@
 
 <img src="Resources/AppIcon.png" width="76" alt="ShowMac">
 
-**Monitor network speed, temperature and fans in the Mac menu bar. Explore daily AI usage on a dedicated Token usage page.**
+**Check network speeds, temperature and fans in the Mac menu bar. Pick a day on the token calendar to compare usage by model.**
 
-[Download for Apple Silicon](https://github.com/Jack4A/ShowMac/releases/download/v1.18.29/showmac-1.18.29-macOS-arm64.zip) · [Download for Intel](https://github.com/Jack4A/ShowMac/releases/download/v1.18.29/showmac-1.18.29-macOS-x86_64.zip) · [Website](https://show-mac.cc/en/) · [Release notes](docs/releases/v1.18.29.md)
+[Download for Apple Silicon](https://github.com/Jack4A/ShowMac/releases/download/v1.18.30/showmac-1.18.30-macOS-arm64.zip) · [Download for Intel](https://github.com/Jack4A/ShowMac/releases/download/v1.18.30/showmac-1.18.30-macOS-x86_64.zip) · [Website](https://show-mac.cc/en/) · [Release notes](docs/releases/v1.18.30.md)
 
-**v1.18.29 (296)** · macOS 11+ · [MIT license](LICENSE) · [@Jack4A](https://github.com/Jack4A)
+**v1.18.30 (297)** · macOS 11+ · [MIT license](LICENSE) · [@Jack4A](https://github.com/Jack4A)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.29/en/token-usage-dark.png"><img src="docs/screenshots/v1.18.29/en/token-usage-light.png" width="960" alt="Token usage with example trends, activity calendar, model shares and usage details"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.30/en/token-usage-dark.png"><img src="docs/screenshots/v1.18.30/en/token-usage-light.png" width="960" alt="Token usage with example trends, activity calendar, model shares and usage details"></picture>
 
-### Highlights
+### What’s new in v1.18.30
+
+CPU temperature, fan speed and CPU usage share a row. Both network speeds, today’s electricity use and token totals sit just below it. Click any reading for details. The date controls are in the same place on the Token usage and Electricity usage pages. Each keeps its own date and period.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.30/en/overview-dark.png"><img src="docs/screenshots/v1.18.30/en/overview-light.png" width="1000" alt="Live CPU temperature, fan speed, network rates and daily usage with sample data"></picture>
+
+### Features
 
 | Feature | What you can do |
 | --- | --- |
 | Menu bar + popover | Combine icons, values and trends; choose 1–8 cards, drag to reorder or remove, and open details in one click. |
 | Monitoring + diagnosis | Inspect readable sensors, recent trends, CPU limits and active processes. |
 | Fan scenes | Edit a CPU/GPU MAX curve, save scenes, switch by app and optionally set a stop timer. |
-| Token usage | Click a day on the 18-week heatmap to see hourly usage. Compare model shares, cache hits and available allowances across 60 supported local sources. |
+| Token usage | Click a day on the 18-week heatmap to see hourly usage. Compare model shares and cache hits across 60 supported local sources. Available account allowances appear separately. |
 | Network and electricity | Show upload and download in one icon. Electricity usage tracks measured power, energy and estimated costs independently. |
 | Everyday settings | Launch at login, light/dark themes, language, widgets and updates. Settings also include closed-lid automation and Intel Turbo controls. |
-
-<img src="docs/screenshots/v1.18.29/en/overview-dark.png" width="1000" alt="ShowMac 1.18.29 Live metrics UI preview with the compact electricity and token card and sample readings">
 
 ## Download and launch
 
@@ -31,10 +35,10 @@
 2. Download the ZIP for your Mac, extract it, and move **showmac.app** to **Applications**.
 3. Launch the app and click its menu bar item for quick monitoring. Use Open main window for the full app.
 
-| Mac | v1.18.29 archive | Control support |
+| Mac | v1.18.30 archive | Control support |
 | --- | --- | --- |
-| Intel | `showmac-1.18.29-macOS-x86_64.zip` | Fan controls; Turbo Boost depends on an existing approved extension |
-| Apple Silicon | `showmac-1.18.29-macOS-arm64.zip` | Experimental, capability-gated fan controls; Turbo Boost and power-optimization controls are unavailable; closed-lid mode is supported on eligible MacBooks |
+| Intel | `showmac-1.18.30-macOS-x86_64.zip` | Fan controls; Turbo Boost depends on an existing approved extension |
+| Apple Silicon | `showmac-1.18.30-macOS-arm64.zip` | Experimental, capability-gated fan controls; Turbo Boost and power-optimization controls are unavailable; closed-lid mode is supported on eligible MacBooks |
 
 The prebuilt app needs no Xcode, Swift or Python. Read-only monitoring does not require administrator authorization. Hardware control requests authorization when first needed. Packages are currently ad-hoc signed and not notarized; macOS may report an unverified developer. See the [Intel install guide](docs/INSTALL.txt) and [Apple Silicon guide](docs/INSTALL-arm64.txt).
 
@@ -47,7 +51,7 @@ Both packages target macOS 11. The same app build is checked on macOS 26 and 27;
 | Quick readings and trends | Left-click the menu bar item. Click a card to open its details. Right-click the menu bar item for actions. |
 | Full dashboard | Choose **Open main window** in the popover or click the Dock icon. |
 | Inspect history | Open **Live metrics**, click a metric, then choose a time range, scale and line/area style. Hover or click the temperature chart to inspect a sample. Use **Pause chart** to hold the displayed history. |
-| Find a sensor | Open **Sensors**. Start with **Overview**, or use **All sensors**, search and the type filter. Click a reading to inspect its trend. |
+| Find a sensor | Open **Sensors**. Start with **Overview**, or use **All sensors**, search and the type filter. Click a reading or its lower-right arrow to see the trend. |
 | Investigate a slowdown | Open **Performance diagnosis** for findings and their evidence; use **Process activity** to inspect CPU, memory and disk activity. |
 | Review or export | Open **Activity log** to review recent actions and export samples. |
 | Keep monitoring in the background | Close the main window. The Dock icon hides and menu bar monitoring continues. Use **Quit ShowMac** to exit fully. |
@@ -56,11 +60,13 @@ When ShowMac is active: **⌘P** opens the menu bar panel, **⌘0** opens the co
 
 Recent history is kept in memory for the current session, up to 30 minutes, and clears when the app quits. Missing readings remain missing. Whole-machine CPU usage uses **100% for all cores**; process rankings use **100% per core** and may exceed 100%.
 
-### Live network speed (development build)
+### Upload and download speeds
 
-Open either speed in **Live metrics** and choose **Upload + Download** to stack ↑ upload above ↓ download in one menu bar item. This combines existing single-line speed readings in place and keeps separate graphs. Use the pin for one direction, or search for “network speed” in **Settings → Menu bar → Menu bar items** and click or drag the stacked preview.
+Open either speed in **Live metrics** to see both rates at the top of the detail view. Click the other rate to switch the history chart.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.29/en/network-dark.png"><img src="docs/screenshots/v1.18.29/en/network-light.png" width="900" alt="Upload and download speeds and trends with sample readings"></picture>
+Choose **Upload + Download** to stack ↑ upload above ↓ download in one menu bar item. This combines existing single-line speed readings in place and keeps separate graphs. Use the pin for one direction, or search for “network speed” in **Settings → Menu bar → Menu bar items** and click or drag the stacked preview.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.30/en/network-dark.png"><img src="docs/screenshots/v1.18.30/en/network-light.png" width="900" alt="Upload and download speeds and trends with sample readings"></picture>
 
 To add a single direction to the popover, open the card editor with the pencil button and search for “network speed”.
 
@@ -72,7 +78,7 @@ Open **Thermal control**, then choose **Auto**, **Quiet**, **Balanced**, **Boost
 
 Choose **Auto** to return control to macOS at any time. macOS then decides fan speed; the app's curve and temperature thresholds are inactive. App-controlled sessions keep running by default. Click **Set timer…** to return fans to system control after 15/30/60/120 minutes or a custom 1–1440 minutes. Cancel the timer to continue running. A timer applies to this app run only, keeps its original deadline across mode/app switches, and is not restored on relaunch. Quitting, a missing control sensor or a failed control check returns fans to macOS; thermal protection remains active throughout. The page shows continuous control or the remaining time, and flags high temperature with fans near minimum speed without silently taking control. **Fan test…** asks for confirmation before a five-second maximum-speed test.
 
-<img src="docs/screenshots/v1.18.29/en/thermal-control.png" width="1000" alt="Thermal control with five equally sized fan presets and an editable temperature-to-RPM curve; Auto is selected">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.30/en/thermal-control-dark.png"><img src="docs/screenshots/v1.18.30/en/thermal-control-light.png" width="1000" alt="Thermal control with five equally sized fan presets and an editable temperature-to-RPM curve; Auto is selected"></picture>
 
 ### Saved fan scenes
 
@@ -84,7 +90,7 @@ Choose **Create or manage scenes…** to open **Scenes & apps**. Use **New scene
 
 ### Switch scenes with your apps
 
-<img src="docs/screenshots/v1.18.29/en/scene-manager.png" width="520" alt="Scenes and apps UI preview with named scenes, app associations and an opt-in automation switch">
+<img src="docs/screenshots/v1.18.30/en/scene-manager.png" width="520" alt="Scenes and apps UI preview with named scenes, app associations and an opt-in automation switch">
 
 Open **Scenes & apps** from Thermal control or the menu bar fan-control settings. Click the app icon beside a scene to link running apps, or choose another installed app. Each app maps to one scene. Turn on **Switch by app** when ready; it starts off.
 
@@ -115,21 +121,21 @@ Expand **Settings → Menu bar → Popover cards → Add card**, or click the **
 
 Hold and drag a popover card: drop onto another card to reorder, or into the removal zone at the bottom to remove. Clicking still opens details. Cancelling or dropping outside preserves the layout; at least one metric card stays. The Token summary can be removed independently and restored with **Show Token usage and allowance** in Popover cards.
 
-<img src="docs/screenshots/v1.18.29/en/status-drag-light.png" width="390" alt="Synthetic drag-state preview showing a lifted card and the bottom removal zone">
+<img src="docs/screenshots/v1.18.30/en/status-drag-light.png" width="390" alt="Synthetic drag-state preview showing a lifted card and the bottom removal zone">
 
 Menu bar components and popover cards are configured separately. The UI preview below shows four example cards and the simplified fan controls. These previews use sample readings; process rankings are hidden.
 
-<img src="docs/screenshots/v1.18.29/en/status-panel-light.png" width="390" alt="Menu bar preview with four sample cards and unified fan mode, one-shot timer and app switching controls">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.30/en/status-panel-dark.png"><img src="docs/screenshots/v1.18.30/en/status-panel-light.png" width="390" alt="Menu bar preview with four sample cards and unified fan mode, one-shot timer and app switching controls"></picture>
 
-<img src="docs/screenshots/v1.18.29/en/settings.png" width="1000" alt="Compact settings: General, Menu bar, Features and About at the bottom">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.30/en/settings-dark.png"><img src="docs/screenshots/v1.18.30/en/settings-light.png" width="1000" alt="Compact settings: General, Menu bar, Features and About at the bottom"></picture>
 
 ### Electricity and token usage
 
-Open **Token usage** or **Electricity usage** in the sidebar. Each page keeps its own date and period selection. Shortcuts are also available in **Live metrics** and the menu bar’s More menu. Electricity shows energy, estimated cost, average power and the measured curve. Switch between **Day / Week / Month / Year**; choose **Full day** or an hour within a day. Hover or click the power curve to see a retained sample’s original time and wattage. Use **Set electricity rate** to enter your own price per kWh and currency. No price is assumed. One kWh is one unit of electricity; estimates use the current flat rate, including when viewing history.
+Open **Token usage** or **Electricity usage** in the sidebar. Each page keeps its own date and period selection. Shortcuts are also available in **Live metrics** and the menu bar’s More menu. Choose the power source at the top right of Electricity usage to see energy, estimated cost, average power and the measured curve. Switch between **Day / Week / Month / Year**; choose **Full day** or an hour within a day. Hover or click the power curve to see a retained sample’s original time and wattage. Use **Set electricity rate** to enter your own price per kWh and currency. No price is assumed. One kWh is one unit of electricity; estimates use the current flat rate, including when viewing history.
 
-Device power, DC input power and battery discharge are recorded separately where available. Choose a source to inspect it; they are never added together. These are internal readings, not a wall-outlet meter or a utility bill. Coverage is shown explicitly. Recording starts with this version while ShowMac runs, including when its window is hidden. Sleep, app exit and unreadable intervals are excluded. Local history is saved periodically and on normal sleep/quit, and survives relaunch. Power detail retains the original first, minimum, maximum and last sample per minute for seven days, then per hour; each point keeps its measured timestamp and wattage. Sampling gaps stay disconnected. Old energy-only history cannot reconstruct past power readings.
+Device power, DC input power and battery discharge are recorded separately where available. Choose a source to inspect it; they are never added together. These are internal readings, not a wall-outlet meter or a utility bill. Coverage is shown explicitly. Recording continues while ShowMac runs, including when its window is hidden. Sleep, app exit and unreadable intervals are excluded. Local history is saved periodically and on normal sleep/quit, and survives relaunch. Power detail retains the original first, minimum, maximum and last sample per minute for seven days, then per hour; each point keeps its measured timestamp and wattage. Sampling gaps stay disconnected. Old energy-only history cannot reconstruct past power readings.
 
-<img src="docs/screenshots/v1.18.29/en/electricity-light.png" width="1000" alt="Electricity details UI preview: recorded energy, estimated cost and measured power curve, using sample data and an example rate">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.30/en/electricity-dark.png"><img src="docs/screenshots/v1.18.30/en/electricity-light.png" width="1000" alt="Electricity details UI preview: recorded energy, estimated cost and measured power curve, using sample data and an example rate"></picture>
 
 The **Token usage** chart supports the full **60-source Tokscale catalog**, including Codex, Claude Code, Cursor, Gemini, OpenCode, Cline, Roo Code, Kiro, Zed and GitHub Copilot. The sidebar opens the current month by default. The **Today’s tokens** shortcut in Live metrics opens the hourly chart. Use the sliders button at the top right to search sources, change log folders or pause collection. Cache and reasoning categories are included in input/output once. Some upstream sources estimate tokens when exact counters are absent. These totals are not account quota or actual bills.
 
@@ -139,7 +145,7 @@ Switch between agents and models in **Breakdown**. Click a column heading to sor
 
 **Models** uses the same units as the summary, with K/M/B in English and 万 / 百万 / 千万 / 亿 / 万亿 in Chinese. English abbreviations start at 1,000, Chinese at 10,000. Hover a model total for its exact token count.
 
-The **Cache hit rate** card is recorded cache-read tokens ÷ input tokens. Input already includes cache reads and writes; output is excluded. Counts are summed before dividing, so larger requests carry the proper weight. No input shows **—**. Hover for the exact numerator/denominator. Unreported cache details cannot describe a tool’s actual caching performance.
+The **Cache hit rate** is recorded cache-read tokens ÷ input tokens. Input already includes cache reads and writes; output is excluded. Counts are summed before dividing, so larger requests carry the proper weight. No input shows **—**. Hover for the exact numerator/denominator. Unreported cache details cannot describe a tool’s actual caching performance.
 
 The native engine reads local logs/databases/exports in offline mode, checks changes every minute and reuses cached metadata. Cursor requires a previously synced local Tokscale cache; ShowMac does not log in or sync accounts. Missing logs, web chats and other devices are outside coverage. Source settings allow pausing scans and adding folders where supported. No transcript text or credentials are cached or uploaded. [All sources and implementation](docs/TOKEN_USAGE.md).
 
@@ -167,26 +173,19 @@ Open **Settings → About ShowMac → Check for updates**, or **ShowMac → Chec
 
 ## More screenshots
 
-Rendered from **v1.18.29 / build 296**, using the English interface and isolated sample readings. These screenshots contain no personal usage, account or process data. [Capture records](docs/screenshots/v1.18.29/README.md).
-
-<details>
-<summary>Light appearance</summary>
-
-<img src="docs/screenshots/v1.18.29/en/overview-light.png" width="1000" alt="Live metrics and temperature history in the light appearance">
-
-</details>
+Rendered from **v1.18.30 / build 297**, using the English interface and isolated sample readings. These screenshots contain no personal usage, account or process data. [Capture records](docs/screenshots/v1.18.30/README.md).
 
 <details>
 <summary>Readable sensors and recent trends</summary>
 
-<img src="docs/screenshots/v1.18.29/en/sensors.png" width="1000" alt="Sensors overview with readable labels, recent history, a search field and a link to all sensor readings">
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.30/en/sensors-dark.png"><img src="docs/screenshots/v1.18.30/en/sensors-light.png" width="1000" alt="Sensors overview with readable labels, recent history, a search field and a link to all sensor readings"></picture>
 
 </details>
 
 <details>
 <summary>CPU history and chart controls</summary>
 
-<img src="docs/screenshots/v1.18.29/en/cpu-history.png" width="1000" alt="CPU detail with time range, pause, scale, line/area controls and sampled statistics">
+<img src="docs/screenshots/v1.18.30/en/cpu-history.png" width="1000" alt="CPU detail with time range, pause, scale, line/area controls and sampled statistics">
 
 </details>
 

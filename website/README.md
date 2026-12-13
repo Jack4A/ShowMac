@@ -1,6 +1,6 @@
 # ShowMac website
 
-Free, MIT-licensed native Mac monitoring. The bilingual homepage opens on the Token usage screenshot. The seven-view gallery follows the site theme and keeps the selected view across language switches. Add `?view=network` to a localized URL for a direct link to the network view. Click a screenshot to enlarge it and press Escape to close. The website provides the full desktop download and invites visitors to [Star or contribute on GitHub](https://github.com/Jack4A/ShowMac). No payment, license activation, external fonts or third-party analytics scripts are used. A small first-party counter displays cumulative website page views and download starts.
+Free, MIT-licensed native Mac monitoring. The bilingual homepage pairs an example menu bar with the native Token usage report. The 1080 × 930 pt report shows the calendar, breakdown and allowance panel together. The seven-view gallery follows the site theme and keeps the selected view across language switches. Add `?view=network` to a localized URL for a direct link to the network view. Click a screenshot to enlarge it and press Escape to close. The website provides the full desktop download and invites visitors to [Star or contribute on GitHub](https://github.com/Jack4A/ShowMac). No payment, license activation, external fonts or third-party analytics scripts are used. A small first-party counter displays cumulative website page views and download starts.
 
 Production: https://show-mac.cc/ · English `/en/` · Chinese `/zh/`.
 
@@ -8,12 +8,12 @@ Production: https://show-mac.cc/ · English `/en/` · Chinese `/zh/`.
 
 ```sh
 # Download the public release assets into a fresh local directory first.
-gh release download v1.18.29 --repo Jack4A/ShowMac --dir build/site-release-v1.18.29
-python3 website/scripts/build.py --releases build/site-release-v1.18.29 --screenshots docs/screenshots/v1.18.29
+gh release download v1.18.30 --repo Jack4A/ShowMac --dir build/site-release-v1.18.30
+python3 website/scripts/build.py --releases build/site-release-v1.18.30 --screenshots docs/screenshots/v1.18.30
 python3 -m http.server 8714 --bind 127.0.0.1 --directory website/dist
 ```
 
-The public app and screenshots are **1.18.29 (296)**. A site-only deployment must not advertise an unpublished app in download metadata or replace verified archives with local builds. Update `docs/releases/`, the paired language guides and screenshot capture records when app behavior changes. Preview captures require the explicit `--preview-screenshots` argument and documented provenance; `release.json` records screenshot and public app versions separately.
+The public app and screenshots are **1.18.30 (297)**. A site-only deployment must not advertise an unpublished app in download metadata or replace verified archives with local builds. Update `docs/releases/`, the paired language guides and screenshot capture records when app behavior changes. Preview captures require the explicit `--preview-screenshots` argument and documented provenance; `release.json` records screenshot and public app versions separately.
 
 The builder verifies both architecture archives, source commit, minimum macOS versions and checksums before copying downloads unchanged. Without an explicit preview argument it selects documented captures no newer than the download. All gallery pages now follow the selected light/dark appearance, including Settings; English and Chinese use their own captures. Product and curve previews are labeled example data and do not control hardware.
 
@@ -21,16 +21,15 @@ The static preview cannot write statistics. To exercise the Pages worker and an 
 
 ## Cloudflare Pages
 
-The tested command-line deployment uses Cloudflare's official Wrangler (Node.js 22):
+For a routine deployment, use the existing database binding and request only account:read and pages:write. The D1 schema already exists on the production project. The tested command-line deployment uses Cloudflare's official Wrangler (Node.js 22):
 
 ```sh
-npm exec --yes --package=wrangler@4.157.0 -- wrangler login --device --browser=false --scopes account:read pages:write d1:write
-CLOUDFLARE_ACCOUNT_ID=9f875f08a4d5c8cf10a7b4da593e7710 npm exec --yes --package=wrangler@4.157.0 -- wrangler d1 execute STATS_DB --remote --file website/cloudflare/migrations/0001_statistics.sql --config website/wrangler.toml
+npm exec --yes --package=wrangler@4.157.0 -- wrangler login --device --browser=false --scopes account:read pages:write
 CLOUDFLARE_ACCOUNT_ID=9f875f08a4d5c8cf10a7b4da593e7710 npm exec --yes --package=wrangler@4.157.0 -- wrangler pages deploy --cwd website --project-name showmac --branch main --no-bundle
 npm exec --yes --package=wrangler@4.157.0 -- wrangler logout
 ```
 
-The production branch is `main`. OAuth requires account consent and includes background access; use only the account, Pages and D1 permissions above, then log out. Keep credentials outside Git. Wrangler's local `.wrangler/` cache and the generated site are ignored. The checked-in Wrangler configuration preserves the existing Pages project settings and binds its dedicated statistics database. The schema is idempotent: reapplying it and redeploying never reset counts or their start date. Do not recreate the production database for a normal deployment. Verify the custom domain's statistics API, `release.json`, both download checksums, language selection and legacy purchase redirects after deployment.
+The production branch is `main`. OAuth requires account consent and includes background access; use the two listed scopes and log out after deployment. Keep credentials outside Git. Wrangler's local `.wrangler/` cache and the generated site are ignored. The checked-in Wrangler configuration preserves the existing Pages project settings and binds its dedicated statistics database. The schema is idempotent: reapplying it and redeploying never reset counts or their start date. Do not recreate the production database for a normal deployment. Verify the custom domain's statistics API, `release.json`, both download checksums, language selection and legacy purchase redirects after deployment.
 
 Deploy the contents of `website/dist/` with the Wrangler configuration and its D1 binding to the existing `showmac` Pages project. Root and www are bound to show-mac.cc; www redirects to the root. The worker uses Cloudflare location (CN/HK/MO/TW → Chinese, other known locations → English), with browser language fallback. An explicit language URL or manual language cookie takes priority. Preferences are stored locally.
 

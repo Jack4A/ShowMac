@@ -15,6 +15,12 @@
     else fetch(new URL('locale.json',siteBase),{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('locale');return r.json();}).then(data=>route(data.language==='zh'?'zh':'en')).catch(()=>route(fallback));
     return;
   }
+  const header=document.querySelector('.home .site-header');
+  if(header){
+    const updateHeader=()=>header.classList.toggle('floating',window.scrollY>16);
+    updateHeader();
+    window.addEventListener('scroll',updateHeader,{passive:true});
+  }
   const savedTheme=stored('showmac-theme');
   let theme=savedTheme==='light'||savedTheme==='dark'?savedTheme:(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');
   const galleryButtons=[...document.querySelectorAll('[data-screen]')];
@@ -40,7 +46,7 @@
   function setTheme(value){
     theme=value;
     root.dataset.theme=value;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',value==='dark'?'#19181e':'#f4f5f7');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',value==='dark'?'#19191f':'#f5f6f9');
     updateThemeLabel();
     setScreen(screen);
   }
@@ -51,8 +57,8 @@
     if(image){
       image.closest('.screenshot-frame')?.setAttribute('data-preview',value);
       const files={network:'network-'+theme,overview:'overview-'+theme,thermal:'thermal-control-'+theme,sensors:'sensors-'+theme,electricity:'electricity-'+theme,tokens:'token-usage-'+theme,settings:'settings-'+theme};
-      const names={network:'ShowMac upload and download speeds and recent trends',overview:'ShowMac live metrics UI preview with today’s electricity card and sample readings',thermal:'ShowMac fan presets and editable temperature-to-RPM curve',sensors:'ShowMac sensor overview with readable names and recent trends',electricity:'ShowMac electricity usage and measured power with sample readings',tokens:'ShowMac token trends, 18-week activity calendar, model shares and sortable usage with sample data'};
-      image.src=new URL('assets/'+language+'/'+files[value]+'.png',siteBase);image.alt=language==='zh'?{network:'ShowMac 上传与下载速度和双向趋势',overview:'ShowMac 实时监测界面预览，包含今日用电卡片和示例读数',thermal:'ShowMac 温度控制档位与风扇曲线',sensors:'ShowMac 传感器名称、读数与近期趋势',electricity:'ShowMac 用电统计界面预览，使用示例数据',tokens:'ShowMac Token 统计页的用量趋势、18 周活动日历、模型占比和明细，使用示例数据',settings:'ShowMac 精简设置：通用、状态栏、功能和底部关于'}[value]:(names[value] || 'ShowMac compact General, Menu bar and Features settings');
+      const names={network:'ShowMac upload and download speeds and recent trends',overview:'ShowMac live CPU, fan and network readings with daily energy and token totals',thermal:'ShowMac fan presets and editable temperature-to-RPM curve',sensors:'ShowMac sensor overview with readable names and recent trends',electricity:'ShowMac electricity usage and measured power with sample readings',tokens:'ShowMac token trends, 18-week activity calendar, model shares and sortable usage with sample data'};
+      image.src=new URL('assets/'+language+'/'+files[value]+'.png',siteBase);image.alt=language==='zh'?{network:'ShowMac 上传与下载速度及所选方向的趋势',overview:'ShowMac 实时监测中的 CPU、风扇、网速和每日用电与 Token 用量',thermal:'ShowMac 温度控制档位与风扇曲线',sensors:'ShowMac 传感器名称、读数与近期趋势',electricity:'ShowMac 用电统计界面预览，使用示例数据',tokens:'ShowMac Token 统计页的用量趋势、18 周活动日历、模型占比和明细，使用示例数据',settings:'ShowMac 精简设置：通用、状态栏、功能和底部关于'}[value]:(names[value] || 'ShowMac compact General, Menu bar and Features settings');
       galleryButtons.forEach(button=>{const active=button.dataset.screen===value;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
     }
   }
