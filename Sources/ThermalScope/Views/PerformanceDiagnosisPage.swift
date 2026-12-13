@@ -61,7 +61,7 @@ struct PerformanceDiagnosisPage:View {
                 Divider()
                 DiagnosticFindingRow(finding:finding,onAction:model.follow)
             }
-        }.subtlePanel()
+        }.padding(18).modifier(NeutralPanelSurface(accent:report.state.tone))
     }
     private var currentReadings:some View {
         VStack(alignment:.leading,spacing:14) {

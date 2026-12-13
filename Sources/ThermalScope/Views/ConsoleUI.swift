@@ -23,7 +23,7 @@ struct ConsoleShell:View {
                 } else {
                 ScrollViewReader { proxy in
                 ScrollView(showsIndicators:false) {
-                    VStack(alignment:.leading,spacing:monitorSample ? 12:16) {
+                    VStack(alignment:.leading,spacing:14) {
                         if model.tab==1 { PreferencesPage(model:model) }
                         else if navigation.page == .electricity {ElectricityUsagePage(model:model)}
                         else if navigation.page == .tokens {TokenDashboard(model:model)}
@@ -34,8 +34,11 @@ struct ConsoleShell:View {
                                     MetricDetailView(model:model,kind:metric).id(metric)
                                 } else {
                                     MetricsDashboard(readings:model.readings,history:model.metricHistory,onTemperature:{sensor in showMetric(sensor == .gpu ? .gpuTemperature:(sensor == .storage ? .storageTemperature:.cpuTemperature))},onControl:{showMetric(.fan)},onCPU:{showMetric(.cpuUsage)})
-                                    NetworkOverview(readings:model.readings,history:model.metricHistory,onOpen:showMetric)
-                                    ElectricityOverviewCard(store:model.electricity,tokens:model.tokens,onOpen:{navigation.page = .electricity},onTokens:{navigation.showTokens(period:.day)})
+                                    VStack(spacing:14) {
+                                        NetworkOverview(readings:model.readings,history:model.metricHistory,onOpen:showMetric)
+                                        Divider().opacity(0.5)
+                                        ElectricityOverviewCard(store:model.electricity,tokens:model.tokens,onOpen:{navigation.page = .electricity},onTokens:{navigation.showTokens(period:.day)})
+                                    }.subtlePanel(padding:16)
                                     TemperaturePanel(timeline:model.timeline,expanded:false,initialArea:true).equatable().id(ConsoleSection.temperature)
                                     SupplementaryMetrics(readings:model.readings,onTemperature:{showMetric($0)},onMemory:{showMetric(.memory)})
                                     OverviewRecommendations(store:model.diagnostics,onAction:model.follow,onReview:{navigation.go(.findings)})
@@ -104,7 +107,7 @@ struct ConsoleShell:View {
     private var pageHeader:some View {
         HStack(spacing:14) {
             Text(L(model.tab == 1 ? "设置":navigation.metric?.title ?? navigation.page.title))
-                .font(.system(size:22,weight:.bold)).accessibilityAddTraits(.isHeader)
+                .font(.system(size:20,weight:.semibold)).accessibilityAddTraits(.isHeader)
                 .fixedSize(horizontal:true,vertical:false)
             if monitorSample {
                 Spacer(minLength:0)
@@ -114,6 +117,9 @@ struct ConsoleShell:View {
             } else if model.tab==0,navigation.page == .tokens {
                 Spacer(minLength:4)
                 TokenToolbar(model:model)
+            } else if model.tab==0,navigation.page == .electricity {
+                Spacer(minLength:4)
+                ElectricitySourcePicker(store:model.electricity)
             } else if model.tab==0,navigation.page == .thermal,AppDistribution.isAppStore {
                 Text(L(AppDistribution.monitoringOnlyMessage)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
             }

@@ -30,9 +30,7 @@ struct PreferencesPage:View {
                         AppChoicePicker(title:L("采样频率"),selection:$model.interval,
                                         choices:[AppChoice(2.0,L("2 秒")),AppChoice(5.0,L("5 秒"))])
                             .frame(width:100,alignment:.trailing)
-                        Button {model.refresh()} label:{Image(systemName:AppSymbols.resolve("arrow.clockwise"))}
-                            .buttonStyle(AppNativeButtonStyle()).disabled(model.busy)
-                            .help(L("刷新读数")).accessibilityLabel(L("刷新读数"))
+                        AppIconButton(title:L("刷新读数"),symbol:"arrow.clockwise"){model.refresh()}.disabled(model.busy)
                     }.frame(width:160,alignment:.trailing)
                 }
             }.id(PreferencesSection.general)
@@ -57,7 +55,7 @@ struct PreferencesPage:View {
     private var rowDivider:some View {Divider().opacity(0.5).padding(.horizontal,16)}
     private func settingsGroup<Content:View>(_ title:String,@ViewBuilder content:()->Content)->some View {
         VStack(alignment:.leading,spacing:8) {
-            Text(L(title)).font(.system(size:12,weight:.semibold)).foregroundColor(Palette.secondaryText).padding(.leading,2)
+            Text(L(title)).font(AppTypography.section).padding(.leading,2)
             VStack(spacing:0,content:content).subtlePanel(padding:0)
         }
     }
@@ -84,7 +82,7 @@ struct PreferencesPage:View {
             }
             Divider()
             AppUpdateSettings(updates:model.updates)
-        }.subtlePanel(padding:14)
+        }.padding(16).modifier(NeutralPanelSurface(accent:Palette.violet))
             .accessibilityElement(children:.contain)
             .accessibilityLabel(L("关于ShowMac"))
             .accessibilityIdentifier("settingsAbout")

@@ -42,7 +42,7 @@ struct SensorSparkline:View {
     var warningKind:MetricKind?
     @ViewBuilder var body:some View {
         let runs=MetricWarningBands.runs(points,kind:warningKind,enabled:warningsEnabled,budget:80)
-        MetricPlotView(series:MetricPlotView.metricSeries(runs),xRange:sensorTrendStart(points,end:end,minutes:minutes).timeIntervalSince1970...end.timeIntervalSince1970,yRange:sensorTrendScale(points,kind:kind)).accessibilityHidden(true)
+        MetricPlotView(series:MetricPlotView.metricSeries(runs,filled:true),xRange:sensorTrendStart(points,end:end,minutes:minutes).timeIntervalSince1970...end.timeIntervalSince1970,yRange:sensorTrendScale(points,kind:kind)).accessibilityHidden(true)
 
     }
 

@@ -10,7 +10,7 @@ enum Palette {
         }))
     }
     // Readable strokes and links need a lighter plum than selected control fills in dark mode.
-    static let violet=adaptive((0.463,0.314,0.659),(0.716,0.640,0.824))
+    static let violet=adaptive((0.416,0.303,0.731),(0.745,0.677,0.984))
     static let action=Color.accentColor
     static let windowBackground=NSColor(name:nil,dynamicProvider:{appearance in
         appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ? native(0x19181E):native(0xF4F5F7)
@@ -19,7 +19,7 @@ enum Palette {
     static let detailTop=adaptive((0.957,0.961,0.969),(0.137,0.129,0.173))
     static let primaryText=adaptive((0.141,0.141,0.149),(0.922,0.918,0.941))
     static let sidebarEdge=adaptive((0.835,0.847,0.886),(0.259,0.251,0.302))
-    static let surface=adaptive((1,1,1),(0.145,0.137,0.173))
+    static let surface=adaptive((1,1,1),(0.159,0.152,0.188))
     static let inset=adaptive((0.925,0.937,0.953),(0.110,0.104,0.130))
     static let sidebarTop=adaptive((0.925,0.933,0.957),(0.204,0.176,0.200))
     static let sidebarBottom=adaptive((0.953,0.957,0.973),(0.137,0.129,0.157))
@@ -29,10 +29,10 @@ enum Palette {
     static let controlBorder=adaptive((0.859,0.812,0.914),(0.294,0.239,0.376))
     static let border=adaptive((0.851,0.871,0.906),(0.231,0.212,0.271))
     static let highlight=adaptive((1,1,1),(0.24,0.23,0.32))
-    static let teal=adaptive((0.185,0.510,0.509),(0.462,0.804,0.772))
-    static let cool=adaptive((0.337,0.471,0.569),(0.600,0.741,0.831))
+    static let teal=adaptive((0.100,0.535,0.536),(0.332,0.806,0.752))
+    static let cool=adaptive((0.229,0.457,0.671),(0.532,0.746,0.940))
     static let secondaryText=Color(NSColor(name:nil,dynamicProvider:{appearance in
-        appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ? native(0xA09CA8):native(0x5D6470)
+        appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ? native(0xAEAAB9):native(0x5D6470)
     }))
     static let base=Color(.windowBackgroundColor)
     // Mode series keep distinct, related colors and their existing text labels.
@@ -53,10 +53,10 @@ enum Palette {
         NSColor(srgbRed:Double((hex>>16)&255)/255,green:Double((hex>>8)&255)/255,blue:Double(hex&255)/255,alpha:1)
     }
     static func navigationIcon(dark:Bool,selected:Bool)->NSColor {
-        native(selected ? (dark ? 0xB7A3D2:0x7650A8):(dark ? 0xAAA4B5:0x8C91A0))
+        native(selected ? (dark ? 0xBEADFB:0x6A4DBA):(dark ? 0xB4B1C1:0x71788C))
     }
     static func navigationText(dark:Bool,selected:Bool)->NSColor {
-        native(selected ? (dark ? 0xF0EDF7:0x503172):(dark ? 0xCAC5D1:0x56606E))
+        native(selected ? (dark ? 0xF0EDF7:0x513A97):(dark ? 0xCAC5D1:0x56606E))
     }
     static func navigationSelection(dark:Bool)->NSColor {native(dark ? 0x4C4550:0xFFFFFF)}
     static func navigationSelectionTop(dark:Bool)->NSColor {native(dark ? 0x544D58:0xFFFFFF)}

@@ -8,7 +8,7 @@ struct TokenUsageChart:View {
     @State private var hovered:Date?
     @State private var pinned:Date?
     private var selection:Date? {hovered ?? pinned}
-    private let height:CGFloat=126
+    private let height:CGFloat=136
     static let inputColor=Palette.violet
     static let outputColor=Palette.teal
     static let otherColor=Palette.secondaryText
@@ -74,8 +74,9 @@ struct TokenUsageChart:View {
                         VStack(spacing:0) {
                             Self.otherColor.frame(height:CGFloat(counts.unclassified)*scale)
                             Self.outputColor.frame(height:CGFloat(counts.output)*scale)
-                            Self.inputColor.frame(height:CGFloat(counts.input)*scale)
-                        }.frame(maxWidth:42).clipShape(RoundedRectangle(cornerRadius:3,style:.continuous))
+                            LinearGradient(gradient:Gradient(colors:[Self.inputColor,Self.inputColor.opacity(0.72)]),startPoint:.top,endPoint:.bottom)
+                                .frame(height:CGFloat(counts.input)*scale)
+                        }.frame(maxWidth:24).clipShape(RoundedRectangle(cornerRadius:4,style:.continuous))
                             .opacity(selection==nil || selected ? 0.95:0.45)
                             .padding(.horizontal,period == .month ? 2:3)
                     }

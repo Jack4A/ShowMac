@@ -1,6 +1,15 @@
 import SwiftUI
 import ThermalCore
 
+struct ElectricitySourcePicker:View {
+    @ObservedObject var store:ElectricityHistoryStore
+    var body:some View {
+        AppChoicePicker(title:L("统计来源"),selection:Binding(get:{store.source},set:{store.selectSource($0)}),
+                        choices:(store.sources.isEmpty ? [.system]:store.sources).map{AppChoice($0,L($0.title))})
+            .accessibilityIdentifier("electricitySource")
+    }
+}
+
 struct ElectricityUsagePage:View {
     @ObservedObject var navigation:DiagnosticNavigation
     @ObservedObject var store:ElectricityHistoryStore
@@ -15,8 +24,11 @@ struct ElectricityUsagePage:View {
     private var powerRange:DateInterval {period == .day && hours.indices.contains(powerHour) ? hours[powerHour]:range}
     var body:some View {
         VStack(alignment:.leading,spacing:16) {
-            historyToolbar
-            energySummary
+            VStack(spacing:18) {
+                UsagePeriodControls(selection:$navigation.energySelection,firstDate:store.firstDate(for:store.source),
+                                    identifier:"electricityPeriod",hasDrillDown:powerHour != -1,onChange:{powerHour = -1})
+                energySummary
+            }.padding(18).modifier(NeutralPanelSurface(accent:Palette.teal))
             chart
             if let issue=store.storageIssue {Label(L(issue),systemImage:"exclamationmark.triangle").font(AppTypography.caption).foregroundColor(.orange)}
             AppDisclosureGroup(L("统计说明"),isExpanded:$showMethod,inset:18) {
@@ -34,46 +46,26 @@ struct ElectricityUsagePage:View {
             .accessibilityElement(children:.contain)
             .accessibilityIdentifier("electricityUsagePage")
     }
-    private var dateNavigation:some View {
-        HStack(spacing:12) {
-            AppIconButton(title:L("上一周期"),symbol:"chevron.left"){move(-1)}
-                .disabled(store.firstDate(for:store.source).map{range.start<=$0} ?? true)
-            Text(ElectricityFormat.period(range,period:period)).font(.system(size:13,weight:.medium)).appMonospacedDigit()
-            AppIconButton(title:L("下一周期"),symbol:"chevron.right"){move(1)}.disabled(range.end>Date())
-            Spacer(minLength:0)
-            AppIconButton(title:L(period.currentTitle),symbol:"calendar"){navigation.energySelection.anchor=nil;powerHour = -1}
-                .disabled(navigation.energySelection.anchor==nil && powerHour == -1)
-        }
-    }
-    private var historyToolbar:some View {
-        VStack(alignment:.leading,spacing:14) {
-            HStack(spacing:12) {
-                AppSegmentedPicker(title:L("统计周期"),selection:period,choices:ElectricityPeriod.allCases.map{AppChoice($0,L($0.title))},onSelect:{navigation.energySelection.period=$0;powerHour = -1})
-                    .accessibilityIdentifier("electricityPeriod")
-                Spacer(minLength:8)
-                AppChoicePicker(title:L("统计来源"),selection:Binding(get:{store.source},set:{store.selectSource($0)}),choices:(store.sources.isEmpty ? [.system]:store.sources).map{AppChoice($0,L($0.title))}).accessibilityIdentifier("electricitySource")
-            }
-            dateNavigation
-        }
-    }
     private var energySummary:some View {
-        HStack(alignment:.top,spacing:14) {
+        HStack(alignment:.top,spacing:18) {
             energyStat("已记录用电",value:total.observedSeconds>0 ? ElectricityFormat.number(total.kilowattHours,maximum:total.kilowattHours<0.001 ? 6:3):"—",unit:L("度"),symbol:"bolt.fill",detail:L("已记录")+" · "+ElectricityFormat.duration(total.observedSeconds))
-            VStack(alignment:.leading,spacing:12) {
+            Divider().frame(height:78).opacity(0.5)
+            VStack(alignment:.leading,spacing:10) {
                 Label(L("估算电费"),systemImage:"creditcard").font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-                Text(total.cost(rate:store.rate).map{ElectricityFormat.money($0,currency:store.currency)} ?? "—").font(AppTypography.number(25,weight:.semibold)).appMonospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                Text(total.cost(rate:store.rate).map{ElectricityFormat.money($0,currency:store.currency)} ?? "—").font(AppTypography.number(28,weight:.medium)).appMonospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                 Button(L(store.rate==nil ? "设置电价":"修改电价")){showRate=true}.buttonStyle(.borderless).font(AppTypography.caption).accessibilityIdentifier("electricityRateButton")
                     .popover(isPresented:$showRate) {ElectricityRateEditor(store:store,onClose:{showRate=false})}
-            }.frame(maxWidth:.infinity,minHeight:110,alignment:.leading).subtlePanel(padding:18)
+            }.frame(maxWidth:.infinity,minHeight:84,alignment:.leading)
+            Divider().frame(height:78).opacity(0.5)
             energyStat("平均功率",value:total.observedSeconds>0 ? ElectricityFormat.number(total.kilowattHours*3_600_000/total.observedSeconds,maximum:1):"—",unit:"W",symbol:"waveform.path",detail:L("仅计算已记录时段"))
         }
     }
     private func energyStat(_ title:String,value:String,unit:String,symbol:String,detail:String)->some View {
-        VStack(alignment:.leading,spacing:12) {
+        VStack(alignment:.leading,spacing:10) {
             Label(L(title),systemImage:symbol).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
             MetricValue(value:value,unit:unit,size:28,unitSize:12)
             Text(detail).font(AppTypography.caption).foregroundColor(Palette.secondaryText).lineLimit(2)
-        }.frame(maxWidth:.infinity,minHeight:110,alignment:.leading).subtlePanel(padding:18)
+        }.frame(maxWidth:.infinity,minHeight:84,alignment:.leading)
     }
     private var chart:some View {
         VStack(alignment:.leading,spacing:14) {
@@ -95,9 +87,6 @@ struct ElectricityUsagePage:View {
                     .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
             }
         }.subtlePanel(padding:18)
-    }
-    private func move(_ offset:Int) {
-        navigation.energySelection.move(offset);powerHour = -1
     }
 }
 

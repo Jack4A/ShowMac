@@ -1,18 +1,46 @@
 import AppKit
 import SwiftUI
 
-/// Keep the action name available to keyboard, VoiceOver and pointer users.
+private struct GroupedActionKey:EnvironmentKey {
+    static let defaultValue=false
+}
+private extension EnvironmentValues {
+    var groupedAction:Bool {
+        get {self[GroupedActionKey.self]}
+        set {self[GroupedActionKey.self]=newValue}
+    }
+}
+
+/// Related actions share a single material, but retain individual hit targets.
+struct AppActionGroup<Content:View>:View {
+    @ViewBuilder let content:()->Content
+    var body:some View {
+        HStack(spacing:2,content:content)
+            .padding(.horizontal,3)
+            .environment(\.groupedAction,true)
+            .modifier(AppControlSurface())
+    }
+}
+
 struct AppIconButton:View {
     let title:String
     let symbol:String
     let action:()->Void
+    @Environment(\.groupedAction) private var grouped
+    @Environment(\.isEnabled) private var enabled
+    @State private var hovered=false
 
     var body:some View {
-        Button(action:action) {
+        let button=Button(action:action) {
             Image(systemName:AppSymbols.resolve(symbol)).font(.system(size:12,weight:.medium))
                 .frame(width:28,height:28).contentShape(Circle())
-        }.buttonStyle(.plain).modifier(AppControlSurface())
-            .help(title).accessibilityLabel(title)
+        }.buttonStyle(.plain).help(title).accessibilityLabel(title)
+        if grouped {
+            button.appBackground(hovered && enabled ? Palette.violet.opacity(0.13):Color.clear,in:Circle())
+                .onHover{hovered=$0}
+        } else {
+            button.modifier(AppControlSurface())
+        }
     }
 }
 

@@ -45,19 +45,32 @@ extension EnvironmentValues {
     }
 }
 
+/// A quiet body surface. Reserve the faint accent wash for the main reading.
 struct NeutralPanelSurface:ViewModifier {
+    var radius:CGFloat=16
+    var accent:Color?=nil
+    var hovered=false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
+    private var edge:Color {
+        if contrast == .increased {return Color.primary.opacity(0.55)}
+        if hovered {return Palette.violet.opacity(0.6)}
+        return scheme == .dark ? Color.white.opacity(0.085):Color.black.opacity(0.065)
+    }
     func body(content:Content)->some View {
-        content.appBackground {
-            RoundedRectangle(cornerRadius:14,style:.continuous).fill(MonitorAppearance.groupFill)
-                .shadow(color:.black.opacity(scheme == .light && contrast != .increased ? 0.025:0),radius:scheme == .light ? 8:6,x:0,y:2)
+        let shape=RoundedRectangle(cornerRadius:radius,style:.continuous)
+        return content.appBackground {
+            shape.fill(MonitorAppearance.groupFill)
+                .appOverlay {
+                    if let accent,contrast != .increased {
+                        shape.fill(LinearGradient(gradient:Gradient(colors:[accent.opacity(scheme == .dark ? 0.085:0.06),accent.opacity(0)]),startPoint:.topLeading,endPoint:.center))
+                    }
+                }
+                .shadow(color:.black.opacity(contrast == .increased ? 0:(scheme == .dark ? 0.09:0.035)),radius:4,y:2)
+        }.appOverlay {
+            shape.strokeBorder(edge,lineWidth:contrast == .increased || hovered ? 1:0.5)
+                .allowsHitTesting(false).accessibilityHidden(true)
         }
-            .appOverlay {
-                RoundedRectangle(cornerRadius:14,style:.continuous)
-                    .stroke(contrast == .increased ? Color.primary.opacity(0.4):Palette.border.opacity(scheme == .light ? 0.65:0.75),lineWidth:contrast == .increased ? 1:0.5)
-                    .allowsHitTesting(false)
-            }
     }
 }
 

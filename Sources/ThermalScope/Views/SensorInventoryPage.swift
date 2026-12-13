@@ -153,16 +153,15 @@ private struct CommonSensorCell:View {
             }
             Button(action:onTrend) {
                 VStack(alignment:.leading,spacing:10) {
-                    Text(sensorValueText(reading.value,kind:reading.kind)).font(AppTypography.number(26,weight:.medium)).appMonospacedDigit().foregroundColor(.primary)
+                    MetricValue(value:sensorNumber(reading.value,kind:reading.kind),unit:reading.value==nil ? "":reading.kind.unit,size:26)
                     SensorSparkline(points:points,end:end,minutes:minutes,kind:reading.kind,warningKind:MetricWarningBands.kind(commonID:reading.id)).frame(height:44)
                     HStack {
                         Text(sensorTrendPeriodText(points,end:end,minutes:minutes)).foregroundColor(Palette.secondaryText).lineLimit(1).minimumScaleFactor(0.85)
                         Spacer()
-                        Text(L("查看趋势")).foregroundColor(Palette.violet).fixedSize()
-                        Image(systemName:AppSymbols.resolve("chevron.right")).font(.system(size:10,weight:.semibold)).foregroundColor(Palette.violet)
+                        Image(systemName:AppSymbols.resolve("arrow.up.right")).font(.system(size:11,weight:.medium)).foregroundColor(Palette.violet)
                     }.font(AppTypography.caption)
                 }.contentShape(Rectangle())
-            }.buttonStyle(.plain)
+            }.buttonStyle(OverviewButtonStyle())
                 .accessibilityLabel(title+" · "+sensorValueText(reading.value,kind:reading.kind)+" · "+L("查看趋势"))
                 .help(L("查看趋势"))
         }.frame(maxWidth:.infinity,alignment:.leading).subtlePanel()
@@ -200,8 +199,12 @@ func localizedFanTitle(_ key:String)->String {
     return String(format:L("风扇 %d"),id+1)
 }
 func sensorValueText(_ value:Double?,kind:HardwareSensorKind)->String {
+    guard value != nil else{return "—"}
+    return sensorNumber(value,kind:kind)+" "+kind.unit
+}
+private func sensorNumber(_ value:Double?,kind:HardwareSensorKind)->String {
     guard let value else{return "—"}
     let format:String
     switch kind {case .fan:format="%.0f";case .temperature:format="%.1f";case .power:format="%.2f";case .voltage,.current:format="%.3f"}
-    return String(format:format,value)+" "+kind.unit
+    return String(format:format,value)
 }

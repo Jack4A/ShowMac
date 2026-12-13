@@ -13,6 +13,14 @@ import ThermalCore
             guard AgentProviderArtwork.image(.codex)?.isValid==true,AgentProviderArtwork.image(.claude)?.isValid==true else{throw ScopeError.message("Provider artwork not bundled")}
             let localized:[(Int64,String)]=[(9999,"9,999"),(10_000,"1万"),(75_750,"7.58万"),(1_500_000,"1.5百万"),(25_000_000,"2.5千万"),(559_710_000,"5.6亿"),(1_200_000_000_000,"1.2万亿")]
             for (value,expected) in localized {guard TokenFormat.compact(value,language:"zh-Hans")==expected else{throw ScopeError.message("Chinese token magnitude: "+String(value))}}
+            let compactExamples:[(Int64,String,String,String)]=[
+                (9999,"zh-Hans","9,999",""),(1_500_000,"zh-Hans","1.5","百万"),
+                (559_710_000,"zh-Hant","5.6","億"),(75_750,"en","75.75","K")
+            ]
+            for (value,language,number,unit) in compactExamples {
+                let parts=TokenFormat.compactParts(value,language:language)
+                guard parts.value==number,parts.unit==unit else{throw ScopeError.message("Token headline number or unit")}
+            }
             let english:[(Int64,String)]=[(0,"0"),(999,"999"),(1000,"1K"),(1500,"1.5K"),(9500,"9.5K"),(1_000_000,"1M"),(1_000_000_000,"1B")]
             for (value,expected) in english {guard TokenFormat.compact(value,language:"en")==expected else{throw ScopeError.message("English token magnitude: "+String(value))}}
             guard TokenFormat.compact(1500,language:"zh-Hans")=="1,500" else{throw ScopeError.message("Chinese counts must retain the ten-thousand abbreviation threshold")}

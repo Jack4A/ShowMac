@@ -14,26 +14,52 @@ struct MetricDetailView:View {
                 SensorUnavailableNotice().subtlePanel()
             } else {
             if current == nil && !kind.isNetwork {Label(L("当前读数暂时中断，以下为已有历史采样。"),systemImage:AppSymbols.resolve("exclamationmark.circle")).font(.system(size:12)).foregroundColor(.orange)}
-            HStack(alignment:.firstTextBaseline) {
-                if kind.isNetwork {
-                    let display=NetworkRateFormat(current)
-                    MetricValue(value:display.value,unit:display.unit,size:34,unitSize:16)
-                    if current == nil {
-                        Text(L("等待有效的网络采样")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+            if kind.isNetwork {
+                networkSummary
+            } else {
+                HStack(alignment:.firstTextBaseline) {
+                    MetricValue(value:valueText(current),unit:kind.unit,size:34,unitSize:16)
+                    Spacer()
+                    if let date=kind == .memory || kind == .battery ? readings.telemetry?.date:readings.snapshot?.date {
+                        Text(date,style:.time).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                     }
-                } else {
-                    Text(valueText(current)+kind.unit).font(AppTypography.number(38,weight:.medium)).appMonospacedDigit()
-                }
-                Spacer()
-                if let date=kind == .memory || kind == .battery ? readings.telemetry?.date:readings.snapshot?.date {Text(date,style:.time).font(.system(size:12)).foregroundColor(Palette.secondaryText)}
-                if kind.isNetwork {networkPin}
-            }.subtlePanel(padding:kind.isNetwork ? 16:22)
+                }.padding(18).modifier(NeutralPanelSurface(accent:MonitorAppearance.metric(kind)))
+            }
             if kind.sensor != nil {TemperaturePanel(timeline:model.timeline,expanded:true,allowsSensorSelection:false).equatable()}
             else {MetricTrendChart(history:history,kind:kind,warningsEnabled:model.menuCPUWarnings)}
-            facts
+            if !kind.isNetwork {facts}
             if kind == .cpuUsage {MetricCPUProcesses(observer:model.processes,onReview:{model.processes.sort = .cpu;model.navigation.go(.processes)})}
             }
         }.onAppear {if let sensor=kind.sensor {model.timeline.sensor=sensor}}
+    }
+    private var networkSummary:some View {
+        let rate=NetworkRateFormat(current)
+        let other:MetricKind=kind == .download ? .upload:.download
+        let hint=L("按采样间隔计算 Wi-Fi 和以太网的平均传输速度，包含局域网流量。")
+        return HStack(spacing:16) {
+            VStack(alignment:.leading,spacing:6) {
+                HStack(spacing:8) {
+                    MetricValue(value:rate.value,unit:rate.unit,size:34,unitSize:15)
+                    Image(systemName:"info.circle").foregroundColor(Palette.secondaryText).help(hint).accessibilityLabel(hint)
+                }
+                if current==nil {
+                    Text(L("等待有效的网络采样")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                } else if let date=readings.snapshot?.date {
+                    Text(date,style:.time).font(AppTypography.caption).foregroundColor(Palette.secondaryText).appMonospacedDigit()
+                }
+            }
+            Divider().frame(height:42).opacity(0.5)
+            Button {model.navigation.showMetric(other)} label:{
+                VStack(alignment:.leading,spacing:6) {
+                    Label(L(other.title),systemImage:MonitorAppearance.symbol(other)).font(AppTypography.caption)
+                        .foregroundColor(MonitorAppearance.metric(other))
+                    let otherRate=NetworkRateFormat(readings.value(other))
+                    MetricValue(value:otherRate.value,unit:otherRate.unit,size:20,unitSize:11)
+                }.contentShape(Rectangle())
+            }.buttonStyle(OverviewButtonStyle()).help(L(other.title))
+            Spacer(minLength:0)
+            networkPin
+        }.padding(18).modifier(NeutralPanelSurface(accent:MonitorAppearance.metric(kind)))
     }
     private var networkPin:some View {
         let metric:MenuMetric=kind == .download ? .download:.upload
@@ -60,10 +86,6 @@ struct MetricDetailView:View {
         VStack(alignment:.leading,spacing:14) {
             HStack(spacing:6) {
                 Text(L("指标详情")).font(AppTypography.section)
-                if kind.isNetwork {
-                    let hint=L("按采样间隔计算 Wi-Fi 和以太网的平均传输速度，包含局域网流量。")
-                    Image(systemName:"info.circle").foregroundColor(Palette.secondaryText).help(hint).accessibilityLabel(hint)
-                }
             }
             if let sensor=kind.sensor {
                 fact("热压力",L(readings.snapshot?.thermalTitle ?? "未知"))
@@ -75,17 +97,6 @@ struct MetricDetailView:View {
                 }
                 Button(L("查看传感器")){model.navigation.metric=nil;model.navigation.page = .sensors}.buttonStyle(.borderless)
                 Text(L("汇总温度取该类可读传感器的最高值。")).font(.system(size:12)).foregroundColor(Palette.secondaryText)
-            } else if kind.isNetwork {
-                let other:MetricKind=kind == .download ? .upload:.download
-                Button {model.navigation.showMetric(other)} label:{
-                    HStack {
-                        Label(L(other.title),systemImage:MonitorAppearance.symbol(other))
-                        Spacer()
-                        Text(NetworkRateFormat(readings.value(other)).text)
-                            .appMonospacedDigit()
-                        Image(systemName:"chevron.right").font(.caption).foregroundColor(Palette.secondaryText)
-                    }.contentShape(Rectangle())
-                }.buttonStyle(.plain)
             } else if kind == .cpuUsage {
                 fact("CPU 使用率",valueText(current)+"%")
                 Text(L("100% 表示全部核心")).font(.system(size:12)).foregroundColor(Palette.secondaryText)
@@ -107,7 +118,7 @@ struct MetricDetailView:View {
                 fact("电池温度",valueText(readings.snapshot?.temperature(.battery))+"°C")
                 fact("充电循环",readings.telemetry?.cycles.map(String.init) ?? "—")
             }
-        }.subtlePanel(padding:kind.isNetwork ? 16:22)
+        }.subtlePanel()
     }
     func fact(_ title:String,_ value:String,translate:Bool=true)->some View {
         HStack {Text(translate ? L(title):title).foregroundColor(Palette.secondaryText);Spacer();Text(value).appMonospacedDigit()}.font(.system(size:12))
@@ -171,13 +182,23 @@ struct MetricTrendChart:View {
                        selection:hovered.flatMap{point in point.value.map{.init(x:point.date.timeIntervalSince1970,y:$0/divisor)}},
                        selectionColor:tone,onInspect:{value in
             hovered=value.flatMap{MetricPlot.nearest(full,to:Date(timeIntervalSince1970:$0),maximumDistance:kind == .memory || kind == .battery ? 30:15)}
-        }).frame(height:kind.isNetwork ? 210:250).accessibilityLabel(L(kind.title)+" · "+L("趋势图"))
+        }).frame(height:250).accessibilityLabel(L(kind.title)+" · "+L("趋势图"))
 
     }
 
     func togglePause(){if frozen != nil {resume()} else {frozen=full;frozenEnd=history.end;hovered=nil}}
     func resume(){frozen=nil;frozenEnd=nil;hovered=nil}
-    func stat(_ title:String,_ value:Double?)->some View {VStack(alignment:.leading,spacing:5){Text(L(title)).font(.system(size:12)).foregroundColor(Palette.secondaryText);Text(formatted(value)).font(AppTypography.number(18)).appMonospacedDigit()}.frame(maxWidth:.infinity,alignment:.leading)}
+    func stat(_ title:String,_ value:Double?)->some View {
+        VStack(alignment:.leading,spacing:5) {
+            Text(L(title)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+            if kind.isNetwork {
+                let rate=NetworkRateFormat(value)
+                MetricValue(value:rate.value,unit:rate.unit,size:20,unitSize:11)
+            } else {
+                MetricValue(value:valueText(value,"%.1f"),unit:kind.unit,size:20,unitSize:11)
+            }
+        }.frame(maxWidth:.infinity,alignment:.leading)
+    }
 }
 
 struct MetricCPUProcesses:View {

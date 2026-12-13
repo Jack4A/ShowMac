@@ -128,27 +128,9 @@ enum StatusCardLayout {
 
 /// Quiet surfaces keep the trend and current reading above the background.
 struct StatusCardSurface:ViewModifier {
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
     var hovered=false
     func body(content:Content)->some View {
-        content.appBackground {
-            RoundedRectangle(cornerRadius:12,style:.continuous).fill(Palette.surface)
-                .appOverlay {
-                    if scheme == .dark {
-                        RoundedRectangle(cornerRadius:12,style:.continuous)
-                            .fill(LinearGradient(gradient:Gradient(colors:[Palette.highlight.opacity(0.07),.clear]),startPoint:.topLeading,endPoint:.bottomTrailing))
-                    }
-                }
-                .shadow(color:.black.opacity(contrast == .increased ? 0:(scheme == .dark ? 0.10:0.018)),radius:5,x:0,y:2)
-        }.appOverlay {
-            RoundedRectangle(cornerRadius:12,style:.continuous)
-                .stroke(border,lineWidth:contrast == .increased ? CGFloat(1):CGFloat(0.6)).allowsHitTesting(false)
-        }
-    }
-    private var border:Color {
-        if contrast == .increased {return Color.primary.opacity(0.45)}
-        return hovered ? Palette.violet.opacity(scheme == .dark ? 0.65:0.45):Palette.border.opacity(scheme == .dark ? 0.6:0.7)
+        content.modifier(NeutralPanelSurface(radius:12,hovered:hovered))
     }
 }
 

@@ -116,6 +116,7 @@ struct TokenBreakdown:View {
             .padding(.horizontal,6).frame(height:32).contentShape(Rectangle())
     }
     private func agentColumn(_ text:String,emphasis:Bool=false)->some View {
-        Text(text).lineLimit(1).minimumScaleFactor(0.8).frame(width:86,alignment:.trailing).foregroundColor(emphasis ? Palette.violet:Palette.secondaryText)
+        Text(text).fontWeight(emphasis ? .semibold:.regular).lineLimit(1).minimumScaleFactor(0.8)
+            .frame(width:86,alignment:.trailing).foregroundColor(emphasis ? Palette.primaryText:Palette.secondaryText)
     }
 }

@@ -63,8 +63,8 @@ struct TokenActivityCard:View {
             .accessibilityElement(children:.contain).accessibilityIdentifier("tokenActivity")
     }
     private func tint(_ level:Int)->Color {
-        if level==0 {return Palette.secondaryText.opacity(0.13)}
-        return Palette.violet.opacity(0.10+Double(level)*0.225)
+        if level==0 {return Palette.secondaryText.opacity(0.10)}
+        return Palette.violet.opacity([0.0,0.14,0.32,0.56,0.90][min(level,4)])
     }
     private func cell(_ day:TokenActivity.Day,peak:Int64,selected:Bool)->some View {
         let value=day.total ?? 0
@@ -91,7 +91,7 @@ struct TokenActivityCard:View {
 struct TokenModelShare:View {
     let distribution:TokenModelDistribution
     @State private var hovered:Int?
-    private let colors=[Palette.violet,Palette.teal,Color.orange,Palette.cool]
+    private let colors=[Palette.violet,Palette.teal,Palette.cool,Palette.secondaryText.opacity(0.65)]
 
     var body:some View {
         VStack(alignment:.leading,spacing:12) {
@@ -105,14 +105,14 @@ struct TokenModelShare:View {
                         ForEach(distribution.slices) {slice in
                             let gap=distribution.slices.count>1 ? min(0.004,slice.fraction/6):0
                             Circle().trim(from:slice.start+gap,to:slice.end-gap)
-                                .stroke(colors[slice.id],style:StrokeStyle(lineWidth:13,lineCap:.butt))
+                                .stroke(colors[slice.id],style:StrokeStyle(lineWidth:10,lineCap:.butt))
                                 .rotationEffect(.degrees(-90)).opacity(hovered==nil || hovered==slice.id ? 1:0.35)
                         }
                         VStack(spacing:1) {
                             Text(distribution.modelCount>0 ? String(distribution.modelCount):"—").font(AppTypography.number(23,weight:.semibold))
                             Text(L("模型")).font(.system(size:11)).foregroundColor(Palette.secondaryText)
                         }
-                    }.frame(width:88,height:88).padding(7).accessibilityElement(children:.combine)
+                    }.frame(width:84,height:84).padding(6).accessibilityElement(children:.combine)
                     VStack(spacing:10) {
                         ForEach(distribution.slices) {slice in
                             HStack(spacing:6) {

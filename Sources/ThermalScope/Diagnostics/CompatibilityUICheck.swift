@@ -64,7 +64,7 @@ import ThermalCore
                 model.navigation.showTokens(period:.month)
                 evidence[theme+"-tokens"]=try render(ConsoleShell(model:model),name:theme+"-tokens",size:CGSize(width:1000,height:840));count+=1
                 _=try render(ConsoleShell(model:model),name:theme+"-tokens-compact",size:CGSize(width:900,height:740));count+=1
-                _=try render(ConsoleShell(model:model),name:theme+"-tokens-detail",size:CGSize(width:1060,height:1100));count+=1
+                _=try render(ConsoleShell(model:model),name:theme+"-tokens-detail",size:CGSize(width:1080,height:930));count+=1
                 model.navigation.showTokens(period:.day,provider:"codex")
                 _=try render(ConsoleShell(model:model),name:theme+"-tokens-day",size:CGSize(width:900,height:740));count+=1
                 model.navigation.showTokens(period:.week)

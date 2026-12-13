@@ -10,7 +10,7 @@ struct ChartOptions:View {
     var baselineTitle="固定刻度"
     @State private var showOptions=false
     var body:some View {
-        HStack(spacing:8) {
+        AppActionGroup {
             AppIconButton(title:L(paused ? "继续实时":"暂停图表"),symbol:paused ? "play.fill":"pause.fill",action:onPause)
             AppIconButton(title:L("图表选项"),symbol:"slider.horizontal.3"){showOptions.toggle()}
                 .popover(isPresented:$showOptions,arrowEdge:.bottom) {
@@ -131,7 +131,7 @@ struct TemperaturePanel:View,Equatable {
         MetricPlotView(series:base+warnings,xRange:start.timeIntervalSince1970...end.timeIntervalSince1970,yRange:scale,rules:transitions.map{.init(id:String(describing:$0.id),x:$0.date.timeIntervalSince1970,color:color($0.mode))},axes:true,xLabel:MetricPlotView.timeLabel,selection:hovered.map{.init(x:$0.date.timeIntervalSince1970,y:$0.temperature)},selectionColor:hovered.map{color($0.mode)} ?? accent,onInspect:{value in
             guard let value,let nearest=full.min(by:{abs($0.date.timeIntervalSince1970-value)<abs($1.date.timeIntervalSince1970-value)}),abs(nearest.date.timeIntervalSince1970-value)<=15 else {hovered=nil;return}
             hovered=nearest
-        }).frame(height:expanded ? 250:160).padding(.top,8).accessibilityLabel(L("按运行模式分色的温度时间线"))
+        }).frame(height:expanded ? 250:142).padding(.top,expanded ? 8:0).accessibilityLabel(L("按运行模式分色的温度时间线"))
 
     }
 
@@ -140,7 +140,7 @@ struct TemperaturePanel:View,Equatable {
     func resume() {frozen=nil;frozenEnd=nil;hovered=nil}
     func summary(_ title:String,_ value:Double?,_ unit:String)->some View {
         VStack(alignment:.leading,spacing:6) {
-            Text(title).font(.system(size:12)).foregroundColor(.secondary)
+            Text(title).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
             if neutralPanels {MetricValue(value:value.map{String(format:"%.1f",$0)} ?? "—",unit:unit,size:21,unitSize:11)}
             else {Text(value.map{String(format:"%.1f",$0)+unit} ?? "—").font(AppTypography.number(21,weight:.medium)).appMonospacedDigit()}
         }
@@ -149,7 +149,7 @@ struct TemperaturePanel:View,Equatable {
 private struct TemperaturePanelSurface:ViewModifier {
     let neutral:Bool
     @ViewBuilder func body(content:Content)->some View {
-        if neutral {content.padding(20).modifier(NeutralPanelSurface())}
+        if neutral {content.padding(18).modifier(NeutralPanelSurface())}
         else {content.subtlePanel()}
     }
 }

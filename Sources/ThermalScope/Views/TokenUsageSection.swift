@@ -18,11 +18,13 @@ struct TokenToolbar:View {
         HStack(spacing:10) {
             AppChoicePicker(title:L("按 Agent 筛选"),selection:$navigation.tokenProvider,choices:agentChoices,listWidth:230,maximumListHeight:280)
                 .accessibilityIdentifier("tokenProvider")
-            TokenPinButton(model:model,provider:navigation.tokenProvider,period:navigation.tokenSelection.period)
-            AppIconButton(title:L("刷新 Token 统计"),symbol:"arrow.clockwise"){store.refresh()}
-                .disabled(store.isScanning || !store.enabled)
-            AppIconButton(title:L("数据来源与统计口径"),symbol:"slider.horizontal.3"){navigation.showTokenSources=true}
-                .accessibilityIdentifier("tokenSources")
+            AppActionGroup {
+                TokenPinButton(model:model,provider:navigation.tokenProvider,period:navigation.tokenSelection.period)
+                AppIconButton(title:L("刷新 Token 统计"),symbol:"arrow.clockwise"){store.refresh()}
+                    .disabled(store.isScanning || !store.enabled)
+                AppIconButton(title:L("数据来源与统计口径"),symbol:"slider.horizontal.3"){navigation.showTokenSources=true}
+                    .accessibilityIdentifier("tokenSources")
+            }
         }.sheet(isPresented:$navigation.showTokenSources) {
             TokenSourcesView(store:store).preferredColorScheme(model.colorScheme)
         }
@@ -63,7 +65,7 @@ struct TokenDashboard:View {
                 let range=selection.range
                 let report=store.report(in:range,provider:provider,period:selection.period)
                 VStack(alignment:.leading,spacing:16) {
-                    periodControls(range)
+                    UsagePeriodControls(selection:$navigation.tokenSelection,firstDate:store.firstDate,identifier:"tokenPeriod")
                     if report.events.isEmpty {
                         VStack(spacing:10) {
                             Text(L("当前时段没有用量记录")).foregroundColor(Palette.secondaryText)
@@ -77,7 +79,7 @@ struct TokenDashboard:View {
                         TokenSummary(report:report,period:selection.period)
                             .id(navigation.tokenProvider+selection.period.rawValue+String(range.start.timeIntervalSince1970))
                     }
-                }.subtlePanel(padding:18)
+                }.padding(18).modifier(NeutralPanelSurface(accent:Palette.violet))
                 HStack(spacing:14) {
                     TokenActivityCard(activity:store.activity,provider:provider,selection:$navigation.tokenSelection)
                     TokenModelShare(distribution:TokenModelDistribution(report.models))
@@ -93,23 +95,6 @@ struct TokenDashboard:View {
             if store.enabled {AgentQuotaPanel(model:model)}
         }.accessibilityElement(children:.contain).accessibilityIdentifier("tokenUsageSection")
     }
-    private func periodControls(_ range:DateInterval)->some View {
-        HStack(spacing:10) {
-            AppSegmentedPicker(title:L("统计周期"),selection:selection.period,
-                choices:ElectricityPeriod.allCases.map{AppChoice($0,L($0.title))},
-                onSelect:{navigation.tokenSelection.period=$0})
-                .accessibilityIdentifier("tokenPeriod")
-            Spacer(minLength:0)
-            AppIconButton(title:L("上一周期"),symbol:"chevron.left"){navigation.tokenSelection.move(-1)}
-                .disabled(store.firstDate.map{range.start<=$0} ?? true)
-            Text(ElectricityFormat.period(range,period:selection.period)).font(.system(size:13,weight:.medium))
-                .lineLimit(1).minimumScaleFactor(0.8).appMonospacedDigit()
-            AppIconButton(title:L("下一周期"),symbol:"chevron.right"){navigation.tokenSelection.move(1)}
-                .disabled(range.end>Date())
-            AppIconButton(title:L(selection.period.currentTitle),symbol:"calendar"){navigation.tokenSelection.anchor=nil}
-                .disabled(selection.anchor==nil)
-        }
-    }
 }
 
 private struct TokenSummary:View {
@@ -123,20 +108,27 @@ private struct TokenSummary:View {
     var body:some View {
         let counts=report.counts
         HStack(spacing:26) {
-            VStack(alignment:.leading,spacing:8) {
-                MetricValue(value:TokenFormat.compact(counts.total),unit:"tokens",size:34,weight:.semibold)
+            VStack(alignment:.leading,spacing:7) {
+                headline(counts.total)
                     .help(TokenFormat.number(counts.total)+" tokens")
                     .accessibilityLabel(L("总 Token")+" "+TokenFormat.number(counts.total))
-                    .padding(.bottom,3)
+                    .padding(.bottom,5)
                 tokenStat("输入",counts.input,tint:TokenUsageChart.inputColor)
                 tokenStat("输出",counts.output,tint:TokenUsageChart.outputColor)
                 if counts.unclassified>0 {tokenStat("未细分 Token",counts.unclassified,tint:TokenUsageChart.otherColor)}
                 stat("缓存命中率",TokenFormat.percent(counts.cacheHitRate))
                     .help(cacheHitHelp).accessibilityIdentifier("tokenCacheHitRate")
                 stat("用量记录",TokenFormat.number(Int64(report.events.count)))
-            }.frame(width:196,alignment:.leading)
+            }.frame(width:184,alignment:.leading)
             TokenUsageChart(buckets:report.buckets,period:period)
         }
+    }
+    private func headline(_ total:Int64)->some View {
+        let amount=TokenFormat.compactParts(total)
+        return VStack(alignment:.leading,spacing:2) {
+            Text(L("总 Token")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+            MetricValue(value:amount.value,unit:amount.unit,size:36,unitSize:18,weight:.semibold)
+        }.accessibilityElement(children:.ignore)
     }
     private func tokenStat(_ title:String,_ count:Int64,tint:Color)->some View {
         stat(title,TokenFormat.compact(count),tint:tint).help(TokenFormat.number(count)+" tokens")
