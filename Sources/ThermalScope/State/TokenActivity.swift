@@ -1,12 +1,21 @@
 import Foundation
 import ThermalCore
 
+struct ActivityDay<Value>:Identifiable {
+    let id:Date
+    let total:Value?
+}
+
+func activityDates(weeks:Int,ending now:Date,calendar:Calendar = .current)->[Date] {
+    guard weeks>0,let week=calendar.dateInterval(of:.weekOfYear,for:now) else{return []}
+    return (0..<(weeks*7)).compactMap {
+        calendar.date(byAdding:.day,value:$0-(weeks-1)*7,to:week.start)
+    }
+}
+
 /// Build day totals on the scan queue. The UI only looks up the visible calendar cells.
 struct TokenActivity {
-    struct Day:Identifiable {
-        let id:Date
-        let total:Int64?
-    }
+    typealias Day=ActivityDay<Int64>
 
     private var totals:[Date:Int64]=[:]
     private var byProvider:[TokenProvider:[Date:Int64]]=[:]
@@ -28,15 +37,27 @@ struct TokenActivity {
     private func dailyTotals(for provider:TokenProvider?)->[Date:Int64] {
         provider.map{byProvider[$0] ?? [:]} ?? totals
     }
+    func budgetWindows(_ budgets:[String:AgentTokenBudget],at now:Date)->[AgentQuotaWindow] {
+        budgets.compactMap{key,budget in
+            guard let agent=TokenProvider(rawValue:key),let days=byProvider[agent] else{return nil}
+            let range=budget.period.interval(containing:now,calendar:calendar)
+            // A missing log is not evidence of an untouched budget.
+            var consumed:Int64?
+            for (date,count) in days where date>=range.start && date<range.end && date<=now {
+                let (sum,overflow)=(consumed ?? 0).addingReportingOverflow(count)
+                consumed=overflow ? Int64.max:sum
+            }
+            guard let consumed else{return nil}
+            return budget.window(for:agent,consumed:consumed,at:now,calendar:calendar)
+        }
+    }
     func lastDay(for provider:TokenProvider?,until now:Date=Date())->Date? {
         dailyTotals(for:provider).keys.lazy.filter{$0<=now}.max()
     }
     func days(weeks:Int,ending now:Date,provider:TokenProvider?)->[Day] {
-        guard weeks>0,let week=calendar.dateInterval(of:.weekOfYear,for:now) else{return []}
         let counts=dailyTotals(for:provider)
         let first=counts.keys.min()
-        return (0..<(weeks*7)).compactMap {offset in
-            guard let date=calendar.date(byAdding:.day,value:offset-(weeks-1)*7,to:week.start) else{return nil}
+        return activityDates(weeks:weeks,ending:now,calendar:calendar).map {date in
             let available=date<=now && first.map{date >= $0} == true
             return Day(id:date,total:available ? counts[date] ?? 0:nil)
         }

@@ -84,7 +84,7 @@ struct MetricPlotView: View {
     }
 
     private func axisLabels(_ coordinates: ChartCoordinates) -> some View {
-        let ticks=ChartCoordinates.ticks(in:yRange)
+        let ticks=ChartCoordinates.ticks(in:yRange,intervals:min(4,max(2,Int(coordinates.frame.height/18))))
         let step=ticks.count>1 ? ticks[1]-ticks[0]:1
         let magnitude=pow(10,floor(log10(max(Double.leastNormalMagnitude,step))))
         let digits=max(0,min(4,Int(-floor(log10(max(Double.leastNormalMagnitude,step))))+(abs(step/magnitude-2.5)<0.001 ? 1:0)))
@@ -119,8 +119,10 @@ struct MetricPlotView: View {
             let point = coordinates.position(x: sample.x, y: sample.y)
             if previous == sample.segment { line.addLine(to: point); area.addLine(to: point) }
             else { close(); line.move(to: point); area.move(to: point); first = point }
+            // A break on both sides leaves a real sample with no line to draw.
+            let isolated=previous != sample.segment && (index+1==series.points.count || series.points[index+1].segment != sample.segment)
             previous = sample.segment; last = point
-            if series.markers || series.points.count==1 || (!axes && index==series.points.count-1) {
+            if series.markers || isolated || (!axes && index==series.points.count-1) {
                 let diameter:CGFloat=series.markers ? 8:3.5
                 markers.addEllipse(in:CGRect(x:point.x-diameter/2,y:point.y-diameter/2,width:diameter,height:diameter))
             }
@@ -136,8 +138,14 @@ struct MetricPlotView: View {
             }, color: run.level.plotColor(normal: normal), filled: filled)
         }
     }
-    static func timeLabel(_ value: Double) -> String {
-        DateFormatter.localizedString(from: Date(timeIntervalSince1970: value), dateStyle: .none, timeStyle: .short)
+    static func clock(_ date:Date)->String {
+        let time=Calendar.current.dateComponents([.hour,.minute,.second],from:date)
+        return String(format:"%02d:%02d:%02d",time.hour ?? 0,time.minute ?? 0,time.second ?? 0)
+    }
+    static func timeLabel(span:TimeInterval) -> (Double)->String {
+        { value in
+            DateFormatter.localizedString(from:Date(timeIntervalSince1970:value),dateStyle:.none,timeStyle:span<180 ? .medium:.short)
+        }
     }
 }
 

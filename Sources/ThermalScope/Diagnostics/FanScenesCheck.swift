@@ -56,6 +56,11 @@ import ThermalCore
         let rejected=AppModel();defer{rejected.shutdown()}
         rejected.applyFanScene(rejected.fanScenes.scenes[0].id);try await settled(rejected)
         try require(rejected.fanScenes.selection.isAutomatic && rejected.activeFanSceneID==nil && rejected.messageIsError,"Rejected control was persisted as a confirmed scene")
+        let savedCurve=rejected.customCurve
+        var trial=savedCurve
+        trial.sensor=savedCurve.sensor == .gpu ? .cpu:.gpu
+        rejected.applyEditedFanCurve(trial);try await settled(rejected)
+        try require(rejected.customCurve==savedCurve && rejected.fanScenes.selection.isAutomatic && rejected.messageIsError,"A rejected edit replaced the saved fan curve")
         let app=FanApplication(bundleID:"com.fixture.rejected",name:"Rejected app")
         rejected.fanApplicationSnapshot={([app],app.id)}
         rejected.associateFanApplication(app,sceneID:rejected.fanScenes.scenes[0].id)

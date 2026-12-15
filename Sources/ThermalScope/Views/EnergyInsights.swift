@@ -27,10 +27,17 @@ struct OptimizationWorkbench:View {
 }
 struct LoadEvidencePanel:View {
     @ObservedObject var observer:ProcessObserver
-    var body:some View {VStack(alignment:.leading,spacing:10) {
-        EnergySources(observer:observer)
-        Text(L("依据 CPU 活动推断负载来源，不代表实际功率；未计入独立的 GPU、显示器等耗电。")).font(.system(size:12)).foregroundColor(Palette.secondaryText)
-    }}
+    var body:some View {
+        if observer.observedSeconds>=5,(observer.activity.first?.averageCPU ?? 0)>=1 {
+            AppDisclosureGroup(L("负载依据")) {
+                VStack(alignment:.leading,spacing:10) {
+                    EnergySources(observer:observer)
+                    Text(L("依据 CPU 活动推断负载来源，不代表实际功率；未计入独立的 GPU、显示器等耗电。"))
+                        .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                }.padding(.top,12)
+            }
+        }
+    }
 }
 struct SleepRequestsSheet:View {
     @ObservedObject var optimizer:PowerOptimizationModel
@@ -178,26 +185,20 @@ private struct EnergySources:View {
                 Spacer()
                 Text(String(format:L("已观测 %.0f 秒 · 最长 1 分钟"),min(60,observer.observedSeconds))).font(.system(size:12)).foregroundColor(Palette.secondaryText)
             }
-            if observer.observedSeconds<5 {
-                Text(L("正在分析持续负载…")).font(.system(size:12)).foregroundColor(Palette.secondaryText)
-            } else if observer.activity.first?.averageCPU ?? 0 < 1 {
-                Text(L("当前可读进程的 CPU 活动较低。")).font(.system(size:12)).foregroundColor(Palette.secondaryText)
-            } else {
-                HStack {Text(L("应用与关联进程"));Spacer();Text(L("平均 CPU")).frame(width:70,alignment:.trailing);Text(L("当前 CPU")).frame(width:70,alignment:.trailing)}.font(.system(size:12)).foregroundColor(Palette.secondaryText)
-                ForEach(observer.activity) {source in
-                    VStack(alignment:.leading,spacing:5) {
-                        HStack {
-                            Text(source.name).font(.system(size:12,weight:.medium)).lineLimit(1)
-                            Spacer()
-                            Text(String(format:"%.1f%%",source.averageCPU)).appMonospacedDigit().frame(width:70,alignment:.trailing)
-                            Text(String(format:"%.1f%%",source.currentCPU)).appMonospacedDigit().foregroundColor(Palette.secondaryText).frame(width:70,alignment:.trailing)
-                        }.font(.system(size:12))
-                        ProgressView(value:min(100,max(0,source.cpuShare)),total:100)
-                            .progressViewStyle(.linear).appControlSize(.small)
-                    }.accessibilityElement(children:.combine)
-                }
-                Text(L("进度条表示可读进程中的 CPU 活动占比；同一应用的子进程已合并。")).font(.system(size:12)).foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true)
+            HStack {Text(L("应用与关联进程"));Spacer();Text(L("平均 CPU")).frame(width:70,alignment:.trailing);Text(L("当前 CPU")).frame(width:70,alignment:.trailing)}.font(.system(size:12)).foregroundColor(Palette.secondaryText)
+            ForEach(observer.activity) {source in
+                VStack(alignment:.leading,spacing:5) {
+                    HStack {
+                        Text(source.name).font(.system(size:12,weight:.medium)).lineLimit(1)
+                        Spacer()
+                        Text(String(format:"%.1f%%",source.averageCPU)).appMonospacedDigit().frame(width:70,alignment:.trailing)
+                        Text(String(format:"%.1f%%",source.currentCPU)).appMonospacedDigit().foregroundColor(Palette.secondaryText).frame(width:70,alignment:.trailing)
+                    }.font(.system(size:12))
+                    ProgressView(value:min(100,max(0,source.cpuShare)),total:100)
+                        .progressViewStyle(.linear).appControlSize(.small)
+                }.accessibilityElement(children:.combine)
             }
+            Text(L("进度条表示可读进程中的 CPU 活动占比；同一应用的子进程已合并。")).font(.system(size:12)).foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true)
         }
     }
 }

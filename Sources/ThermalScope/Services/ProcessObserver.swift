@@ -118,27 +118,33 @@ struct ProcessObserverPanel:View {
                 Button(L("活动监视器")) {observer.openActivityMonitor()}.buttonStyle(.borderless).font(.system(size:12))
                 if !searching,observer.rows.count>5 {Button(expanded ? L("仅显示前 5 项"):String(format:L("显示全部 %d 项"),observer.rows.count)) {expanded.toggle()}.buttonStyle(.borderless).font(.system(size:12))}
             }
-            NativeSearchField(title:L("搜索应用、进程或 PID"),text:$query).frame(height:24)
-            Text(String(format:L("显示 %d / %d 项可读进程"),visible.count,observer.rows.count)).font(.system(size:12)).foregroundColor(Palette.secondaryText)
-            HStack {Text(L("应用 / 进程"));Spacer();Text("CPU").frame(width:60,alignment:.trailing);Text(L("内存")).frame(width:65,alignment:.trailing);Text(L("磁盘读写")).frame(width:85,alignment:.trailing);Color.clear.frame(width:72,height:1)}.font(.system(size:12)).foregroundColor(Palette.secondaryText)
-            if observer.rows.isEmpty {Text(L("正在采样进程，约 5 秒后显示排行…")).font(.system(size:12)).foregroundColor(Palette.secondaryText)}
-            if searching,filtered.isEmpty {Text(L("没有匹配的进程，可尝试应用名称或 PID。")).font(.system(size:13)).foregroundColor(Palette.secondaryText).padding(.vertical,16)}
-            LazyVStack(spacing:8) {
-            ForEach(visible) {row in
-                HStack(spacing:10) {
-                    VStack(alignment:.leading,spacing:3) {
-                        Button(row.name){onInspect?(row.groupID)}.buttonStyle(.plain).font(.system(size:12,weight:.medium)).lineLimit(1).help(row.name+" · "+L("查看相关应用")).disabled(onInspect==nil)
-                        Text(verbatim:"PID \(row.reading.pid)"+(row.application.flatMap{$0.processIdentifier != row.reading.pid ? $0.localizedName:nil}.map{" · "+$0} ?? "")).font(.system(size:12,design:.monospaced)).foregroundColor(Palette.secondaryText)
+            if !observer.rows.isEmpty || searching {
+                NativeSearchField(title:L("搜索应用、进程或 PID"),text:$query).frame(height:24)
+            }
+            if observer.rows.isEmpty {
+                Text(L("正在采样进程，约 5 秒后显示排行…")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+            } else if visible.isEmpty {
+                Text(L("没有匹配的进程，可尝试应用名称或 PID。")).font(AppTypography.body).foregroundColor(Palette.secondaryText)
+            } else {
+                Text(String(format:L("显示 %d / %d 项可读进程"),visible.count,observer.rows.count)).font(.system(size:12)).foregroundColor(Palette.secondaryText)
+                HStack {Text(L("应用 / 进程"));Spacer();Text("CPU").frame(width:60,alignment:.trailing);Text(L("内存")).frame(width:65,alignment:.trailing);Text(L("磁盘读写")).frame(width:85,alignment:.trailing);Color.clear.frame(width:72,height:1)}.font(.system(size:12)).foregroundColor(Palette.secondaryText)
+                LazyVStack(spacing:8) {
+                    ForEach(visible) {row in
+                        HStack(spacing:10) {
+                            VStack(alignment:.leading,spacing:3) {
+                                Button(row.name){onInspect?(row.groupID)}.buttonStyle(.plain).font(.system(size:12,weight:.medium)).lineLimit(1).help(row.name+" · "+L("查看相关应用")).disabled(onInspect==nil)
+                                Text(verbatim:"PID \(row.reading.pid)"+(row.application.flatMap{$0.processIdentifier != row.reading.pid ? $0.localizedName:nil}.map{" · "+$0} ?? "")).font(.system(size:12,design:.monospaced)).foregroundColor(Palette.secondaryText)
+                            }
+                            Spacer(minLength:8)
+                            Text(String(format:"%.1f%%",row.reading.cpu)).font(.system(size:12,weight:.semibold,design:.rounded)).appMonospacedDigit().foregroundColor(row.reading.cpu>70 ? Color.primary:Color.secondary).frame(width:60,alignment:.trailing)
+                            Text(ByteCountFormatter.string(fromByteCount:Int64(min(row.reading.memory,UInt64(Int64.max))),countStyle:.memory)).font(.system(size:12)).foregroundColor(Palette.secondaryText).frame(width:65,alignment:.trailing)
+                            Text(diskRateText(row.reading.diskRate)).font(.system(size:12)).appMonospacedDigit().foregroundColor(Palette.secondaryText).frame(width:85,alignment:.trailing)
+                            Button(L("退出应用")) {candidate=row}.buttonStyle(AppNativeButtonStyle()).appControlSize(.small).disabled(!row.canQuit).frame(width:72)
+                        }.padding(.vertical,3)
                     }
-                    Spacer(minLength:8)
-                    Text(String(format:"%.1f%%",row.reading.cpu)).font(.system(size:12,weight:.semibold,design:.rounded)).appMonospacedDigit().foregroundColor(row.reading.cpu>70 ? Color.primary:Color.secondary).frame(width:60,alignment:.trailing)
-                    Text(ByteCountFormatter.string(fromByteCount:Int64(min(row.reading.memory,UInt64(Int64.max))),countStyle:.memory)).font(.system(size:12)).foregroundColor(Palette.secondaryText).frame(width:65,alignment:.trailing)
-                    Text(diskRateText(row.reading.diskRate)).font(.system(size:12)).appMonospacedDigit().foregroundColor(Palette.secondaryText).frame(width:85,alignment:.trailing)
-                    Button(L("退出应用")) {candidate=row}.buttonStyle(AppNativeButtonStyle()).appControlSize(.small).disabled(!row.canQuit).frame(width:72)
-                }.padding(.vertical,3)
+                }
+                Text(L("每 5 秒更新；进程 CPU 以单个核心 100% 计，多线程应用可能超过 100%。")).font(.system(size:12)).foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true)
             }
-            }
-            Text(L("每 5 秒更新；进程 CPU 以单个核心 100% 计，多线程应用可能超过 100%。")).font(.system(size:12)).foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true)
             if observer.unavailable>0 {Text(L("部分系统进程受 macOS 权限限制，不会当作零占用。")).font(.system(size:12)).foregroundColor(Palette.secondaryText)}
             if !observer.actionMessage.isEmpty {Text(L(observer.actionMessage)).font(.system(size:12)).foregroundColor(Palette.secondaryText)}
         }.subtlePanel()

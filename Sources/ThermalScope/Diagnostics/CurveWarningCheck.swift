@@ -10,6 +10,16 @@ import ThermalCore
             func require(_ value:Bool,_ message:String)throws {if !value {throw ScopeError.message(message)}}
             let origin=Date(timeIntervalSince1970:1000)
             func points(_ values:[Double?])->[MetricPoint] {values.enumerated().map{MetricPoint(date:origin.addingTimeInterval(Double($0.offset*5)),value:$0.element,segment:0)}}
+            let early=points([nil,55,58,nil])
+            try require(early.firstReadingDate==early[1].date && early.lastReadingDate==early[2].date,"Missing samples extended chart duration")
+            for seconds in [0,12,120,599,620] {
+                let end=origin.addingTimeInterval(Double(seconds))
+                let start=TrendRange.automatic.start(first:origin,end:end)
+                try require(end.timeIntervalSince(start)==Double(min(600,max(30,seconds))),"Incorrect automatic chart window")
+                for range in [TrendRange.five,.ten,.thirty] {
+                    try require(end.timeIntervalSince(range.start(first:origin,end:end))==Double(range.rawValue*60),"Fixed chart window changed with sample count")
+                }
+            }
             let cpu=points([60,70,92,94,95,40])
             try require(MetricWarningBands.samples(cpu,kind:.cpuUsage).map(\.level)==[.normal,.elevated,.elevated,.elevated,.critical,.normal],"CPU thresholds or sustained timing changed")
             for kind in [MetricKind.cpuTemperature,.gpuTemperature] {

@@ -4,6 +4,47 @@ import ThermalCore
 
 /// Persistence and hidden sampling use an explicit temporary file and isolated preferences.
 @MainActor enum ElectricityHistoryCheck {
+    private static func checkStatistics()throws {
+        let calendar=Calendar.current
+        let day=calendar.startOfDay(for:Date())
+        let noon=day.addingTimeInterval(12*3600)
+        let now=noon.addingTimeInterval(90)
+        let prior=calendar.date(byAdding:.day,value:-1,to:day)!
+        var history=ElectricityHistory(createdAt:prior)
+        // Yesterday has real zero-watt samples. Today spans two hours across noon.
+        for date in [prior,prior.addingTimeInterval(10)] {history.record(0,source:.system,at:date)}
+        for i in -6...6 {
+            let date=noon.addingTimeInterval(Double(i)*10)
+            history.record(60,source:.system,at:date)
+            history.record(120,source:.dcInput,at:date)
+        }
+        for period in ElectricityPeriod.allCases {
+            let selection=UsageSelection(period:period,anchor:noon)
+            let report=ElectricityBreakdown(history:history,source:.system,selection:selection,now:now)
+            let sum=report.recorded.reduce(0.0){$0+$1.totals.wattHours}
+            let duration=report.recorded.reduce(0.0){$0+$1.totals.observedSeconds}
+            guard abs(report.total.wattHours-2)<0.000001,abs(sum-report.total.wattHours)<0.000001,
+                  duration==report.total.observedSeconds,report.recorded.allSatisfy({$0.hasData}),
+                  period != .day || report.recorded.count==2 else{throw ScopeError.message("Electricity breakdown totals or source isolation")}
+        }
+        let summaryOnly=ElectricityBreakdown(history:history,source:.system,selection:UsageSelection(),now:now)
+        let point=MetricPoint(date:noon.addingTimeInterval(5),value:0,segment:0)
+        let withPower=ElectricityBreakdown(history:history,source:.system,selection:UsageSelection(),now:now,power:[point])
+        guard !summaryOnly.rows.contains(where:{$0.canOpen}),withPower.recorded.filter(\.canOpen).count==1 else {
+            throw ScopeError.message("Hourly power drill-down must require retained measurements")
+        }
+        let days=ElectricityBreakdown.days(history:history,source:.system,now:now)
+        guard days.count==126,days.compactMap({$0.total}).count==2,
+              days.first(where:{$0.id==prior})?.total==0,let today=days.first(where:{$0.id==day})?.total,abs(today-0.002)<1e-10 else {
+            throw ScopeError.message("Energy calendar lost recorded zero or filled a gap")
+        }
+        let window=ElectricityPeriod.day.interval(containing:day)
+        let visible=ElectricityBreakdown.visibleRange(window,points:[MetricPoint(date:day,value:0,segment:0)])
+        guard visible.start==day,visible.duration==60,ElectricityBreakdown.visibleRange(window,points:[])==window else {
+            throw ScopeError.message("Power curve range at the start of a day")
+        }
+    }
+
     static func run() {
         let name="local.showmac.electricity-check."+UUID().uuidString
         let directory=FileManager.default.temporaryDirectory.appendingPathComponent(name,isDirectory:true)
@@ -13,6 +54,7 @@ import ThermalCore
         let defaults=UserDefaults(suiteName:name)!
         defer {defaults.removePersistentDomain(forName:name);try? FileManager.default.removeItem(at:directory)}
         do {
+            try checkStatistics()
             let start=Date(timeIntervalSince1970:1_800_000_000)
             let store=ElectricityHistoryStore(fileURL:file,defaults:defaults)
             store.rate=0.6;store.currency="USD";store.selectSource(.dcInput)
@@ -53,7 +95,7 @@ import ThermalCore
             guard damaged.storageIssue != nil,try Data(contentsOf:file)==original else{throw ScopeError.message("Unreadable energy history was overwritten")}
             guard before.isEqual(NSDictionary(dictionary:UserDefaults.standard.persistentDomain(forName:domain) ?? [:])) else{throw ScopeError.message("Electricity check modified application preferences")}
             withExtendedLifetime(subscription){}
-            print("PASS: electricity history persists exact usage, source and tariff; hidden sampling, sleep/restart gaps, corrupt-file preservation and preference isolation. No hardware writes.")
+            print("PASS: energy breakdown, recorded zero, source isolation and power chart range; electricity history persists exact usage, source and tariff; hidden sampling, sleep/restart gaps, corrupt-file preservation and preference isolation. No hardware writes.")
         } catch {print("FAIL: "+error.localizedDescription);exit(1)}
     }
 }

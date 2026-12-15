@@ -21,6 +21,25 @@ struct ElectricityPowerTests {
         expectEqual(points.last?.date,start.addingTimeInterval(1190))
         expectTrue(restored.records(source:.dcInput,in:DateInterval(start:start,duration:3600)).allSatisfy{$0.value==80})
     }
+    func testLivePowerWindow()throws {
+        var history=ElectricityPowerHistory()
+        let range=DateInterval(start:start,duration:120)
+        history.record(1,source:.system,at:start.addingTimeInterval(-1))
+        history.record(0,source:.system,at:start)
+        history.record(nil,source:.system,at:start.addingTimeInterval(1))
+        history.record(71,source:.dcInput,at:start.addingTimeInterval(2))
+        history.record(12,source:.system,at:start.addingTimeInterval(3))
+        history.record(8,source:.system,at:range.end)
+        history.record(9,source:.system,at:range.end.addingTimeInterval(1))
+        let live=history.recentRecords(source:.system,in:range)
+        expectEqual(live.compactMap(\.value),[0,12,8])
+        expectEqual(Set(live.map(\.segment)).count,3)
+        let groups=Dictionary(grouping:live,by:\.segment)
+        expectNil(ElectricityPowerHistory.nearest(in:groups,at:start.addingTimeInterval(60)))
+        let restored=try ElectricityPowerHistory(archive:history.archive)
+        expectTrue(restored.recentRecords(source:.system,in:range).isEmpty)
+        expectTrue(!restored.records(source:.system,in:range).isEmpty)
+    }
     func testGapsAndRestartStaySeparate()throws {
         var history=ElectricityPowerHistory()
         history.record(10,source:.system,at:start)

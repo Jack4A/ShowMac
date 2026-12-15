@@ -53,7 +53,12 @@ struct ThermalStatusCard:View {
                 Rectangle().fill(Color.primary.opacity(0.08)).frame(width:1,height:52)
                 status(L("热压力"),L(sample.thermalTitle),thermalColor)
                 Spacer(minLength:0)
-                VStack(alignment:.trailing,spacing:8) { Text(L("可用逻辑处理器")).font(.system(size:12)).foregroundColor(Palette.secondaryText);Text("\(sample.availableCPUs.map(String.init) ?? "—") / \(sample.totalCPUs)").font(AppTypography.number(23,weight:.medium)).appMonospacedDigit() }
+                if let available=sample.availableCPUs,sample.totalCPUs>0 {
+                    VStack(alignment:.trailing,spacing:8) {
+                        Text(L("可用逻辑处理器")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                        Text("\(available) / \(sample.totalCPUs)").font(AppTypography.number(23,weight:.medium)).appMonospacedDigit()
+                    }
+                }
             }
             Text(explanation).font(.system(size:12)).foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true)
         }.subtlePanel()

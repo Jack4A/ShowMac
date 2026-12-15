@@ -7,23 +7,24 @@ struct FanSceneControls:View {
     let onManage:()->Void
     var body:some View {
         HStack(spacing:8) {
-            if !compact {Text(L("场景")).font(.system(size:12)).foregroundColor(Palette.secondaryText)}
             AppChoicePicker(title:L("场景模式"),selection:Binding<String?>(get:{model.activeFanScene?.id},set:{if let id=$0 {model.applyFanScene(id)}}),
                             choices:model.fanScenes.scenes.map{AppChoice(Optional($0.id),L($0.name))},placeholder:L("选择场景"),
                             actions:[AppChoiceAction(title:L("新建或管理场景…"),action:onManage)],labelWidth:compact ? 90:110,listWidth:240,maximumListHeight:320)
                 .accessibilityIdentifier("fanScenePicker")
-            Spacer(minLength:0)
             if !compact {
-                Button(action:onManage) {Image(systemName:AppSymbols.resolve("arrow.triangle.branch"))}
+                Button(action:onManage) {Label(L("场景与应用"),systemImage:AppSymbols.resolve("arrow.triangle.branch"))}
                     .buttonStyle(AppChoiceButtonStyle(expanded:model.fanAutomation.enabled))
                     .help(L("场景与应用")).accessibilityLabel(L("场景与应用"))
             }
-            FanStopTimerButton(model:model)
+            Spacer(minLength:0)
+            if model.coolingToken != nil && model.sessionCurve != nil || model.fanStopTimer != nil {
+                FanStopTimerButton(model:model)
+            }
             if !compact {
                 Toggle(L("启动时恢复"),isOn:Binding(get:{model.fanScenes.restoreOnLaunch},set:{value in
                     model.fanScenes.restoreOnLaunch=value
                     if !value {model.fanRestorePending=false}
-                })).toggleStyle(.checkbox).font(.system(size:11))
+                })).toggleStyle(.checkbox).font(AppTypography.caption)
                     .help(L("重新启动或唤醒后恢复上次确认的风扇模式；首次控制仍需系统授权。"))
                     .accessibilityIdentifier("restoreFanModeOnLaunch")
             }
@@ -81,7 +82,10 @@ struct FanSceneManager:View {
             if model.messageIsError {Text(L(model.message)).font(.system(size:11)).foregroundColor(.orange).fixedSize(horizontal:false,vertical:true)}
             Divider().opacity(0.6)
             HStack(spacing:12) {
+                Spacer(minLength:0)
+            if model.coolingToken != nil && model.sessionCurve != nil || model.fanStopTimer != nil {
                 FanStopTimerButton(model:model)
+            }
                 Spacer()
                 Toggle(L("启动时恢复"),isOn:Binding(get:{model.fanScenes.restoreOnLaunch},set:{model.fanScenes.restoreOnLaunch=$0;if !$0 {model.fanRestorePending=false}}))
                     .toggleStyle(.checkbox).font(.system(size:12))

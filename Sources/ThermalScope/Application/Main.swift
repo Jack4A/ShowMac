@@ -87,7 +87,7 @@ import WidgetUI
         window.acceptsMouseMovedEvents=true
         window.titlebarAppearsTransparent=true
         window.toolbarStyle = .unified
-        window.minSize=NSSize(width:900,height:740)
+        window.minSize=ConsoleShell.minimumWindowSize
         window.autorecalculatesKeyViewLoop=true
         window.isReleasedWhenClosed=false
         window.contentViewController=NSHostingController(rootView:ConsoleShell(model:model))
@@ -177,7 +177,7 @@ import WidgetUI
         }
         menu.autoenablesItems=false
         info(L("ShowMac"))
-        info(L("诊断与控制")+"  "+L(model.diagnostics.report.state.title),"optimization")
+        info(L("性能诊断")+"  "+L(model.diagnostics.report.state.title),"optimization")
         if let snapshot=model.snapshot {
             info(L("运行模式")+"  "+L(model.coolingStatus),"thermal")
             let turboText=snapshot.turbo == .disabledDriverLoaded ? L("已关闭"):(snapshot.turbo == .driverNotLoaded ? L("允许开启"):L("状态不可用"))

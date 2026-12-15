@@ -17,7 +17,12 @@ struct ClamshellModeSettings:View {
                 }
                 VStack(alignment:.leading,spacing:4) {
                     Text(L("合盖运行")).font(embedded ? AppTypography.body:AppTypography.body.weight(.semibold))
-                    if !embedded {
+                    if embedded && !mode.canSetEnabled && !mode.changing {
+                        Text(L(mode.environment == nil ? "暂时无法读取电源状态":mode.detail))
+                            .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                            .fixedSize(horizontal:false,vertical:true)
+                            .accessibilityIdentifier("clamshellConditionStatus")
+                    } else if !embedded {
                     Text(L(mode.summary)).font(.caption)
                         .foregroundColor(mode.status.failed || mode.automaticIssue != nil ? Color.orange:Palette.secondaryText)
                         .fixedSize(horizontal:false,vertical:true)

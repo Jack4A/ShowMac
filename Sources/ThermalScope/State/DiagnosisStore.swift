@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 import ThermalCore
 
-enum ConsoleSection:String,Hashable {case findings,optimization,temperature,processes}
+enum ConsoleSection:String,Hashable {case findings,optimization,temperature,processes,quota}
 enum PreferencesSection:String,CaseIterable,Identifiable {
     case general,menubar,widgets
     var id:String {rawValue}
@@ -12,11 +12,13 @@ enum ConsolePage:String,CaseIterable,Identifiable {
     case metrics,thermal,optimization,processes,history,sensors,electricity,tokens
     var id:String {rawValue}
     var title:String {switch self {case .metrics:return "实时监测";case .optimization:return "性能诊断";case .thermal:return "温度控制";case .processes:return "进程活动";case .history:return "操作记录";case .sensors:return "传感器";case .electricity:return "用电统计";case .tokens:return "Token 统计"}}
-    var subtitle:String {switch self {case .metrics:return "查看当前指标和温度趋势。";case .optimization:return "先看需要关注的问题，再查看原因和处理方式。";case .thermal:return "选择档位，或直接拖动曲线调速。";case .processes:return "找出 CPU、内存和磁盘活动的来源。";case .history:return "回看最近的操作，导出采样记录。";case .sensors:return "查看这台 Mac 实际提供的全部传感器读数。";case .electricity:return "查看已记录的用电量与电费估算。";case .tokens:return "Token 用量与余量"}}
+    static let diagnosticPages:[Self]=[.optimization,.processes,.history]
+    var isDiagnostic:Bool {Self.diagnosticPages.contains(self)}
+    var subtitle:String {switch self {case .metrics:return "查看今日 Token 用量、网络和系统指标。";case .optimization:return "先看需要关注的问题，再查看原因和处理方式。";case .thermal:return "选择风扇档位，或编辑和应用曲线。";case .processes:return "找出 CPU、内存和磁盘活动的来源。";case .history:return "回看最近的操作，导出采样记录。";case .sensors:return "查看这台 Mac 实际提供的全部传感器读数。";case .electricity:return "查看已记录的用电量与电费估算。";case .tokens:return "Token 用量与余量"}}
     var symbol:String {switch self {case .metrics:return "chart.xyaxis.line";case .optimization:return "stethoscope";case .thermal:return "thermometer.medium";case .processes:return "list.bullet.rectangle";case .history:return "clock.arrow.circlepath";case .sensors:return "sensor";case .electricity:return "bolt.fill";case .tokens:return "chart.bar.fill"}}
 }
 extension ConsoleSection {
-    var page:ConsolePage {switch self {case .findings,.optimization:return .optimization;case .temperature:return .metrics;case .processes:return .processes}}
+    var page:ConsolePage {switch self {case .findings,.optimization:return .optimization;case .temperature:return .metrics;case .processes:return .processes;case .quota:return .tokens}}
 }
 /// A nil anchor follows the current calendar period across midnight.
 struct UsageSelection {
@@ -39,19 +41,37 @@ struct UsageSelection {
     func showTokens(period:ElectricityPeriod,provider:String="all") {
         tokenSelection=UsageSelection(period:period)
         tokenProvider=provider
+        section=nil
         page = .tokens
     }
     @Published var preferencesSection:PreferencesSection = .general
-    @Published var page:ConsolePage = .metrics {didSet {if page != .metrics {metric=nil}}}
+    // Keep each deep link distinct, even though all three share one sidebar row.
+    private(set) var lastDiagnosticPage:ConsolePage = .optimization
+    @Published var page:ConsolePage = .metrics {
+        didSet {
+            if page != .metrics {metric=nil}
+            if page.isDiagnostic {lastDiagnosticPage=page}
+            if let section,section.page != page {self.section=nil}
+        }
+    }
+    func selectDiagnosticPage(_ destination:ConsolePage) {
+        guard destination.isDiagnostic else{return}
+        section=nil
+        if page != destination {page=destination}
+    }
     @Published var metric:MetricKind?
     @Published var section:ConsoleSection?
     @Published var applicationID:String?
+    @Published var showTemperatureTrend=false
     @Published var showWakeRequests=false
     @Published var showFanTroubleshooting=false
     @Published var showFanSceneManager=false
     @Published var optimizationExpanded=false
     @Published var optimizationTab=0
-    func go(_ section:ConsoleSection) {metric=nil;page=section.page;self.section=nil;self.section=section}
+    func go(_ section:ConsoleSection) {
+        if section == .temperature {showTemperatureTrend=true}
+        metric=nil;page=section.page;self.section=nil;self.section=section
+    }
     func showMetric(_ kind:MetricKind) {page = .metrics;metric=kind;section=nil}
 }
 @MainActor final class DiagnosisStore:ObservableObject {

@@ -8,168 +8,290 @@ struct MetricDetailView:View {
     let kind:MetricKind
     init(model:AppModel,kind:MetricKind) {self.model=model;self.readings=model.readings;self.history=model.metricHistory;self.kind=kind}
     var current:Double? {readings.value(kind)}
+    private var reading:LiveMetricReading {
+        let level=MetricWarningBands.current(current,points:kind == .cpuUsage ? history.menuCPU:[],at:history.end,kind:kind,enabled:model.menuCPUWarnings)
+        let date=kind == .memory || kind == .battery ? readings.telemetry?.date:readings.snapshot?.date
+        return LiveMetricReading(kind:kind,value:current,date:date,level:level)
+    }
     var body:some View {
-        VStack(alignment:.leading,spacing:kind.isNetwork ? 12:18) {
+        VStack(alignment:.leading,spacing:14) {
             if kind.sensor != nil,current == nil,model.timeline.fullPoints.isEmpty {
                 SensorUnavailableNotice().subtlePanel()
             } else {
-            if current == nil && !kind.isNetwork {Label(L("当前读数暂时中断，以下为已有历史采样。"),systemImage:AppSymbols.resolve("exclamationmark.circle")).font(.system(size:12)).foregroundColor(.orange)}
-            if kind.isNetwork {
-                networkSummary
-            } else {
-                HStack(alignment:.firstTextBaseline) {
-                    MetricValue(value:valueText(current),unit:kind.unit,size:34,unitSize:16)
-                    Spacer()
-                    if let date=kind == .memory || kind == .battery ? readings.telemetry?.date:readings.snapshot?.date {
-                        Text(date,style:.time).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                if current == nil && !kind.isNetwork && (kind.sensor != nil || history.points(kind,minutes:30).firstReadingDate != nil) {
+                    Label(L("当前读数暂时中断，以下为已有历史采样。"),systemImage:AppSymbols.resolve("exclamationmark.circle"))
+                        .font(AppTypography.caption).foregroundColor(.orange)
+                }
+                if kind.sensor != nil {
+                    TemperaturePanel(timeline:model.timeline,detail:reading).equatable()
+                } else {
+                    MetricTrendChart(history:history,reading:reading,warningsEnabled:model.menuCPUWarnings) {
+                        NetworkReadings(readings:readings,kind:kind,onSelect:model.navigation.showMetric)
                     }
-                }.padding(18).modifier(NeutralPanelSurface(accent:MonitorAppearance.metric(kind)))
-            }
-            if kind.sensor != nil {TemperaturePanel(timeline:model.timeline,expanded:true,allowsSensorSelection:false).equatable()}
-            else {MetricTrendChart(history:history,kind:kind,warningsEnabled:model.menuCPUWarnings)}
-            if !kind.isNetwork {facts}
-            if kind == .cpuUsage {MetricCPUProcesses(observer:model.processes,onReview:{model.processes.sort = .cpu;model.navigation.go(.processes)})}
+                }
+                if hasFacts {facts}
+                if kind == .cpuUsage || kind == .memory {
+                    MetricProcesses(observer:model.processes,memory:kind == .memory) {
+                        if kind == .memory {model.follow(.memoryProcesses)}
+                        else {model.processes.sort = .cpu;model.navigation.go(.processes)}
+                    }
+                }
             }
         }.onAppear {if let sensor=kind.sensor {model.timeline.sensor=sensor}}
     }
-    private var networkSummary:some View {
-        let rate=NetworkRateFormat(current)
-        let other:MetricKind=kind == .download ? .upload:.download
-        let hint=L("按采样间隔计算 Wi-Fi 和以太网的平均传输速度，包含局域网流量。")
-        return HStack(spacing:16) {
-            VStack(alignment:.leading,spacing:6) {
-                HStack(spacing:8) {
-                    MetricValue(value:rate.value,unit:rate.unit,size:34,unitSize:15)
-                    Image(systemName:"info.circle").foregroundColor(Palette.secondaryText).help(hint).accessibilityLabel(hint)
-                }
-                if current==nil {
-                    Text(L("等待有效的网络采样")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-                } else if let date=readings.snapshot?.date {
-                    Text(date,style:.time).font(AppTypography.caption).foregroundColor(Palette.secondaryText).appMonospacedDigit()
-                }
-            }
-            Divider().frame(height:42).opacity(0.5)
-            Button {model.navigation.showMetric(other)} label:{
-                VStack(alignment:.leading,spacing:6) {
-                    Label(L(other.title),systemImage:MonitorAppearance.symbol(other)).font(AppTypography.caption)
-                        .foregroundColor(MonitorAppearance.metric(other))
-                    let otherRate=NetworkRateFormat(readings.value(other))
-                    MetricValue(value:otherRate.value,unit:otherRate.unit,size:20,unitSize:11)
-                }.contentShape(Rectangle())
-            }.buttonStyle(OverviewButtonStyle()).help(L(other.title))
-            Spacer(minLength:0)
-            networkPin
-        }.padding(18).modifier(NeutralPanelSurface(accent:MonitorAppearance.metric(kind)))
-    }
-    private var networkPin:some View {
-        let metric:MenuMetric=kind == .download ? .download:.upload
-        let items=model.effectiveMenuComponents
-        let combined=items.contains{$0.metric == .network}
-        let pinned=items.contains{$0.metric == metric && [.iconValue,.value,.historyValue,.ring].contains($0.style)}
-        let full=items.count>=MenuBarComponent.limit
-        return HStack(spacing:8) {
-            if !combined {
-                AppIconButton(title:metric.title+" · "+L(pinned ? "已添加":"显示在状态栏"),symbol:pinned ? "checkmark":"pin") {
-                    model.insertMenuComponent(metric:metric,style:.iconValue)
-                }.disabled(pinned || full).accessibilityIdentifier("pin."+kind.rawValue)
-            }
-            Button {model.pinCombinedNetwork()} label:{
-                Label(L("上传 + 下载"),systemImage:combined ? "checkmark":"arrow.up.arrow.down")
-            }.buttonStyle(AppChoiceButtonStyle())
-                .disabled(combined || (full && !items.contains(where:{$0.isSingleNetworkValue})))
-                .help(L(combined ? "已添加":"在状态栏合并显示上传和下载速度"))
-                .accessibilityLabel(L(combined ? "已添加":"在状态栏合并显示上传和下载速度"))
-                .accessibilityIdentifier("pin.network")
+    private var fans:[FanReading] {readings.snapshot?.fans.filter{$0.rpm != nil} ?? []}
+    private var hasFacts:Bool {
+        switch kind {
+        case .cpuUsage,.download,.upload:return false
+        case .memory:return memoryText != nil || readings.snapshot?.memoryPressure != nil
+        case .battery:return readings.snapshot?.acPower != nil || readings.snapshot?.temperature(.battery) != nil || readings.telemetry?.cycles != nil
+        case .fan:return !fans.isEmpty
+        case .cpuTemperature,.gpuTemperature,.storageTemperature:
+            guard let sample=readings.snapshot,let sensor=kind.sensor else{return false}
+            return !fans.isEmpty || sample.temperature(sensor) != nil || sample.thermalTitle != "未知"
         }
     }
-    var facts:some View {
-        VStack(alignment:.leading,spacing:14) {
+    private var facts:some View {
+        VStack(alignment:.leading,spacing:12) {
             HStack(spacing:6) {
                 Text(L("指标详情")).font(AppTypography.section)
+                Spacer()
+                if kind.sensor != nil {
+                    Button(L("查看传感器")){model.navigation.metric=nil;model.navigation.page = .sensors}.buttonStyle(AppNativeButtonStyle())
+                } else if kind == .fan {
+                    Button(L("前往温度控制")){model.navigation.metric=nil;model.navigation.page = .thermal}.buttonStyle(AppNativeButtonStyle())
+                }
             }
             if let sensor=kind.sensor {
-                fact("热压力",L(readings.snapshot?.thermalTitle ?? "未知"))
-                fact("运行模式",L(model.coolingStatus))
-                AppDisclosureGroup(L("传感器读数")) {
-                    ForEach((readings.snapshot?.sensors ?? []).filter{$0.category==sensor}.sorted{$0.key<$1.key}) {reading in
-                        HStack {Text(reading.label+" · "+reading.key).lineLimit(1);Spacer();Text(String(format:"%.1f°C",reading.celsius)).appMonospacedDigit()}.font(.system(size:12)).padding(.vertical,3)
+                if let sample=readings.snapshot,sample.thermalTitle != "未知" {fact("热压力",L(sample.thermalTitle))}
+                if !fans.isEmpty {fact("运行模式",L(model.coolingStatus))}
+                let sensors=(readings.snapshot?.sensors ?? []).filter{$0.category==sensor}.sorted{$0.key<$1.key}
+                if !sensors.isEmpty {
+                    AppDisclosureGroup(L("传感器读数")) {
+                        ForEach(sensors) {reading in
+                            fact(reading.label+" · "+reading.key,String(format:"%.1f°C",reading.celsius),translate:false)
+                                .padding(.vertical,3)
+                        }
+                    }
+                    note("汇总温度取该类可读传感器的最高值。")
+                }
+            } else if kind == .memory {
+                HStack(spacing:16) {
+                    if let memoryText {fact("内存",memoryText)}
+                    if let pressure=readings.snapshot?.memoryPressure {
+                        if memoryText != nil {Divider().frame(height:16)}
+                        fact("内存压力",L(pressure.title))
                     }
                 }
-                Button(L("查看传感器")){model.navigation.metric=nil;model.navigation.page = .sensors}.buttonStyle(.borderless)
-                Text(L("汇总温度取该类可读传感器的最高值。")).font(.system(size:12)).foregroundColor(Palette.secondaryText)
-            } else if kind == .cpuUsage {
-                fact("CPU 使用率",valueText(current)+"%")
-                Text(L("100% 表示全部核心")).font(.system(size:12)).foregroundColor(Palette.secondaryText)
-            } else if kind == .memory {
-                fact("内存",readings.telemetry?.memoryUsed.map{ByteCountFormatter.string(fromByteCount:Int64($0),countStyle:.memory)} ?? "—")
-                fact("内存压力",L(readings.snapshot?.memoryPressure?.title ?? "未知"))
-                Text(L("内存按实际采样时间记录，使用率不等于内存压力。")).font(.system(size:12)).foregroundColor(Palette.secondaryText)
-                Button(L("查看内存排行")){model.follow(.memoryProcesses)}.buttonStyle(AppNativeButtonStyle())
+                if memoryText != nil,readings.snapshot?.memoryPressure != nil {
+                    note("内存按实际采样时间记录，使用率不等于内存压力。")
+                }
             } else if kind == .fan {
                 fact("运行模式",L(model.coolingStatus))
-                ForEach(readings.snapshot?.fans ?? []) {fan in
-                    fact(L("风扇")+" \(fan.id+1)",valueText(fan.rpm)+" RPM · "+L(fan.manual.map{$0 ? "手动":"自动"} ?? "未知"),translate:false)
-                    Text(valueText(fan.minimum)+"–"+valueText(fan.maximum)+" RPM").font(.system(size:12)).foregroundColor(Palette.secondaryText)
+                ForEach(fans) {fan in
+                    HStack {
+                        VStack(alignment:.leading,spacing:4) {
+                            Text(L("风扇")+" \(fan.id+1)")
+                            if let low=fan.minimum,let high=fan.maximum {
+                                Text(valueText(low)+"–"+valueText(high)+" RPM").foregroundColor(Palette.secondaryText)
+                            }
+                        }
+                        Spacer()
+                        Text(sensorValueText(fan.rpm,kind:.fan)+(fan.manual.map{" · "+L($0 ? "手动":"自动")} ?? ""))
+                    }.font(AppTypography.caption).appMonospacedDigit()
                 }
-                Text(L("图表显示可读风扇的最高转速。")).font(.system(size:12)).foregroundColor(Palette.secondaryText)
-                Button(L("前往温度控制")){model.navigation.metric=nil;model.navigation.page = .thermal}.buttonStyle(AppNativeButtonStyle())
+                note("图表显示可读风扇的最高转速。")
             } else if kind == .battery {
-                fact("当前供电",L(readings.snapshot?.acPower.map{$0 ? "插电":"电池供电"} ?? "未知"))
-                fact("电池温度",valueText(readings.snapshot?.temperature(.battery))+"°C")
-                fact("充电循环",readings.telemetry?.cycles.map(String.init) ?? "—")
+                if let ac=readings.snapshot?.acPower {fact("当前供电",L(ac ? "插电":"电池供电"))}
+                if let temperature=readings.snapshot?.temperature(.battery) {fact("电池温度",sensorValueText(temperature,kind:.temperature))}
+                if let cycles=readings.telemetry?.cycles {fact("充电循环",String(cycles))}
             }
-        }.subtlePanel()
+        }.subtlePanel(padding:18)
     }
-    func fact(_ title:String,_ value:String,translate:Bool=true)->some View {
+    private var memoryText:String? {
+        guard let telemetry=readings.telemetry,let used=telemetry.memoryUsed,telemetry.memoryTotal>0 else{return nil}
+        return String(format:"%.1f / %.0f GB",used/1_073_741_824,telemetry.memoryTotal/1_073_741_824)
+    }
+    private func note(_ key:String)->some View {
+        Text(L(key)).font(AppTypography.caption).foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true)
+    }
+    private func fact(_ title:String,_ value:String,translate:Bool=true)->some View {
         HStack {Text(translate ? L(title):title).foregroundColor(Palette.secondaryText);Spacer();Text(value).appMonospacedDigit()}.font(.system(size:12))
     }
 }
 
-struct MetricTrendChart:View {
-    @ObservedObject var history:MetricHistoryStore
+private struct NetworkReadings:View {
+    @ObservedObject var readings:LiveReadings
     let kind:MetricKind
-    var warningsEnabled=true
-    @State private var minutes=10
+    let onSelect:(MetricKind)->Void
+    var body:some View {
+        VStack(spacing:8) {
+            direction(.download)
+            direction(.upload)
+        }.accessibilityElement(children:.contain).accessibilityLabel(L("切换网速曲线"))
+    }
+    private func direction(_ metric:MetricKind)->some View {
+        let rate=NetworkRateFormat(readings.value(metric))
+        let selected=kind==metric
+        let color=MonitorAppearance.metric(metric)
+        let shape=RoundedRectangle(cornerRadius:11,style:.continuous)
+        return Button {
+            if !selected {onSelect(metric)}
+        } label:{
+            VStack(alignment:.leading,spacing:5) {
+                HStack {
+                    Label(L(metric.title),systemImage:MonitorAppearance.symbol(metric))
+                    Spacer()
+                    if selected {Image(systemName:"checkmark.circle.fill")}
+                }.font(AppTypography.caption).foregroundColor(selected ? color:Palette.secondaryText)
+                MetricValue(value:rate.value,unit:rate.unit,size:26,unitSize:13)
+            }.padding(10)
+                .appBackground {shape.fill(selected ? color.opacity(0.09):Palette.canvas)}
+                .appOverlay {shape.strokeBorder(selected ? color:Palette.border,lineWidth:selected ? 1.2:0.5)}
+                .contentShape(shape)
+        }.buttonStyle(.plain).help(L("切换网速曲线")+" · "+L(metric.title))
+            .accessibilityLabel(L(metric.title)+" · "+rate.text)
+            .accessibilityAddTraits(selected ? .isSelected:[])
+            .accessibilityIdentifier("network.direction."+metric.rawValue)
+    }
+}
+
+struct NetworkPinMenu:View {
+    @ObservedObject var model:AppModel
+    var body:some View {
+        let items=model.effectiveMenuComponents
+        let pins=items.filter{$0.metric == .network || $0.isSingleNetworkValue}
+        let combined=pins.contains{$0.metric == .network}
+        let full=items.count>=MenuBarComponent.limit
+        let label=pins.isEmpty ? L("固定到菜单栏"):L("菜单栏")+" · "+(pins.count==1 ? pins[0].metric.title:L("网速"))
+        return Menu {
+            if !combined {
+                ForEach([MenuMetric.download,.upload,.network]) {metric in
+                    let pinned=pins.contains{$0.metric==metric}
+                    let replacing=metric == .network && !pins.isEmpty
+                    Button {
+                        if metric == .network {model.pinCombinedNetwork()}
+                        else {model.insertMenuComponent(metric:metric,style:.iconValue)}
+                    } label:{
+                        Label(replacing ? L("合并上传与下载"):metric.title,systemImage:pinned ? "checkmark":metric.symbol)
+                    }.disabled(pinned || (full && !replacing))
+                }
+            }
+            if !pins.isEmpty {
+                if !combined {Divider()}
+                ForEach(pins) {pin in
+                    Button(L("取消固定")+" · "+pin.metric.title) {model.removeMenuComponent(id:pin.id)}
+                        .disabled(items.count==1)
+                }
+            }
+            Divider()
+            Button(L("菜单栏组件")+"…") {model.navigation.preferencesSection = .menubar;model.tab=1}
+        } label:{
+            Label(label,systemImage:pins.isEmpty ? "pin":"pin.fill")
+        }.menuStyle(BorderlessButtonMenuStyle()).fixedSize().padding(.horizontal,12).frame(height:28)
+            .modifier(AppControlSurface()).help(L("固定到菜单栏")).accessibilityIdentifier("pin.network")
+    }
+}
+
+private struct MetricTrendChart<Directions:View>:View {
+    @ObservedObject var history:MetricHistoryStore
+    let reading:LiveMetricReading
+    let warningsEnabled:Bool
+    @ViewBuilder let directions:()->Directions
+    private var kind:MetricKind {reading.kind}
+    @State private var otherFrozen:[MetricPoint]?
+    @State private var timeRange=TrendRange.automatic
     @State private var hovered:MetricPoint?
     @State private var frozen:[MetricPoint]?
     @State private var frozenEnd:Date?
     @State private var automatic=false
     @State private var filled=true
     var end:Date {frozenEnd ?? history.end}
-    var full:[MetricPoint] {frozen ?? history.points(kind,minutes:minutes)}
+    var full:[MetricPoint] {frozen ?? history.points(kind,minutes:timeRange.minutes)}
     var values:[Double] {full.compactMap(\.value)}
     private var axis:(divisor:Double,unit:String) {
         kind.isNetwork ? NetworkRateFormat.scale(for:values.max() ?? 0):(1,kind.unit)
     }
     private func formatted(_ value:Double?)->String {
-        if kind.isNetwork {return NetworkRateFormat(value).text}
-        return valueText(value,"%.1f")+kind.unit
+        kind.isNetwork ? NetworkRateFormat(value).text:reading.format(value)
     }
-    var start:Date {end.addingTimeInterval(-Double(minutes*60))}
+    var start:Date {timeRange.start(first:full.firstReadingDate,end:end)}
     var scale:ClosedRange<Double> {MetricPlot.scale(values,automatic:automatic,upper:kind.fixedUpper)}
+    private var otherDirection:MetricKind {kind == .download ? .upload:.download}
     var body:some View {
+        Group {
+            if values.isEmpty {
+                HStack {
+                    if let value=reading.value {
+                        Text(formatted(value)).font(AppTypography.section).appMonospacedDigit()
+                    } else {
+                        Text(L(kind.isNetwork ? "等待有效的网络采样":"暂不可用")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                    }
+                    Spacer()
+                    SensorTrendRangePicker(range:$timeRange)
+                }
+            } else {
+                populatedChart
+            }
+        }.onChange(of:timeRange){_ in resume()}.onChange(of:kind){_ in resume()}.onDisappear{resume()}
+    }
+    @ViewBuilder private var populatedChart:some View {
         VStack(alignment:.leading,spacing:16) {
             HStack(alignment:.firstTextBaseline,spacing:8) {
-                Text(L("趋势图")).font(AppTypography.section)
+                Text(L(kind.isNetwork ? kind.title:"趋势图")).font(AppTypography.section)
                 Text(axis.unit).font(.system(size:11)).foregroundColor(Palette.secondaryText)
-                Spacer(minLength:16)
-                SensorTrendRangePicker(minutes:$minutes)
+                Text(timeRange.periodText(first:full.firstReadingDate,last:full.lastReadingDate))
+                    .font(AppTypography.caption).foregroundColor(Palette.secondaryText).appMonospacedDigit().lineLimit(1)
+                Spacer(minLength:8)
+                SensorTrendRangePicker(range:$timeRange)
                 ChartOptions(automatic:$automatic,filled:$filled,paused:frozen != nil,onPause:togglePause,baselineTitle:kind.isNetwork ? "从零开始":"固定刻度")
             }
-            if kind == .cpuUsage && warningsEnabled {Text(L("全机 CPU ≥70% 显示橙色；≥90% 连续采样满 10 秒显示红色。缺失或断档重新计时。")).font(.system(size:12)).foregroundColor(Palette.secondaryText)}
-            trendChart.help(L("悬停或点击查看读数"))
-                .appOverlay(alignment:(hovered?.date ?? end)<start.addingTimeInterval(Double(minutes)*30) ? .topTrailing:.topLeading) {
-                    if let hovered {ChartReadout(date:hovered.date,value:formatted(hovered.value),color:MonitorAppearance.metric(kind))}
-                }
-            Divider().opacity(0.4)
-            HStack(spacing:20) {
-                stat("最低",values.min())
-                Divider().frame(height:36).opacity(0.45)
-                stat("采样均值",values.isEmpty ? nil:values.reduce(0,+)/Double(values.count))
-                Divider().frame(height:36).opacity(0.45)
-                stat("最高",values.max())
+            StatisticsSplit {
+                if kind.isNetwork,reading.value != nil {directions()}
+                else if kind.isNetwork {RangeStatistics(values:values,format:formatted)}
+                else {LiveMetricSummary(reading:reading,values:values)}
+            } chart:{
+                trendChart.help(L("悬停或点击查看读数"))
+                    .appOverlay(alignment:(hovered?.date ?? end)<start.addingTimeInterval(end.timeIntervalSince(start)/2) ? .topTrailing:.topLeading) {
+                        if let hovered {ChartReadout(date:hovered.date,value:formatted(hovered.value),color:MonitorAppearance.metric(kind))}
+                    }
             }
-        }.subtlePanel(padding:kind.isNetwork ? 16:22).onChange(of:minutes){_ in resume()}.onDisappear{resume()}
+            if kind == .cpuUsage {
+                let warning=L("全机 CPU ≥70% 显示橙色；≥90% 连续采样满 10 秒显示红色。缺失或断档重新计时。")
+                Text(L("100% 表示全部核心")+(warningsEnabled ? "  ·  "+warning:""))
+                    .font(AppTypography.caption).foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true)
+            }
+        }.padding(18).modifier(NeutralPanelSurface(accent:MonitorAppearance.metric(kind)))
+        if kind.isNetwork {
+            let other=otherFrozen ?? history.points(otherDirection,minutes:timeRange.minutes)
+            let down=kind == .download ? full:other
+            let up=kind == .upload ? full:other
+            if down.firstReadingDate != nil || up.firstReadingDate != nil {
+                HStack(spacing:14) {
+                    if down.firstReadingDate != nil {networkStats(.download,points:down)}
+                    if up.firstReadingDate != nil {networkStats(.upload,points:up)}
+                }
+            }
+            HStack {
+                Text(L("按采样间隔计算 Wi-Fi 和以太网的平均传输速度，包含局域网流量。"))
+                Spacer(minLength:8)
+                if reading.value==nil {Text(L("等待有效的网络采样"))}
+                else if let date=reading.date {Text(date,style:.time).appMonospacedDigit()}
+            }.font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+        }
+    }
+    private func networkStats(_ metric:MetricKind,points:[MetricPoint])->some View {
+        VStack(alignment:.leading,spacing:9) {
+            HStack {
+                Label(L(metric.title),systemImage:MonitorAppearance.symbol(metric)).font(AppTypography.section)
+                Spacer()
+                Text(timeRange.periodText(first:points.firstReadingDate,last:points.lastReadingDate))
+                    .font(AppTypography.caption).foregroundColor(Palette.secondaryText).lineLimit(1)
+            }
+            MetricCardSparkline(points:points,ending:end,kind:metric,starting:timeRange.start(first:points.firstReadingDate,end:end))
+                .frame(height:52)
+            RangeStatistics(values:points.compactMap(\.value),format:{NetworkRateFormat($0).text})
+        }.subtlePanel(padding:16)
     }
     @ViewBuilder var trendChart:some View {
         let divisor=axis.divisor
@@ -178,37 +300,52 @@ struct MetricTrendChart:View {
         let runs=MetricWarningBands.runs(full,kind:kind,enabled:warningsEnabled,budget:240)
         let series=MetricPlotView.metricSeries(runs,normal:tone,filled:filled,divisor:divisor)
         MetricPlotView(series:series,xRange:start.timeIntervalSince1970...end.timeIntervalSince1970,
-                       yRange:(range.lowerBound/divisor)...(range.upperBound/divisor),axes:true,xLabel:MetricPlotView.timeLabel,
+                       yRange:(range.lowerBound/divisor)...(range.upperBound/divisor),axes:true,xLabel:MetricPlotView.timeLabel(span:end.timeIntervalSince(start)),
                        selection:hovered.flatMap{point in point.value.map{.init(x:point.date.timeIntervalSince1970,y:$0/divisor)}},
                        selectionColor:tone,onInspect:{value in
             hovered=value.flatMap{MetricPlot.nearest(full,to:Date(timeIntervalSince1970:$0),maximumDistance:kind == .memory || kind == .battery ? 30:15)}
-        }).frame(height:250).accessibilityLabel(L(kind.title)+" · "+L("趋势图"))
+        }).frame(height:172).accessibilityElement(children:.ignore).accessibilityLabel(L(kind.title)+" · "+L("趋势图"))
 
     }
 
-    func togglePause(){if frozen != nil {resume()} else {frozen=full;frozenEnd=history.end;hovered=nil}}
-    func resume(){frozen=nil;frozenEnd=nil;hovered=nil}
-    func stat(_ title:String,_ value:Double?)->some View {
-        VStack(alignment:.leading,spacing:5) {
-            Text(L(title)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-            if kind.isNetwork {
-                let rate=NetworkRateFormat(value)
-                MetricValue(value:rate.value,unit:rate.unit,size:20,unitSize:11)
-            } else {
-                MetricValue(value:valueText(value,"%.1f"),unit:kind.unit,size:20,unitSize:11)
-            }
-        }.frame(maxWidth:.infinity,alignment:.leading)
+    private func togglePause() {
+        if frozen != nil {resume();return}
+        frozen=full;frozenEnd=history.end;hovered=nil
+        if kind.isNetwork {otherFrozen=history.points(otherDirection,minutes:timeRange.minutes)}
     }
+    private func resume(){frozen=nil;otherFrozen=nil;frozenEnd=nil;hovered=nil}
 }
 
-struct MetricCPUProcesses:View {
+private struct MetricProcesses:View {
     @ObservedObject var observer:ProcessObserver
+    let memory:Bool
     let onReview:()->Void
+    private var rows:ArraySlice<ObservedProcess> {
+        observer.allRows.sorted {
+            memory ? $0.reading.memory>$1.reading.memory:$0.reading.cpu>$1.reading.cpu
+        }.prefix(5)
+    }
     var body:some View {
-        VStack(alignment:.leading,spacing:12) {
-            HStack {Text(L("CPU 占用排行")).font(AppTypography.section);Spacer();Button(L("查看进程排行"),action:onReview).buttonStyle(AppNativeButtonStyle())}
-            ForEach(observer.allRows.sorted{$0.reading.cpu>$1.reading.cpu}.prefix(5)) {row in HStack{Text(row.name).lineLimit(1);Spacer();Text(String(format:"%.1f%%",row.reading.cpu)).appMonospacedDigit()}.font(.system(size:12))}
-            Text(L("每 5 秒更新；进程 CPU 以单个核心 100% 计，多线程应用可能超过 100%。")).font(.system(size:12)).foregroundColor(Palette.secondaryText)
-        }.subtlePanel()
+        if !observer.allRows.isEmpty {
+            VStack(alignment:.leading,spacing:9) {
+                HStack {
+                    Text(L(memory ? "内存占用排行":"CPU 占用排行")).font(AppTypography.section)
+                    Spacer()
+                    Button(L(memory ? "查看内存排行":"查看进程排行"),action:onReview).buttonStyle(AppNativeButtonStyle())
+                }
+                ForEach(rows) {row in
+                    Divider().opacity(0.45)
+                    HStack {
+                        Text(row.name).lineLimit(1)
+                        Spacer()
+                        Text(memory ? ByteCountFormatter.string(fromByteCount:Int64(clamping:row.reading.memory),countStyle:.memory)
+                             :String(format:"%.1f%%",row.reading.cpu)).appMonospacedDigit()
+                    }.font(AppTypography.body).accessibilityElement(children:.combine)
+                }
+                if !memory {
+                    Text(L("每 5 秒更新；进程 CPU 以单个核心 100% 计，多线程应用可能超过 100%。")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                }
+            }.subtlePanel(padding:18)
+        }
     }
 }

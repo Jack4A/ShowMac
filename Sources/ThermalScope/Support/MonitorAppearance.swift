@@ -66,7 +66,7 @@ struct NeutralPanelSurface:ViewModifier {
                         shape.fill(LinearGradient(gradient:Gradient(colors:[accent.opacity(scheme == .dark ? 0.085:0.06),accent.opacity(0)]),startPoint:.topLeading,endPoint:.center))
                     }
                 }
-                .shadow(color:.black.opacity(contrast == .increased ? 0:(scheme == .dark ? 0.09:0.035)),radius:4,y:2)
+                .shadow(color:.black.opacity(contrast == .increased ? 0:(scheme == .dark ? 0.06:0.024)),radius:3,y:1)
         }.appOverlay {
             shape.strokeBorder(edge,lineWidth:contrast == .increased || hovered ? 1:0.5)
                 .allowsHitTesting(false).accessibilityHidden(true)

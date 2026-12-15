@@ -23,21 +23,24 @@ import ThermalCore
         default:return nil
         }
     }
+    var thermalMetrics:[MetricKind] {
+        [MetricKind.cpuTemperature,.fan,.gpuTemperature,.storageTemperature].filter{value($0) != nil}
+    }
     func resumeVisualUpdates(){objectWillChange.send()}
 }
-struct LiveAuxiliary:View {
-    @ObservedObject var readings:LiveReadings
-    var body:some View {
-        HStack(spacing:16) {
-            Label("GPU "+valueText(readings.snapshot?.temperature(.gpu))+"°C",systemImage:AppSymbols.resolve("display"))
-            Label(L("存储 ")+valueText(readings.snapshot?.temperature(.storage))+"°C",systemImage:AppSymbols.resolve("internaldrive"))
-            Spacer();Label(valueText(readings.telemetry?.batteryPercent)+"%",systemImage:AppSymbols.resolve("battery.75percent"))
-        }.font(.system(size:11)).foregroundColor(.secondary).padding(.horizontal,4)
-    }
+extension Snapshot {
+    var needsStatusDetails:Bool {limited || (1...3).contains(thermalState)}
 }
+
 struct LiveThermalDetails:View {
     @ObservedObject var readings:LiveReadings
-    var body:some View {if let sample=readings.snapshot {ThermalStatusCard(sample:sample)}}
+    var body:some View {
+        if let sample=readings.snapshot,sample.needsStatusDetails {
+            AppDisclosureGroup(L("状态详情")) {
+                ThermalStatusCard(sample:sample).padding(.top,12)
+            }.accessibilityIdentifier("thermalStatusDetails")
+        }
+    }
 }
 struct MenuLivePreview:View {
     @ObservedObject var readings:LiveReadings

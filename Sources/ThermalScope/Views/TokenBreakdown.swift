@@ -9,6 +9,10 @@ struct TokenBreakdown:View {
     @State private var models=false
     @State private var details=false
 
+    private var columns:[TokenAgentSort] {
+        report.counts.cacheHitRate == nil ? [.total,.input,.output]:[.total,.input,.output,.cacheHitRate]
+    }
+    private var sort:TokenAgentSort {agentSort == .cacheHitRate && report.counts.cacheHitRate == nil ? .total:agentSort}
     var body:some View {
         VStack(spacing:5) {
             HStack(spacing:6) {
@@ -22,13 +26,13 @@ struct TokenBreakdown:View {
             }
             HStack(spacing:10) {
                 columnHeader(.name).frame(maxWidth:.infinity,alignment:.leading)
-                ForEach([TokenAgentSort.total,.input,.output,.cacheHitRate],id:\.self) {sort in
+                ForEach(columns,id:\.self) {sort in
                     columnHeader(sort).frame(width:86,alignment:.trailing)
                 }
             }.padding(.horizontal,6)
             Divider().opacity(0.5)
             if models {
-                let rows=report.sortedModels(by:agentSort,ascending:agentAscending)
+                let rows=report.sortedModels(by:sort,ascending:agentAscending)
                 table(rows) {row in
                     let name=row.model.isEmpty ? L("未记录模型"):row.model
                     rowContent(row.provider,name:name,counts:row.counts)
@@ -38,7 +42,7 @@ struct TokenBreakdown:View {
                         .accessibilityValue(summary(row.counts)).accessibilityIdentifier("tokenModelTotal-"+row.id)
                 }
             } else {
-                let rows=report.sortedAgents(by:agentSort,ascending:agentAscending)
+                let rows=report.sortedAgents(by:sort,ascending:agentAscending)
                 table(rows) {agent in
                     let selected=provider==agent.id
                     Button {provider = selected ? "all":agent.id} label:{
@@ -79,10 +83,10 @@ struct TokenBreakdown:View {
         }
     }
     private func columnHeader(_ sort:TokenAgentSort)->some View {
-        let active=agentSort==sort
+        let active=self.sort==sort
         let title=sort == .name ? (models ? L("模型"):"Agent"):L(sort.title)
         return Button {
-            if active {agentAscending.toggle()}
+            if active {agentSort=sort;agentAscending.toggle()}
             else {agentSort=sort;agentAscending=sort == .name}
         } label:{
             HStack(spacing:4) {
@@ -100,7 +104,7 @@ struct TokenBreakdown:View {
         [L("总 Token")+" "+TokenFormat.number(counts.total),
          L("输入")+" "+TokenFormat.number(counts.input),
          L("输出")+" "+TokenFormat.number(counts.output),
-         L("缓存命中率")+" "+TokenFormat.percent(counts.cacheHitRate)].joined(separator:", ")
+         counts.cacheHitRate.map{L("缓存命中率")+" "+TokenFormat.percent($0)}].compactMap{$0}.joined(separator:", ")
     }
     private func rowContent(_ agent:TokenProvider,name:String,counts:TokenCounts)->some View {
         HStack(spacing:10) {
@@ -111,7 +115,7 @@ struct TokenBreakdown:View {
             agentColumn(TokenFormat.compact(counts.total),emphasis:true)
             agentColumn(TokenFormat.compact(counts.input))
             agentColumn(TokenFormat.compact(counts.output))
-            agentColumn(TokenFormat.percent(counts.cacheHitRate))
+            if report.counts.cacheHitRate != nil {agentColumn(TokenFormat.percent(counts.cacheHitRate))}
         }.font(AppTypography.caption).appMonospacedDigit().foregroundColor(Palette.primaryText)
             .padding(.horizontal,6).frame(height:32).contentShape(Rectangle())
     }

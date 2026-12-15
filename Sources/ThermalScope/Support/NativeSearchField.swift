@@ -5,9 +5,11 @@ import SwiftUI
 struct NativeSearchField:NSViewRepresentable {
     let title:String
     @Binding var text:String
+    var large=false
     func makeCoordinator()->Coordinator {Coordinator(text:$text)}
     func makeNSView(context:Context)->NSSearchField {
         let field=NSSearchField()
+        if large {field.controlSize = .large}
         field.delegate=context.coordinator
         field.sendsSearchStringImmediately=true
         field.setContentHuggingPriority(.defaultLow,for:.horizontal)

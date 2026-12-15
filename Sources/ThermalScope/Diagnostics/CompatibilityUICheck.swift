@@ -14,12 +14,34 @@ import ThermalCore
         let model=AppModel()
         model.shutdown()
         do {
-            let end=Date(timeIntervalSince1970:1_800_000_000)
+            let navigation=DiagnosticNavigation()
+            navigation.showMetric(.cpuUsage)
+            navigation.go(.processes)
+            guard navigation.page == .processes,navigation.metric==nil,navigation.section == .processes else {
+                throw ScopeError.message("Process shortcut did not open the process tab")
+            }
+            navigation.selectDiagnosticPage(.history)
+            navigation.page = .tokens
+            navigation.selectDiagnosticPage(navigation.lastDiagnosticPage)
+            guard navigation.page == .history,navigation.section==nil else {
+                throw ScopeError.message("Returning to diagnostics lost the selected tab")
+            }
+            navigation.go(.findings)
+            guard navigation.lastDiagnosticPage == .optimization,navigation.section == .findings else {
+                throw ScopeError.message("Findings shortcut did not override the selected tab")
+            }
+            let end=Calendar.current.date(bySettingHour:16,minute:0,second:0,of:Date())!
             model.statusPanel=StatusPanelConfiguration()
             model.applyMenuPreset(0)
             var evidence:[String:RenderEvidence]=[:]
             for index in 0..<25 {
-                let sample=Snapshot(date:end.addingTimeInterval(Double(index-24)*5),cpuUsage:index>15 ? 95:Double(index*4),sensors:[SensorReading(key:"TC0P",label:"CPU",celsius:Double(60+index)),SensorReading(key:"TG0P",label:"GPU",celsius:50),SensorReading(key:"TH0x",label:"Storage",celsius:38)],fans:[FanReading(id:0,rpm:1500,minimum:1000,maximum:6000,manual:false,controllable:true)],speedLimit:100,schedulerLimit:100,availableCPUs:8,totalCPUs:8,thermalState:0,thermalWarning:nil,turbo:.unsupported,acPower:true,lowPower:false,smcAvailable:true,memoryPressure:.normal)
+                let temperature=Double([56,58,61,60,64,67,64,63,60,59,61,65,72,75,71,69,71,76,81,85,82,79,81,83,84][index])
+                let watts=Double([18,21,24,30,32,27,26,25,20,22,24,30,43,39,34,36,38,51,52,45,46,51,49,44,47][index])
+                let probes=[HardwareSensorReading(key:"PSTR",label:"PSTR",kind:.power,value:watts),
+                            HardwareSensorReading(key:"PG0R",label:"PG0R",kind:.power,value:watts*0.2),
+                            HardwareSensorReading(key:"VD0R",label:"VD0R",kind:.voltage,value:20.3),
+                            HardwareSensorReading(key:"ID0R",label:"ID0R",kind:.current,value:2.12)]
+                let sample=Snapshot(date:end.addingTimeInterval(Double(index-24)*5),cpuUsage:index>15 ? 95:Double(index*4),sensors:[SensorReading(key:"TC0P",label:"CPU",celsius:temperature),SensorReading(key:"TG0P",label:"GPU",celsius:index==24 ? 50:Double(41+index/3)+2*sin(Double(index)*0.8)),SensorReading(key:"TH0x",label:"Storage",celsius:Double(35+index/8))],fans:[FanReading(id:0,rpm:Double(1100+index*16+index%5*4),minimum:1000,maximum:6000,manual:false,controllable:true)],speedLimit:100,schedulerLimit:100,availableCPUs:8,totalCPUs:8,thermalState:0,thermalWarning:nil,turbo:.unsupported,acPower:true,lowPower:false,smcAvailable:true,memoryPressure:.normal,additionalSensors:probes)
                 let network=NetworkSpeed(
                     download:Double([3,5,2,8,6,9,4,7,5,10,6,4,8][index%13])*1_550_000,
                     upload:Double([6,3,4,7,2,5,3,8,7,4,5][index%11])*96_000)
@@ -28,15 +50,30 @@ import ThermalCore
                 model.readings.update(telemetry,publish:false)
                 model.metricHistory.record(sample,telemetry:telemetry,network:network,publish:false)
                 model.sensorHistory.record(sample,menuSensors:[],publish:false)
+                model.diagnostics.receive(sample,telemetry:telemetry,processes:model.processes,power:model.optimization)
                 model.timeline.append(sample,mode:index<12 ? "系统自动":"均衡",publish:false)
             }
             model.timeline.resumeVisualUpdates()
             model.electricity.resume()
             // Keep example records inside the displayed day, including captures after midnight.
             let energyEnd=Calendar.current.startOfDay(for:Date()).addingTimeInterval(12*3600)
-            for index in 0...360 {
-                model.electricity.recordPower(25+Double(index%80),source:.system,at:energyEnd.addingTimeInterval(Double(index-360)*10),publish:false)
+            for day in (0..<126).reversed() where day%9 != 3 && day%11 != 5 {
+                let date=Calendar.current.date(byAdding:.day,value:-day,to:energyEnd)!
+                for hour in day==0 ? Array(7...15):[10] {
+                    let start=Calendar.current.date(bySettingHour:hour,minute:0,second:0,of:date)!
+                    let count=day==0 ? 250:24+(day*37)%255
+                    for i in 0...count {
+                        let watts=24+Double((hour*17+day*13)%40)+8*sin(Double(i)*0.08)+Double(i%5)
+                        model.electricity.recordPower(watts,source:.system,at:start.addingTimeInterval(Double(i)*12),publish:false)
+                    }
+                }
             }
+            for index in 0...60 {
+                let load=Double([18,24,32,26,20,24,43,34,38,52,46,49,47][index/5])
+                let watts=load+3*sin(Double(index)*0.7)+Double(index%4)
+                model.electricity.recordPower(watts,source:.system,at:end.addingTimeInterval(Double(index-60)*2),publish:false)
+            }
+            model.electricity.resumeVisualUpdates()
             model.electricity.selectSource(.system);model.electricity.rate=0.6;model.electricity.currency="CNY"
             var tokenPreview:[TokenUsageEvent]=[]
             let models=["Claude Sonnet","GPT-5","Gemini Pro","GPT-5 mini"]
@@ -53,6 +90,10 @@ import ThermalCore
                 }
             }
             model.tokens.setPreview(tokenPreview)
+            let now=Date()
+            let additional=[AgentQuotaWindow(provider:.claude,window:"five_hour",minutes:300,usedPercent:22,resetsAt:now.addingTimeInterval(7200),observedAt:now),
+                            AgentQuotaWindow(provider:.claude,window:"seven_day",minutes:10080,usedPercent:49,resetsAt:now.addingTimeInterval(345600),observedAt:now)]
+            model.tokens.setPreviewQuotas(model.tokens.quotas+additional)
             var count=0
             for theme in ["light","dark"] {
                 model.theme=theme
@@ -60,25 +101,71 @@ import ThermalCore
                     model.tab=0;model.navigation.metric=nil;model.navigation.page=page
                     evidence[theme+"-"+page.rawValue]=try render(ConsoleShell(model:model),name:theme+"-"+page.rawValue,size:CGSize(width:1000,height:760))
                     count+=1
+                    if page == .sensors || page == .thermal {
+                        _=try render(ConsoleShell(model:model),name:theme+"-"+page.rawValue+"-compact",size:ConsoleShell.minimumWindowSize);count+=1
+                    }
+                }
+                _=try render(ConsoleShell(model:model),name:theme+"-electricity-compact",size:ConsoleShell.minimumWindowSize);count+=1
+                for period in [ElectricityPeriod.week,.month,.year] {
+                    model.navigation.energySelection=UsageSelection(period:period)
+                    _=try render(ConsoleShell(model:model),name:theme+"-electricity-"+period.rawValue,size:ConsoleShell.minimumWindowSize);count+=1
+                }
+                model.navigation.energySelection = .day(Calendar.current.date(byAdding:.day,value:-3,to:energyEnd)!)
+                _=try render(ConsoleShell(model:model),name:theme+"-electricity-empty",size:ConsoleShell.minimumWindowSize);count+=1
+                model.navigation.energySelection=UsageSelection()
+                model.navigation.page = .metrics
+                _=try render(ConsoleShell(model:model),name:theme+"-metrics-compact",size:ConsoleShell.minimumWindowSize);count+=1
+                model.navigation.go(.temperature)
+                guard model.navigation.showTemperatureTrend else {throw ScopeError.message("Temperature shortcut left the chart collapsed")}
+                _=try render(ConsoleShell(model:model),name:theme+"-metrics-trend",size:CGSize(width:1000,height:960));count+=1
+                model.navigation.showTemperatureTrend=false;model.navigation.section=nil
+                let savedQuotas=model.tokens.quotas
+                let quotaSettings=AgentQuotaSettings(store:model.tokens,initial:.cursor,preview:true)
+                _=try render(quotaSettings.preferredColorScheme(model.colorScheme),name:theme+"-allowance-settings-popover",size:CGSize(width:698,height:510));count+=1
+                model.tokens.setPreviewQuotas(Array(savedQuotas.prefix(2)))
+                _=try render(ConsoleShell(model:model),name:theme+"-metrics-single-quota",size:ConsoleShell.minimumWindowSize);count+=1
+                model.tokens.setPreviewQuotas([])
+                _=try render(ConsoleShell(model:model),name:theme+"-metrics-no-quota",size:ConsoleShell.minimumWindowSize);count+=1
+                model.tokens.setPreview([])
+                _=try render(ConsoleShell(model:model),name:theme+"-metrics-no-logs",size:ConsoleShell.minimumWindowSize);count+=1
+                model.tokens.enabled=false
+                _=try render(ConsoleShell(model:model),name:theme+"-metrics-paused",size:ConsoleShell.minimumWindowSize);count+=1
+                model.tokens.setPreview(tokenPreview)
+                model.tokens.setPreviewQuotas(savedQuotas)
+                for page in [ConsolePage.processes,.history] {
+                    model.navigation.selectDiagnosticPage(page)
+                    _=try render(ConsoleShell(model:model),name:theme+"-"+page.rawValue,size:ConsoleShell.minimumWindowSize)
+                    count+=1
                 }
                 model.navigation.showTokens(period:.month)
                 evidence[theme+"-tokens"]=try render(ConsoleShell(model:model),name:theme+"-tokens",size:CGSize(width:1000,height:840));count+=1
-                _=try render(ConsoleShell(model:model),name:theme+"-tokens-compact",size:CGSize(width:900,height:740));count+=1
+                _=try render(ConsoleShell(model:model),name:theme+"-tokens-compact",size:ConsoleShell.minimumWindowSize);count+=1
                 _=try render(ConsoleShell(model:model),name:theme+"-tokens-detail",size:CGSize(width:1080,height:930));count+=1
                 model.navigation.showTokens(period:.day,provider:"codex")
-                _=try render(ConsoleShell(model:model),name:theme+"-tokens-day",size:CGSize(width:900,height:740));count+=1
+                _=try render(ConsoleShell(model:model),name:theme+"-tokens-day",size:ConsoleShell.minimumWindowSize);count+=1
                 model.navigation.showTokens(period:.week)
-                _=try render(ConsoleShell(model:model),name:theme+"-tokens-week",size:CGSize(width:900,height:740));count+=1
+                _=try render(ConsoleShell(model:model),name:theme+"-tokens-week",size:ConsoleShell.minimumWindowSize);count+=1
                 model.navigation.tokenSelection=UsageSelection(period:.day,anchor:Calendar.current.date(byAdding:.day,value:-3,to:energyEnd))
-                _=try render(ConsoleShell(model:model),name:theme+"-tokens-empty",size:CGSize(width:900,height:740));count+=1
+                _=try render(ConsoleShell(model:model),name:theme+"-tokens-empty",size:ConsoleShell.minimumWindowSize);count+=1
                 model.tokens.enabled=false
-                _=try render(ConsoleShell(model:model),name:theme+"-tokens-paused",size:CGSize(width:900,height:740));count+=1
+                _=try render(ConsoleShell(model:model),name:theme+"-tokens-paused",size:ConsoleShell.minimumWindowSize);count+=1
                 model.tokens.enabled=true
                 model.navigation.metric = .cpuUsage
                 model.navigation.page = .metrics
                 evidence[theme+"-metric"]=try render(ConsoleShell(model:model),name:theme+"-metric",size:CGSize(width:1000,height:760));count+=1
+                for kind in [MetricKind.cpuTemperature,.memory,.fan,.battery] {
+                    model.navigation.showMetric(kind)
+                    if let sensor=kind.sensor {model.timeline.sensor=sensor}
+                    _=try render(ConsoleShell(model:model),name:theme+"-metric-"+kind.rawValue,size:ConsoleShell.minimumWindowSize);count+=1
+                }
+                if let reading=model.sensorHistory.readings.first {
+                    let sheet=SensorTrendSheet(history:model.sensorHistory,initial:reading,range:.constant(.automatic))
+                    _=try render(sheet.preferredColorScheme(model.colorScheme),name:theme+"-sensor-detail-popover",size:CGSize(width:620,height:400));count+=1
+                }
                 model.navigation.showMetric(.download)
-                _=try render(ConsoleShell(model:model),name:theme+"-network",size:CGSize(width:900,height:740));count+=1
+                _=try render(ConsoleShell(model:model),name:theme+"-network",size:ConsoleShell.minimumWindowSize);count+=1
+                model.navigation.showMetric(.upload)
+                _=try render(ConsoleShell(model:model),name:theme+"-network-upload",size:ConsoleShell.minimumWindowSize);count+=1
                 model.tab=1
                 evidence[theme+"-settings"]=try render(ConsoleShell(model:model),name:theme+"-settings",size:CGSize(width:1000,height:760));count+=1
                 let previousComponents=model.menuComposition
@@ -108,6 +195,8 @@ import ThermalCore
                     _=try render(TurboSettingsRow(state:state,busy:false,setAllowed:{_ in}).padding(16).frame(maxWidth:.infinity,maxHeight:.infinity).background(Palette.surface).preferredColorScheme(model.colorScheme),name:theme+"-turbo-"+name+"-popover",size:CGSize(width:520,height:60));count+=1
                 }
             }
+            count+=try verifyHardwareLayouts(model,end:end)
+            count+=try verifyVisibility(model,end:end)
             guard before.isEqual(NSDictionary(dictionary:UserDefaults.standard.persistentDomain(forName:key) ?? [:])) else {throw ScopeError.message("Compatibility check changed saved preferences")}
             if let folder=ProcessInfo.processInfo.environment["THERMALSCOPE_COMPATIBILITY_OUTPUT"] {
                 let encoder=JSONEncoder();encoder.outputFormatting=[.prettyPrinted,.sortedKeys]
@@ -116,6 +205,118 @@ import ThermalCore
             print("PASS: \(count) unified light/dark layouts (overview, fan curve, sensors, diagnosis, electricity, token tabs, quota, tokens, metric detail, settings, popover, native drag state, scene manager and stop timer). Current-OS rendering only; not a macOS 11 runtime certification. No hardware writes or saved preference changes.")
         } catch {print("FAIL: "+error.localizedDescription);exit(1)}
     }
+    private static func verifyHardwareLayouts(_ model:AppModel,end:Date)throws->Int {
+        guard let sample=model.snapshot,let first=sample.fans.first else{throw ScopeError.message("Missing sensor fixture")}
+        let second=FanReading(id:1,rpm:1720,minimum:1200,maximum:6500,manual:false,controllable:true)
+        model.tab=0;model.navigation.metric=nil
+        var count=0
+        for fans in [[first,second],[]] {
+            let date=end.addingTimeInterval(fans.isEmpty ? 2:1)
+            let update=Snapshot(date:date,cpuUsage:40,sensors:sample.sensors,fans:fans,speedLimit:100,schedulerLimit:100,
+                                availableCPUs:8,totalCPUs:8,thermalState:0,thermalWarning:nil,turbo:.unsupported,acPower:true,
+                                lowPower:false,smcAvailable:true,additionalSensors:sample.additionalSensors)
+            model.readings.update(update,publish:false)
+            model.metricHistory.record(update,telemetry:nil,publish:false)
+            model.sensorHistory.record(update,menuSensors:[],publish:false)
+            for theme in ["light","dark"] {
+                model.theme=theme
+                model.navigation.page = .thermal
+                let variant=fans.isEmpty ? "fanless":"dual"
+                _=try render(ConsoleShell(model:model),name:theme+"-thermal-"+variant,size:ConsoleShell.minimumWindowSize);count+=1
+                if !fans.isEmpty {
+                    model.navigation.page = .sensors
+                    _=try render(ConsoleShell(model:model),name:theme+"-sensors-dual",size:ConsoleShell.minimumWindowSize);count+=1
+                    let all=SensorInventoryPage(model:model,readings:model.readings,history:model.sensorHistory,showAll:true)
+                    _=try render(all.padding(16).background(Palette.canvas).preferredColorScheme(model.colorScheme),
+                                 name:theme+"-sensors-all-popover",size:CGSize(width:688,height:770));count+=1
+                    let editor=FanCurveEditor(savedCurve:.balanced,draft:.constant(.balanced),sample:update,
+                                              mode:.system,sceneName:nil,busy:false,onApply:{_ in})
+                    _=try render(editor.padding(12).background(Palette.canvas).preferredColorScheme(model.colorScheme),
+                                 name:theme+"-thermal-edit-popover",size:CGSize(width:680,height:392));count+=1
+                }
+            }
+        }
+        return count
+    }
+    /// Measure the rendered view so an empty card, divider or padding cannot survive a hidden label.
+    private static func occupied<V:View>(_ content:V)->Bool {
+        NSHostingView(rootView:content.frame(width:650).fixedSize(horizontal:false,vertical:true)).fittingSize.height>0
+    }
+    private static func verifyVisibility(_ model:AppModel,end:Date)throws->Int {
+        model.tab=0;model.navigation.metric=nil;model.navigation.page = .metrics
+        model.statusPanel=StatusPanelConfiguration()
+        model.statusPanel.showProcesses=false
+        model.statusPanel.showFanControls=false
+        let configured=model.statusPanel.cards
+        func recommendations()->OverviewRecommendations {
+            OverviewRecommendations(store:model.diagnostics,readings:model.readings,onAction:{_ in},onReview:{})
+        }
+        func update(_ step:Int,limit:Int?,thermal:Int) {
+            let sample=Snapshot(date:end.addingTimeInterval(Double(step)*5),cpuUsage:0,sensors:[],fans:[],
+                                speedLimit:limit,schedulerLimit:100,availableCPUs:8,totalCPUs:8,
+                                thermalState:thermal,thermalWarning:nil,turbo:.unsupported,acPower:nil,
+                                lowPower:false,smcAvailable:false,memoryPressure:nil)
+            model.readings.update(sample,publish:false)
+            model.metricHistory.record(sample,telemetry:nil,publish:false)
+            model.diagnostics.receive(sample,telemetry:nil,processes:model.processes,power:model.optimization)
+        }
+        func trends(expanded:Bool=false)->OverviewTrends {
+            OverviewTrends(model:model,expanded:expanded,onOpen:{_ in})
+        }
+        // With power unavailable the compact temperature chart fills the row until expanded.
+        var count=0
+        model.electricity.selectSource(.dcInput)
+        guard occupied(trends()),!occupied(trends(expanded:true)) else {
+            throw ScopeError.message("Temperature-only trend was hidden or duplicated")
+        }
+        for theme in ["light","dark"] {
+            model.theme=theme
+            _=try render(ConsoleShell(model:model),name:theme+"-metrics-temperature-only",size:ConsoleShell.minimumWindowSize);count+=1
+        }
+        model.electricity.selectSource(.system)
+        model.tokens.setPreview([])
+        guard StatusTokenContent(model:model)?.usage==nil,StatusTokenContent(model:model)?.allowance != nil,
+              occupied(TokenOverviewCard(model:model)) else{throw ScopeError.message("Allowance-only overview was hidden")}
+        model.tokens.setPreviewQuotas([])
+        update(1,limit:nil,thermal:0)
+        let height=100+StatusCardLayout.height(count:2)
+        let popup=StatusOverview(model:model,height:height,onNavigate:{_ in},onSettings:{},onActions:{},onResize:{_ in})
+        guard popup.visibleCards == [.metric(.cpuUsage),.metric(.memory)],model.statusPanel.cards==configured,
+              StatusTokenContent(model:model)==nil,!occupied(TokenOverviewCard(model:model)),!occupied(AgentQuotaPanel(model:model)),
+              !occupied(NetworkOverview(readings:model.readings,history:model.metricHistory,onOpen:{_ in})),
+              !occupied(ThermalOverview(model:model,readings:model.readings,showTrend:.constant(false),onOpen:{_ in})),
+              !occupied(recommendations()),!occupied(LiveThermalDetails(readings:model.readings)) else {
+            throw ScopeError.message("Empty panels took space, a real zero disappeared or card settings changed")
+        }
+        guard occupied(trends()) else{throw ScopeError.message("Power-only trend was hidden")}
+        for theme in ["light","dark"] {
+            model.theme=theme
+            _=try render(ConsoleShell(model:model),name:theme+"-metrics-sparse",size:ConsoleShell.minimumWindowSize);count+=1
+            _=try render(popup,name:theme+"-sparse-popover",size:CGSize(width:390,height:height));count+=1
+        }
+        model.electricity.recordPower(nil,source:.system,at:end.addingTimeInterval(6))
+        guard !occupied(trends()) else{throw ScopeError.message("Unavailable trends kept their space")}
+        model.electricity.recordPower(0,source:.system,at:end.addingTimeInterval(7))
+        update(2,limit:100,thermal:1)
+        guard occupied(trends()) else{throw ScopeError.message("Measured zero power was hidden")}
+        guard occupied(LiveThermalDetails(readings:model.readings)),!occupied(recommendations()) else {
+            throw ScopeError.message("Elevated pressure must be independent from actionable findings")
+        }
+        update(3,limit:75,thermal:2)
+        guard occupied(LiveThermalDetails(readings:model.readings)),occupied(recommendations()) else {
+            throw ScopeError.message("Performance limit and actionable recommendation disappeared")
+        }
+        for theme in ["light","dark"] {
+            model.theme=theme
+            _=try render(ConsoleShell(model:model),name:theme+"-metrics-alert",size:ConsoleShell.minimumWindowSize);count+=1
+        }
+        update(4,limit:100,thermal:0)
+        guard !occupied(recommendations()),!occupied(LiveThermalDetails(readings:model.readings)) else {
+            throw ScopeError.message("Recovered measurements left an empty status section")
+        }
+        return count
+    }
+
     private struct RenderEvidence:Codable {
         let width:Double
         let height:Double
@@ -156,10 +357,19 @@ import ThermalCore
         }
         var sidebarWidth:Double?,sidebarHeight:Double?,sidebarTop:Double?,settingsTop:Double?,selected:[Int]?,background:[Int]?,contentTop:[Int]?
         if let sidebar=descendants(host).compactMap({$0 as? SidebarScrollView}).first,let table=sidebar.documentView as? NSTableView,let row=table.rowView(atRow:table.selectedRow,makeIfNecessary:true) {
+            if ConsolePage.diagnosticPages.contains(where:{name.hasSuffix("-"+$0.rawValue)}) {
+                guard table.selectedRow==table.numberOfRows-2,table.numberOfRows==9 else {
+                    throw ScopeError.message("Expected a single selected Diagnostics row above Settings: "+name)
+                }
+            }
             sidebarWidth=sidebar.bounds.width
             sidebarHeight=sidebar.bounds.height
             sidebarTop=sidebar.convert(.zero,to:host).y
-            settingsTop=table.convert(CGPoint(x:0,y:table.rect(ofRow:table.numberOfRows-1).minY),to:host).y
+            let settings=table.convert(table.rect(ofRow:table.numberOfRows-1),to:host)
+            guard settings.minY >= host.bounds.minY-1,settings.maxY <= host.bounds.maxY+1 else {
+                throw ScopeError.message("Settings row clipped: "+name)
+            }
+            settingsTop=settings.minY
             func color(_ point:CGPoint)->[Int]? {
                 let scaleX=Double(bitmap.pixelsWide)/size.width,scaleY=Double(bitmap.pixelsHigh)/size.height
                 let y=host.isFlipped ? point.y:size.height-point.y
@@ -173,7 +383,7 @@ import ThermalCore
             guard let selected,zip(selected,expected).allSatisfy({abs($0-$1)<=3}) else {throw ScopeError.message("Selection color drift: "+name+" "+String(describing:selected))}
             let expectedTop=name.hasPrefix("dark") ? [35,33,44,255]:[244,245,247,255]
             guard let contentTop,zip(contentTop,expectedTop).allSatisfy({abs($0-$1)<=3}) else {throw ScopeError.message("Content background does not reach titlebar: "+name+" "+String(describing:contentTop))}
-            guard abs(sidebar.bounds.width-220)<=1 else {
+            guard abs(sidebar.bounds.width-ConsoleSidebar.width)<=1 else {
                 throw ScopeError.message("Sidebar width drift: "+name+" \(sidebar.bounds.width)")
             }
         }

@@ -29,7 +29,10 @@ enum Palette {
     static let controlBorder=adaptive((0.859,0.812,0.914),(0.294,0.239,0.376))
     static let border=adaptive((0.851,0.871,0.906),(0.231,0.212,0.271))
     static let highlight=adaptive((1,1,1),(0.24,0.23,0.32))
+    static let warmReading=adaptive((0.66,0.31,0.025),(1,0.70,0.40))
+    static let criticalReading=adaptive((0.74,0.16,0.22),(1,0.53,0.57))
     static let teal=adaptive((0.100,0.535,0.536),(0.332,0.806,0.752))
+    static let rose=adaptive((0.674,0.282,0.479),(0.938,0.627,0.755))
     static let cool=adaptive((0.229,0.457,0.671),(0.532,0.746,0.940))
     static let secondaryText=Color(NSColor(name:nil,dynamicProvider:{appearance in
         appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ? native(0xAEAAB9):native(0x5D6470)

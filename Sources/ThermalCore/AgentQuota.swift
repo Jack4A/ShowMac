@@ -3,6 +3,9 @@ import CoreFoundation
 
 /// A provider-reported rolling allowance. Token totals never manufacture quota.
 public struct AgentQuotaWindow:Codable,Equatable,Identifiable,Sendable {
+    public enum Origin:String,Codable,Sendable {case report,codexBar,budget}
+    public let origin:Origin?
+    public let title:String?
     public let provider:TokenProvider
     public let pool:String
     public let poolName:String?
@@ -12,10 +15,13 @@ public struct AgentQuotaWindow:Codable,Equatable,Identifiable,Sendable {
     public let resetsAt:Date?
     public let observedAt:Date
     public var id:String {provider.rawValue+":"+pool+":"+window}
-    public init(provider:TokenProvider,pool:String="default",poolName:String?=nil,window:String,minutes:Int?,usedPercent:Double,resetsAt:Date?,observedAt:Date) {
+    public init(provider:TokenProvider,pool:String="default",poolName:String?=nil,window:String,minutes:Int?,usedPercent:Double,resetsAt:Date?,observedAt:Date,title:String?=nil,origin:Origin?=nil) {
+        self.title=title;self.origin=origin
         self.provider=provider;self.pool=pool;self.poolName=poolName;self.window=window;self.minutes=minutes;self.usedPercent=usedPercent;self.resetsAt=resetsAt;self.observedAt=observedAt
     }
-    public var valid:Bool {usedPercent.isFinite && (0...10000).contains(usedPercent) && (minutes.map{(1...525600).contains($0)} ?? true) && observedAt.timeIntervalSince1970.isFinite && observedAt.timeIntervalSince1970>0 && pool.utf8.count<=100 && (poolName.map{$0.utf8.count<=100 && !$0.unicodeScalars.contains{CharacterSet.controlCharacters.contains($0)}} ?? true) && !pool.unicodeScalars.contains{CharacterSet.controlCharacters.contains($0)} && (resetsAt.map{$0.timeIntervalSince1970.isFinite && $0>observedAt.addingTimeInterval(-60)} ?? true)}
+    public var valid:Bool {
+        guard [pool,window,title ?? ""].allSatisfy({$0.utf8.count<=100 && !$0.unicodeScalars.contains{CharacterSet.controlCharacters.contains($0)}}) else{return false}
+        return usedPercent.isFinite && (0...10000).contains(usedPercent) && (minutes.map{(1...525600).contains($0)} ?? true) && observedAt.timeIntervalSince1970.isFinite && observedAt.timeIntervalSince1970>0 && pool.utf8.count<=100 && (poolName.map{$0.utf8.count<=100 && !$0.unicodeScalars.contains{CharacterSet.controlCharacters.contains($0)}} ?? true) && !pool.unicodeScalars.contains{CharacterSet.controlCharacters.contains($0)} && (resetsAt.map{$0.timeIntervalSince1970.isFinite && $0>observedAt.addingTimeInterval(-60)} ?? true)}
     public func remaining(at date:Date=Date())->Double? {
         guard valid,date.timeIntervalSince(observedAt) >= -60,date.timeIntervalSince(observedAt)<=900,resetsAt.map({$0>date}) ?? true else{return nil}
         return max(0,100-usedPercent)

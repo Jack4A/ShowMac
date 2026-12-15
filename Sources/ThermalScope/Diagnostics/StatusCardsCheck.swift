@@ -29,6 +29,7 @@ import ThermalCore
             let telemetry=try JSONDecoder().decode(SystemTelemetry.self,from:Data(json.utf8))
             model.readings.update(telemetry,publish:false)
             model.statusPanel=StatusPanelConfiguration()
+            try require(model.showsStatusTokenSummary,"Token summary must be available without a menu bar pin")
             try require(model.statusPanel.cards.count==4 && Set(model.statusPanel.cards.map(\.id)).count==4,"Default cards missing/duplicated")
             try require(StatusCardSource.metric(.memory).value(model.readings)==50 && StatusCardSource.metric(.battery).value(model.readings)==65,"Telemetry cards reused CPU usage")
             try require(StatusCardSource.metric(.cpuUsage).value(model.readings)==0 && StatusCardSource.metric(.fan).value(model.readings)==0,"Zero reading became unavailable")
@@ -122,13 +123,27 @@ import ThermalCore
                 model.sensorHistory.record(sample(195),menuSensors:model.retainedSensorReferences,publish:false)
                 try require(model.sensorHistory.points(for:power.sensor!,minutes:5).isEmpty,"Unselected physical sensor history retained")
             }
-            let controller=NSHostingController(rootView:StatusOverview(model:model,height:640,onNavigate:{_ in},onSettings:{},onActions:{},onResize:{_ in}))
-            let window=NSWindow(contentRect:NSRect(x:0,y:0,width:390,height:640),styleMask:.borderless,backing:.buffered,defer:false)
-            window.contentViewController=controller;controller.view.frame=NSRect(x:0,y:0,width:390,height:640);controller.view.layoutSubtreeIfNeeded()
-            func descendants(_ view:NSView)->[NSView] {view.subviews.flatMap{[$0]+descendants($0)}}
-            let surfaces=descendants(controller.view).compactMap{$0 as? StatusCardDragView}.filter{$0.cardID != nil}
-            try require(surfaces.count>=model.statusPanel.cards.count && surfaces.allSatisfy{$0.bounds.width>=100 && $0.bounds.height>=40},"Native drag hit areas do not fill visible cards")
-            window.contentViewController=nil
+            func checkHitAreas(_ expected:[StatusCardSource])throws {
+                let popup=StatusOverview(model:model,height:640,onNavigate:{_ in},onSettings:{},onActions:{},onResize:{_ in})
+                try require(popup.visibleCards==expected,"Popover ordering changed or an unavailable sensor remained visible")
+                let controller=NSHostingController(rootView:popup)
+                let window=NSWindow(contentRect:NSRect(x:0,y:0,width:390,height:640),styleMask:.borderless,backing:.buffered,defer:false)
+                window.contentViewController=controller
+                defer {window.contentViewController=nil}
+                controller.view.frame=NSRect(x:0,y:0,width:390,height:640)
+                controller.view.layoutSubtreeIfNeeded()
+                func descendants(_ view:NSView)->[NSView] {view.subviews.flatMap{[$0]+descendants($0)}}
+                let surfaces=descendants(controller.view).compactMap{$0 as? StatusCardDragView}.filter{$0.cardID != nil}
+                let ids=surfaces.compactMap(\.cardID)
+                try require(ids.sorted()==expected.map(\.id).sorted(),"Native drag hit areas must match visible cards exactly")
+                try require(surfaces.allSatisfy{$0.bounds.width>=100 && $0.bounds.height>=40},"Native drag hit areas do not fill visible cards")
+            }
+            let retained=model.statusPanel.cards
+            try require(retained.contains(current) && current.value(model.readings)==nil,"Missing-current fixture lost")
+            try checkHitAreas(retained.filter{$0 != current})
+            model.readings.update(sample(200),publish:false)
+            try checkHitAreas(retained)
+            try require(model.statusPanel.cards==retained,"Missing and restored readings changed saved cards")
             while model.statusPanel.cards.count>1 {model.removeStatusCard(model.statusPanel.cards[0])}
             drag.begin(model.statusPanel.cards[0].id)
             try require(!drag.remove(drag.token(model.statusPanel.cards[0].id)),"Drag removed the last metric card")

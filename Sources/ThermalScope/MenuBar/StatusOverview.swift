@@ -5,6 +5,7 @@ import ThermalCore
 struct StatusOverview:View {
     @ObservedObject var model:AppModel
     @ObservedObject var readings:LiveReadings
+    @ObservedObject var tokens:TokenUsageStore
     @ObservedObject var control:FanControlReadings
     @ObservedObject var processes:ProcessObserver
     @State private var editing=false
@@ -18,44 +19,58 @@ struct StatusOverview:View {
     let onResize:(CGFloat)->Void
     init(model:AppModel,height:CGFloat,onNavigate:@escaping(String)->Void,onSettings:@escaping()->Void,onActions:@escaping()->Void,onResize:@escaping(CGFloat)->Void,dragController:StatusCardDragController?=nil) {
         self._drag=StateObject(wrappedValue:dragController ?? StatusCardDragController(model:model))
-        self.model=model;self.readings=model.readings;self.control=model.fanControl;self.processes=model.processes;self.height=height
+        self.model=model;self.readings=model.readings;self.tokens=model.tokens;self.control=model.fanControl;self.processes=model.processes;self.height=height
         self.onNavigate=onNavigate;self.onSettings=onSettings;self.onActions=onActions;self.onResize=onResize
     }
-    private var panelHeight:CGFloat {
+    var visibleCards:[StatusCardSource] {
+        model.statusPanel.cards.filter{$0.value(readings) != nil}
+    }
+    private var showFans:Bool {
+        model.statusPanel.showFanControls && (ControlAvailability.fansAvailable(readings.snapshot)
+            || model.coolingToken != nil || model.fanStopTimer != nil || model.fanAutomation.enabled
+            || model.systemFanHeatWarning || control.status?.protectionActive==true)
+    }
+    private func panelHeight(cardCount:Int,hasTokens:Bool,hasFans:Bool)->CGFloat {
         if editing {return height}
-        let fanHeight:CGFloat=model.statusPanel.showFanControls ? 94+(model.systemFanHeatWarning || control.status?.protectionActive==true ? 30:0):0
-        let tokenHeight:CGFloat=model.showsStatusTokenSummary ? 78:0
+        let fanHeight:CGFloat=hasFans ? 94+(model.systemFanHeatWarning || control.status?.protectionActive==true ? 30:0):0
+        let tokenHeight:CGFloat=hasTokens ? 78:0
         let rows=model.statusPanel.showProcesses ? StatusCPUContributor.visibleRows(processes).count:0
         let processHeight:CGFloat=rows>0 ? 28+CGFloat(rows)*24:0
-        let contents:CGFloat=100+tokenHeight+StatusCardLayout.height(count:model.statusPanel.cards.count)+fanHeight+processHeight+(model.messageIsError ? 48:0)
-        return min(height,max(240,contents))
+        let contents:CGFloat=100+tokenHeight+StatusCardLayout.height(count:cardCount)+fanHeight+processHeight+(model.messageIsError ? 48:0)
+        return min(height,contents)
     }
     var body:some View {
+        let cards=visibleCards
+        let summary=StatusTokenContent(model:model)
+        let fans=showFans
+        let panelHeight=panelHeight(cardCount:cards.count,hasTokens:summary != nil,hasFans:fans)
         VStack(spacing:0) {
-            header.padding(.bottom,10)
+            header(hasCards:!cards.isEmpty).padding(.bottom,10)
             if editing {
                 StatusCardEditor(model:model,showsHeading:false)
             } else {
                 ScrollView(showsIndicators:false) {
                     VStack(spacing:10) {
-                        LazyVStack(spacing:StatusCardLayout.spacing) {
-                            ForEach(Array(stride(from:0,to:model.statusPanel.cards.count,by:2)),id:\.self) {index in
-                                HStack(spacing:StatusCardLayout.spacing) {
-                                    let source=model.statusPanel.cards[index]
-                                    draggableCard(source,wide:index+1==model.statusPanel.cards.count)
-                                    if index+1<model.statusPanel.cards.count {
-                                        let next=model.statusPanel.cards[index+1]
-                                        draggableCard(next)
-                                    }
-                                }
-                            }
-                        }.padding(.top,2).padding(.horizontal,1)
-                        if model.showsStatusTokenSummary {
-                            StatusTokenSummary(model:model,onOpen:{onNavigate("tokenSummary")})
+                        if let summary {
+                            StatusTokenSummary(content:summary,onOpen:{onNavigate("tokenSummary")})
                                 .opacity(drag.sourceID==StatusCardDragController.tokenSummary ? 0.45:1)
                                 .appOverlay {StatusCardDragSurface(controller:drag,id:StatusCardDragController.tokenSummary,title:L("Token 用量与余量"),onOpen:{onNavigate("tokenSummary")})}
                         }
-                        if model.statusPanel.showFanControls {
+                        if !cards.isEmpty {
+                            LazyVStack(spacing:StatusCardLayout.spacing) {
+                                ForEach(Array(stride(from:0,to:cards.count,by:2)),id:\.self) {index in
+                                    HStack(spacing:StatusCardLayout.spacing) {
+                                        let source=cards[index]
+                                        draggableCard(source,wide:index+1==cards.count)
+                                        if index+1<cards.count {
+                                            let next=cards[index+1]
+                                            draggableCard(next)
+                                        }
+                                    }
+                                }
+                            }.padding(.top,2).padding(.horizontal,1)
+                        }
+                        if fans {
                             StatusFanControl(model:model,onManage:{model.navigation.showFanSceneManager=true;onNavigate("thermal")})
                         }
                         if model.statusPanel.showProcesses {StatusCPUContributor(observer:model.processes,onOpen:{onNavigate(MetricKind.cpuUsage.rawValue)})}
@@ -92,26 +107,28 @@ struct StatusOverview:View {
             }
             .appOverlay {StatusCardDragSurface(controller:drag,id:source.id,title:source.title(model),detail:source.displayText(source.value(readings)),onOpen:{onNavigate(source.destination)})}
     }
-    var header:some View {
+    private func header(hasCards:Bool)->some View {
         HStack(spacing:8) {
             if editing {
                 Text(L("显示内容")).font(.system(size:12,weight:.semibold))
                 Spacer()
                 Button(L("完成")){editing=false}.buttonStyle(AppChoiceButtonStyle(expanded:true))
             } else {
-                Button {onNavigate("optimization")} label:{
-                    HStack(spacing:6) {
-                        let sample=readings.snapshot
-                        let warning=sample?.limited==true || (sample?.thermalState ?? 0)>0
-                        Circle().fill((sample?.thermalState ?? 0)>=3 ? Color.red:(warning ? Color.orange:(sample==nil ? Color.secondary:Palette.violet.opacity(0.7)))).frame(width:6,height:6)
-                        Text(sample.map{$0.limited ? L("系统正在限制性能"):L("热压力")+" · "+L($0.thermalTitle)} ?? L("正在读取…"))
-                            .font(.system(size:11)).foregroundColor(warning ? Color.orange:Palette.secondaryText).lineLimit(1)
-                    }.contentShape(Rectangle())
-                }.buttonStyle(.plain).help(L("性能诊断"))
+                if let sample=readings.snapshot,sample.limited || (0...3).contains(sample.thermalState) {
+                    Button {onNavigate("optimization")} label:{
+                        HStack(spacing:6) {
+                            Circle().fill(sample.thermalState>=3 ? Color.red:(sample.needsStatusDetails ? Color.orange:Palette.violet.opacity(0.7))).frame(width:6,height:6)
+                            Text(sample.limited ? L("系统正在限制性能"):L("热压力")+" · "+L(sample.thermalTitle))
+                                .font(.system(size:11)).foregroundColor(sample.needsStatusDetails ? Color.orange:Palette.secondaryText).lineLimit(1)
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain).help(L("性能诊断"))
+                }
                 Spacer(minLength:4)
-                AppChoicePicker(title:L("趋势时间范围"),selection:$model.statusMinutes,
-                                choices:[AppChoice(2,L("2 分钟")),AppChoice(5,L("5 分钟")),AppChoice(10,L("10 分钟"))])
-                    .accessibilityIdentifier("statusTimeRange")
+                if hasCards {
+                    AppChoicePicker(title:L("趋势时间范围"),selection:$model.statusMinutes,
+                                    choices:[AppChoice(2,L("2 分钟")),AppChoice(5,L("5 分钟")),AppChoice(10,L("10 分钟"))])
+                        .accessibilityIdentifier("statusTimeRange")
+                }
             }
         }
     }

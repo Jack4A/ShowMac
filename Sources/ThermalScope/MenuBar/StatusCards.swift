@@ -92,7 +92,7 @@ struct StatusPanelConfiguration:Codable,Equatable {
 }
 
 extension AppModel {
-    var showsStatusTokenSummary:Bool {statusPanel.showTokenSummary ?? effectiveMenuComponents.contains{$0.metric.isToken}}
+    var showsStatusTokenSummary:Bool {statusPanel.showTokenSummary ?? true}
     @discardableResult func moveStatusCard(id:String,before target:String)->Bool {
         guard id != target,let index=statusPanel.cards.firstIndex(where:{$0.id==id}),statusPanel.cards.contains(where:{$0.id==target}) else{return false}
         var cards=statusPanel.cards
@@ -191,7 +191,7 @@ struct StatusMetricCard:View {
             Image(systemName:AppSymbols.resolve(source.symbol)).font(.system(size:11,weight:.medium)).foregroundColor(accent).frame(width:12)
             Text(title).font(.system(size:11,weight:.medium)).foregroundColor(Palette.secondaryText).lineLimit(1).minimumScaleFactor(0.9)
             Spacer(minLength:2)
-            MetricValue(value:display.value,unit:display.unit,size:source.isNetwork ? 18:21,unitSize:10,foreground:level > .normal ? level.plotColor():.primary)
+            MetricValue(value:display.value,unit:display.unit,size:source.isNetwork ? 18:21,unitSize:10,foreground:level.readingColor())
                 .fixedSize(horizontal:true,vertical:false)
         }
     }

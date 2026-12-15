@@ -7,6 +7,9 @@ import ThermalCore
         return ElectricityFormat.number(value,maximum:value>0 && value<1 ? 1:0)+"%"
     }
     static func window(_ row:AgentQuotaWindow,compact:Bool=false)->String {
+        if row.origin == .budget,let period=ElectricityPeriod(rawValue:row.window) {return L(period.currentTitle)+" · "+L("本机预算")}
+        if let title=row.title,!title.isEmpty {return title}
+        if row.minutes==nil && row.window=="tertiary" {return L("第三额度")}
         guard let minutes=row.minutes else{return row.window=="secondary" ? L("长周期额度"):L("当前额度")}
         if compact {
             let formatter=DateComponentsFormatter()
@@ -42,60 +45,38 @@ import ThermalCore
 struct AgentQuotaPanel:View {
     @ObservedObject var model:AppModel
     @ObservedObject var store:TokenUsageStore
-    @State private var connecting=false
     init(model:AppModel){self.model=model;self.store=model.tokens}
-    private struct Group:Identifiable {
-        let provider:TokenProvider
-        let pool:String
-        let rows:[AgentQuotaWindow]
-        var id:String {provider.rawValue+":"+pool}
-    }
-    private var groups:[Group] {
-        Dictionary(grouping:store.quotas,by:{$0.provider.rawValue+":"+$0.pool}).values.compactMap {rows in
-            guard let first=rows.first else{return nil}
-            return Group(provider:first.provider,pool:first.pool,rows:rows.sorted{($0.minutes ?? 0)<($1.minutes ?? 0)})
-        }.sorted{$0.id<$1.id}
-    }
+    typealias Group=TokenUsageStore.QuotaGroup
     private var quotaHelp:String {L("余量来自工具报告，与本机 Token 累计独立；超过 15 分钟未更新或已重置的读数不作为当前余量。")}
     var body:some View {
-        VStack(alignment:.leading,spacing:12) {
-            HStack(spacing:6) {
-                Text(L("额度余量")).font(AppTypography.section)
-                Image(systemName:"info.circle").foregroundColor(Palette.secondaryText)
-                    .help(quotaHelp).accessibilityLabel(quotaHelp)
-                Spacer()
-                Button {connecting=true} label:{
-                    HStack(spacing:4) {
-                        AgentProviderBadge(provider:.claude,size:18,background:false)
-                        Image(systemName:"link")
-                    }
-                }.buttonStyle(AppChoiceButtonStyle())
-                    .help(L("Claude Code 同步")).accessibilityLabel(L("Claude Code 同步"))
-                    .accessibilityIdentifier("claudeQuotaConnection")
-            }
-            let sections=groups
-            if sections.isEmpty {
-                Label(L("等待工具报告额度"),systemImage:"clock").font(AppTypography.body)
-                    .foregroundColor(Palette.secondaryText)
-                    .help(L("Codex 自动读取最近的额度记录；Claude Code 可启用本机同步。"))
-            } else {
+        let now=Date()
+        let sections=store.quotaGroups(at:now).filter{model.navigation.tokenProvider=="all" || $0.provider.rawValue==model.navigation.tokenProvider}
+        if !sections.isEmpty {
+            VStack(alignment:.leading,spacing:12) {
+                HStack(spacing:6) {
+                    Text(L("额度余量")).font(AppTypography.section)
+                    Image(systemName:"info.circle").foregroundColor(Palette.secondaryText)
+                        .help(quotaHelp).accessibilityLabel(quotaHelp)
+                }
                 ForEach(sections) {group in
                     if group.id != sections.first?.id {Divider().opacity(0.45)}
-                    providerRow(group)
+                    providerRow(group,at:now)
                 }
-            }
-        }.subtlePanel(padding:16).sheet(isPresented:$connecting){ClaudeQuotaConnectionSheet(store:store,preview:model.isFanControlPreview)}
+            }.subtlePanel(padding:16).id(ConsoleSection.quota)
+        }
     }
-    private func providerRow(_ group:Group)->some View {
+    private func providerRow(_ group:Group,at now:Date)->some View {
         HStack(spacing:16) {
             HStack(spacing:9) {
                 AgentProviderBadge(provider:group.provider,size:32)
                 VStack(alignment:.leading,spacing:4) {
                     Text(AgentProviderArtwork.title(group.provider)).font(AppTypography.body).fontWeight(.semibold)
-                    if !["codex","default"].contains(group.pool) {
+                    if group.isBudget,let budget=store.budgets[group.provider.rawValue] {
+                        Text(TokenFormat.compact(budget.limit)+" Token").font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                    } else if !group.isStandard {
                         Text(group.rows.first?.poolName ?? group.pool).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                     }
-                    if let latest=group.rows.max(by:{$0.observedAt<$1.observedAt}) {
+                    if !group.isBudget,let latest=group.rows.max(by:{$0.observedAt<$1.observedAt}) {
                         Text(QuotaFormat.updated(latest)).font(.system(size:11)).foregroundColor(Palette.secondaryText)
                             .help(L("最近报告")+" · "+ElectricityFormat.powerDate(latest.observedAt))
                     }
@@ -103,30 +84,30 @@ struct AgentQuotaPanel:View {
             }.frame(width:126,alignment:.leading)
             Divider().frame(height:36).opacity(0.5)
             LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:22),count:min(2,group.rows.count)),alignment:.leading,spacing:14) {
-                ForEach(group.rows) {row in quotaWindow(row)}
+                ForEach(group.rows) {row in
+                    if let remaining=row.remaining(at:now) {quotaWindow(row,remaining:remaining)}
+                }
             }
         }
     }
-    private func quotaWindow(_ row:AgentQuotaWindow)->some View {
-        let remaining=row.remaining(),pinned=model.hasTokenMetric(.tokenQuota,provider:row.provider.rawValue,quotaID:row.id)
+    private func quotaWindow(_ row:AgentQuotaWindow,remaining:Double)->some View {
+        let pinned=model.hasTokenMetric(.tokenQuota,provider:row.provider.rawValue,quotaID:row.id)
         let color=QuotaFormat.color(remaining)
-        let value=remaining.map(QuotaFormat.percent) ?? "—"
+        let value=QuotaFormat.percent(remaining)
         let title=AgentProviderArtwork.title(row.provider)+" · "+QuotaFormat.window(row)
         return HStack(spacing:10) {
             ZStack {
                 Circle().stroke(color.opacity(0.14),lineWidth:4)
-                if let remaining {
-                    Circle().trim(from:0,to:remaining/100).stroke(color,style:StrokeStyle(lineWidth:4,lineCap:.round))
-                        .rotationEffect(.degrees(-90))
-                }
+                Circle().trim(from:0,to:remaining/100).stroke(color,style:StrokeStyle(lineWidth:4,lineCap:.round))
+                    .rotationEffect(.degrees(-90))
             }.frame(width:32,height:32).padding(2).accessibilityHidden(true)
             VStack(alignment:.leading,spacing:3) {
                 HStack(alignment:.firstTextBaseline,spacing:6) {
                     Text(value).font(AppTypography.number(19,weight:.semibold)).foregroundColor(color)
-                    Text(QuotaFormat.window(row,compact:true)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                    Text(QuotaFormat.window(row,compact:true)).font(AppTypography.caption).foregroundColor(Palette.secondaryText).lineLimit(2).minimumScaleFactor(0.85)
                         .help(QuotaFormat.window(row))
                 }
-                Text(remaining==nil ? L("等待更新"):QuotaFormat.reset(row))
+                Text(QuotaFormat.reset(row))
                     .font(.system(size:11)).foregroundColor(Palette.secondaryText).help(QuotaFormat.reset(row))
             }.accessibilityElement(children:.combine)
             Spacer(minLength:0)
@@ -166,26 +147,57 @@ struct ClaudeQuotaConnectionSheet:View {
         }.font(AppTypography.body).padding(24).frame(width:520).fixedSize(horizontal:false,vertical:true).appBackground{Palette.canvas}
     }
 }
+/// Sharing the same snapshot with the popover sizing code avoids reserving an empty row.
+struct StatusTokenContent {
+    let period:ElectricityPeriod
+    let usage:TokenMenuReading?
+    let allowance:TokenMenuReading?
+    @MainActor init?(model:AppModel,at now:Date=Date()) {
+        guard model.showsStatusTokenSummary,model.tokens.enabled else{return nil}
+        let components=model.effectiveMenuComponents
+        let config=components.first{$0.metric == .tokens}?.token ?? TokenMenuConfiguration()
+        period=config.period
+        usage=model.tokens.recordedUsage(config,at:now).map{_ in model.tokenMenuReading(metric:.tokens,configuration:config,at:now)}
+        let fallback=model.tokens.overviewQuotas(preferred:config,at:now).first?.provider ?? model.tokens.quotaGroups(at:now).first?.provider ?? .codex
+        let quota=components.first{$0.metric == .tokenQuota}?.token ?? TokenMenuConfiguration(provider:fallback.rawValue)
+        let reading=model.tokenMenuReading(metric:.tokenQuota,configuration:quota,at:now)
+        allowance=reading.number==nil ? nil:reading
+        guard usage != nil || allowance != nil else{return nil}
+    }
+}
+
 struct StatusTokenSummary:View {
-    @ObservedObject var store:TokenUsageStore
-    let model:AppModel
+    let content:StatusTokenContent
     let onOpen:()->Void
-    init(model:AppModel,onOpen:@escaping()->Void){self.model=model;self.store=model.tokens;self.onOpen=onOpen}
     var body:some View {
-        let usage=model.effectiveMenuComponents.first{$0.metric == .tokens},quota=model.effectiveMenuComponents.first{$0.metric == .tokenQuota}
-        let period=usage?.token?.period ?? .day
-        let count=model.tokenMenuReading(metric:.tokens,configuration:usage?.token ?? TokenMenuConfiguration())
-        let quotaConfig=quota?.token ?? TokenMenuConfiguration(provider:usage?.token?.tool?.rawValue ?? "codex")
-        let provider=quotaConfig.tool ?? .codex
-        let remaining=model.tokenMenuReading(metric:.tokenQuota,configuration:quotaConfig)
+        let description=[content.usage,content.allowance].compactMap{$0}.map{$0.title+" · "+$0.text}.joined(separator:" · ")
         return Button(action:onOpen) {
             HStack(spacing:12) {
-                Image(systemName:"number.circle").foregroundColor(Palette.violet)
-                VStack(alignment:.leading,spacing:4) {Text(period == .day ? L("今日 Token"):L(period.currentTitle)+" Token").font(AppTypography.caption).foregroundColor(Palette.secondaryText);Text(count.text).font(AppTypography.number(18,weight:.semibold))}
-                Spacer(minLength:4)
-                VStack(alignment:.trailing,spacing:4) {HStack(spacing:4) {AgentProviderBadge(provider:provider,size:15,background:false);Text(AgentProviderArtwork.title(provider)+" · "+L("余量"))}.font(AppTypography.caption).foregroundColor(Palette.secondaryText);Text(remaining.text).font(AppTypography.number(18,weight:.semibold))}
+                if let count=content.usage {
+                    Image(systemName:"number.circle").foregroundColor(Palette.violet)
+                    VStack(alignment:.leading,spacing:4) {
+                        Text(content.period == .day ? L("今日 Token"):L(content.period.currentTitle)+" Token")
+                            .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                        Text(count.text).font(AppTypography.number(18,weight:.semibold))
+                    }
+                    Spacer(minLength:4)
+                }
+                if let remaining=content.allowance,let window=remaining.quotaWindow {
+                    VStack(alignment:content.usage==nil ? .leading:.trailing,spacing:4) {
+                        HStack(spacing:4) {
+                            AgentProviderBadge(provider:window.provider,size:15,background:false)
+                            Text(AgentProviderArtwork.title(window.provider)+" · "+QuotaFormat.window(window,compact:true))
+                                .lineLimit(1).minimumScaleFactor(0.85)
+                        }.font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                        HStack(alignment:.firstTextBaseline,spacing:5) {
+                            Text(L(window.origin == .budget ? "本机预算":"余量")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                            Text(remaining.text).font(AppTypography.number(18,weight:.semibold))
+                        }
+                    }
+                    if content.usage==nil {Spacer(minLength:4)}
+                }
                 Image(systemName:"chevron.right").font(.system(size:10)).foregroundColor(Palette.secondaryText)
             }.padding(12).contentShape(Rectangle()).modifier(StatusCardSurface())
-        }.buttonStyle(.plain).help(count.title+" · "+remaining.title).accessibilityLabel("Token · "+count.text+" · "+L("账户余量")+" "+remaining.text)
+        }.buttonStyle(.plain).help(description).accessibilityLabel(description)
     }
 }

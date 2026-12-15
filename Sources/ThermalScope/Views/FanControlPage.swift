@@ -6,44 +6,64 @@ struct FanControlPage:View {
     @ObservedObject var readings:LiveReadings
     @ObservedObject var control:FanControlReadings
     @ObservedObject var navigation:DiagnosticNavigation
-    @State private var curve=FanCurve.balanced
+    @State private var draft:FanCurve?
+    private var curve:FanCurve {model.sessionCurve ?? model.customCurve}
     @State private var confirmTest=false
     @State private var manageScenes=false
     init(model:AppModel) {self.model=model;self.readings=model.readings;self.control=model.fanControl;self.navigation=model.navigation}
-    var selected:FanStrategy? {
-        if model.busy,let pending=model.pendingFanStrategy {return pending}
-        return model.activeFanStrategy
-    }
+    private var available:Bool {ControlAvailability.fansAvailable(readings.snapshot)}
+    private var hasControl:Bool {model.coolingToken != nil || draft != nil || available}
     var body:some View {
         ScrollView(showsIndicators:false) {
-        VStack(alignment:.leading,spacing:16) {
-            statusLine
-            FanSceneControls(model:model,onManage:{manageScenes=true})
-            FanStrategySelector(selected:selected,busy:model.busy,available:ControlAvailability.fansAvailable(readings.snapshot),onSelect:choose)
-            if model.systemFanHeatWarning {
-                Label(L("温度较高，风扇仍接近最低转速。当前由 macOS 控制，可选择“均衡”或“强劲”主动散热。"),systemImage:AppSymbols.resolve("exclamationmark.triangle"))
-                    .font(.system(size:12)).foregroundColor(.orange).fixedSize(horizontal:false,vertical:true)
-            }
-            FanCurveEditor(curve:$curve,sample:readings.snapshot,automatic:selected == .system || selected==nil,busy:model.busy,onApply:applyCurve)
-            HStack(alignment:.top,spacing:12) {
-                Text(L(AppDistribution.isAppStore ? AppDistribution.monitoringOnlyMessage:model.fanControlSummary)).font(.system(size:12)).foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true)
-                Spacer(minLength:8)
-                HStack(spacing:14) {
-                    Button {navigation.page = .sensors} label:{Label(L("查看传感器"),systemImage:AppSymbols.resolve("sensor"))}
-                        .buttonStyle(.borderless).font(.system(size:12))
-                    Button(L("风扇测试…")){confirmTest=true}.buttonStyle(.borderless).font(.system(size:12)).disabled(model.busy || !ControlAvailability.fansAvailable(readings.snapshot))
-                }.fixedSize()
-            }
-        }.consolePageContent().padding(.bottom,20)
+            VStack(alignment:.leading,spacing:14) {
+                FanLiveReadings(model:model,readings:readings,history:model.metricHistory,sensors:model.sensorHistory)
+                if hasControl {
+                    modePanel
+                    if model.systemFanHeatWarning {
+                        Label(L("温度较高，风扇仍接近最低转速。当前由 macOS 控制，可选择“均衡”或“强劲”主动散热。"),systemImage:AppSymbols.resolve("exclamationmark.triangle"))
+                            .font(AppTypography.caption).foregroundColor(Palette.warmReading).fixedSize(horizontal:false,vertical:true)
+                    }
+                    FanCurveEditor(savedCurve:curve,draft:$draft,sample:readings.snapshot,mode:model.activeFanStrategy,
+                                   sceneName:model.activeFanScene?.name,busy:model.busy,onApply:model.applyEditedFanCurve)
+                    HStack(spacing:12) {
+                        if model.systemFansAutomatic || model.coolingToken != nil {
+                            Text(L(model.fanControlSummary)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                                .fixedSize(horizontal:false,vertical:true)
+                        }
+                        Spacer(minLength:4)
+                        if available {
+                            Button {confirmTest=true} label:{Label(L("风扇测试…"),systemImage:AppSymbols.resolve("waveform.path.ecg"))}
+                                .buttonStyle(AppChoiceButtonStyle()).fixedSize().disabled(model.busy || draft != nil)
+                        }
+                    }.padding(.horizontal,3)
+                } else {
+                    if readings.thermalMetrics.contains(where:{$0.sensor != nil}) {
+                        TemperaturePanel(timeline:model.timeline,initialArea:true).equatable()
+                            .onAppear {
+                                if readings.snapshot?.temperature(model.timeline.sensor)==nil,
+                                   let first=readings.thermalMetrics.compactMap(\.sensor).first {
+                                    model.timeline.sensor=first
+                                }
+                            }
+                    }
+                    Text(L(AppDistribution.isAppStore ? AppDistribution.monitoringOnlyMessage:"风扇或温度读数不可用，暂不能调速。"))
+                        .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                }
+            }.consolePageContent().padding(.bottom,20)
         }.onAppear {
-                curve=model.sessionCurve ?? model.customCurve
                 if navigation.showFanTroubleshooting {confirmTest=true;navigation.showFanTroubleshooting=false}
                 if navigation.showFanSceneManager {manageScenes=true;navigation.showFanSceneManager=false}
             }
             .sheet(isPresented:$manageScenes){FanSceneManager(model:model,curve:curve,onClose:{manageScenes=false})}
-            .onChange(of:model.sessionCurve) {value in if let value {curve=value}}
+            // A timer or app rule may replace the edit target while this page is open.
+            .onChange(of:model.sessionCurve) {_ in draft=nil}
+            .onChange(of:model.activeFanSceneID) {_ in draft=nil}
+            .onChange(of:model.fanScenes.selection) {_ in draft=nil}
             .onChange(of:model.busy) {busy in
-                if !busy,!model.messageIsError {model.noticeVisible=false}
+                if !busy,!model.messageIsError {
+                    model.noticeVisible=false
+                    if let draft,draft==model.sessionCurve {self.draft=nil}
+                }
             }
             .onChange(of:navigation.showFanTroubleshooting) {show in
                 if show {confirmTest=true;navigation.showFanTroubleshooting=false}
@@ -55,34 +75,93 @@ struct FanControlPage:View {
                 Alert(title:Text(L("开始 5 秒满速测试？")),message:Text(L("风扇将短暂提高至最高目标转速，声音会变大；测试后恢复自动。")),primaryButton:.default(Text(L("开始测试"))){model.startFanTest()},secondaryButton:.cancel(Text(L("取消"))))
             }
     }
-    var statusLine:some View {
-        HStack(spacing:16) {
-            if model.isFanControlPreview {Text(L("模拟")).font(.system(size:12)).foregroundColor(.orange).help(L("界面模拟 · 不会控制硬件"))}
-            Label(valueText(readings.snapshot?.cpuTemperature)+"°C",systemImage:AppSymbols.resolve("thermometer.medium"))
-            ForEach(readings.snapshot?.fans ?? []) {fan in
-                Label(valueText(fan.rpm)+" RPM",systemImage:AppSymbols.resolve("fanblades")).help(String(format:L("风扇 %d"),fan.id+1))
-            }
-            Spacer(minLength:8)
-            if model.busy {ProgressView().appControlSize(.small);Text(L("正在应用…"))}
-            else if control.status?.protectionActive==true {Label(L("高温保护中"),systemImage:AppSymbols.resolve("shield.lefthalf.filled")).foregroundColor(.orange)}
-            else if model.coolingToken != nil {
-                AppTimelineView(interval:1) {_ in
-                    if control.status?.continuous==true {Text(L("持续控制"))}
-                    else if let seconds=control.remaining() {Text(seconds>0 ? String(format:L("剩余 %02d:%02d"),Int(ceil(seconds))/60,Int(ceil(seconds))%60):L("正在恢复自动…")).appMonospacedDigit()}
-                    else {Text(L("控制中"))}
+    private var modePanel:some View {
+        VStack(alignment:.leading,spacing:13) {
+            HStack(spacing:10) {
+                Text(L("风扇模式")).font(AppTypography.section)
+                if model.isFanControlPreview {
+                    Text(L("模拟")).font(AppTypography.caption).foregroundColor(Palette.warmReading)
+                        .help(L("界面模拟 · 不会控制硬件"))
                 }
-            } else {Text(L(model.fanStrategyTitle))}
-        }.font(.system(size:13)).foregroundColor(Palette.secondaryText)
+                Spacer(minLength:4)
+                statusLine.font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+            }
+            FanStrategySelector(selected:model.activeFanStrategy,busy:model.busy || draft != nil,
+                                available:available,onSelect:model.applyFanStrategy)
+            FanSceneControls(model:model,onManage:{manageScenes=true}).disabled(draft != nil)
+        }.subtlePanel(padding:16)
     }
-    func choose(_ strategy:FanStrategy) {
-        guard !model.busy else{return}
-        if strategy != .system,!ControlAvailability.fansAvailable(readings.snapshot) {return}
-        if let preset=strategy.curve {curve=preset}
-        else {curve=model.customCurve}
-        model.applyFanStrategy(strategy)
+    @ViewBuilder private var statusLine:some View {
+        if model.busy {ProgressView().appControlSize(.small);Text(L("正在应用…"))}
+        else if control.status?.protectionActive==true {Label(L("高温保护中"),systemImage:AppSymbols.resolve("shield.lefthalf.filled")).foregroundColor(.orange)}
+        else if model.coolingToken != nil {
+            AppTimelineView(interval:1) {_ in
+                if control.status?.continuous==true {Text(L("持续控制"))}
+                else if let seconds=control.remaining() {Text(seconds>0 ? String(format:L("剩余 %02d:%02d"),Int(ceil(seconds))/60,Int(ceil(seconds))%60):L("正在恢复自动…")).appMonospacedDigit()}
+                else {Text(L("控制中"))}
+            }
+        } else {Text(L(model.fanStrategyTitle))}
+        if model.coolingToken != nil,!model.busy {
+            Button(L("恢复系统自动")) {draft=nil;model.restoreAuto()}
+                .buttonStyle(AppChoiceButtonStyle()).accessibilityIdentifier("restoreAutomaticFans")
+        }
     }
-    func applyCurve() {
-        guard !model.busy,ControlAvailability.fansAvailable(readings.snapshot),(try? curve.validate()) != nil else{return}
-        model.applyEditedFanCurve(curve)
+}
+
+private struct FanLiveReadings:View {
+    let model:AppModel
+    @ObservedObject var readings:LiveReadings
+    @ObservedObject var history:MetricHistoryStore
+    @ObservedObject var sensors:SensorHistoryStore
+
+    var body:some View {
+        let temperatures=[MetricKind.cpuTemperature,.gpuTemperature].filter{readings.value($0) != nil}
+        let fans=(readings.snapshot?.fans ?? []).filter{$0.rpm != nil}
+        let count=temperatures.count+fans.count
+        if count>0 {
+            LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:12),count:min(count,4)),spacing:12) {
+                ForEach(temperatures) {kind in
+                    if let value=readings.value(kind) {
+                        let component:SensorComponent=kind == .cpuTemperature ? .cpu:.gpu
+                        tile(component,title:L(kind.title),value:value,points:history.points(kind,minutes:2),kind:kind,stacked:count>=4)
+                    }
+                }
+                ForEach(fans) {fan in
+                    if let rpm=fan.rpm {
+                        let key="F\(fan.id)Ac"
+                        let id=HardwareSensorReading(key:key,label:key,kind:.fan,value:rpm).id
+                        tile(.fan,title:localizedFanTitle(key),value:rpm,points:sensors.points(for:id,minutes:2),kind:.fan,stacked:count>=4)
+                    }
+                }
+            }
+        }
+    }
+    private func tile(_ component:SensorComponent,title:String,value:Double,points:[MetricPoint],kind:MetricKind,stacked:Bool)->some View {
+        let level=model.menuCPUWarnings ? MetricWarningBands.level(value,kind:kind):.normal
+        let runs=MetricWarningBands.runs(points,kind:kind,enabled:model.menuCPUWarnings,budget:60)
+        let end=history.end.timeIntervalSince1970
+        let reading=MetricValue(value:valueText(value),unit:component == .fan ? "RPM":"°C",size:24,
+                                foreground:level.readingColor())
+        let chart=MetricPlotView(series:MetricPlotView.metricSeries(runs,normal:component.tint,filled:true),
+                                 xRange:(end-120)...end,yRange:sensorTrendScale(points,kind:component == .fan ? .fan:.temperature))
+            .frame(height:34).accessibilityHidden(true)
+        return VStack(alignment:.leading,spacing:stacked ? 6:10) {
+            HStack(spacing:8) {
+                Image(systemName:AppSymbols.resolve(component.symbol)).foregroundColor(component.tint)
+                Text(title).lineLimit(1).minimumScaleFactor(0.8)
+            }.font(AppTypography.body).foregroundColor(Palette.secondaryText)
+            if stacked {
+                reading
+                chart
+            } else {
+                HStack(spacing:8) {
+                    reading.layoutPriority(1)
+                    Spacer(minLength:0)
+                    if !points.isEmpty {chart.frame(maxWidth:96)}
+                }
+            }
+        }.padding(.horizontal,16).padding(.vertical,14)
+            .modifier(NeutralPanelSurface(accent:component.tint))
+            .accessibilityElement(children:.combine).help(title+" · "+L("最近 2 分钟"))
     }
 }

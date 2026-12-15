@@ -173,7 +173,6 @@ struct TimelineEvent: Identifiable {
         didSet {if !isFanControlPreview,let data=try? JSONEncoder().encode(fanScenes) {UserDefaults.standard.set(data,forKey:"fanSceneConfiguration")}}
     }
     @Published var activeFanSceneID:String?
-    @Published var pendingFanStrategy:FanStrategy?
     @Published var fanStopTimer:FanStopTimer?
     var fanStopWork:DispatchWorkItem?
     @Published var fanAutomation=FanSceneAutomation() {
@@ -344,7 +343,7 @@ struct TimelineEvent: Identifiable {
         NSWorkspace.shared.runningApplications.compactMap(\.localizedName).first { name in names.contains { name.localizedCaseInsensitiveContains($0) } }
     }
     private func receiveControl(_ result:Result<ControlReply,Error>,poll:Bool=false) {
-        if !poll { busy=false;pendingFanStrategy=nil }
+        if !poll { busy=false }
         switch result {
         case .success(let reply):
             clamshell.receive(reply.clamshell)
@@ -381,12 +380,6 @@ struct TimelineEvent: Identifiable {
     private func control(_ request:ControlRequest,completion:((Result<ControlReply,Error>)->Void)?=nil) {
         guard AppDistribution.hardwareControlAvailable else {let error=ScopeError.message(L(AppDistribution.monitoringOnlyMessage));report(error.localizedDescription,error:true);completion?(.failure(error));return}
         guard !busy else {completion?(.failure(ScopeError.message("另一项操作尚未完成")));return}
-        if request.command=="profile" {
-            if case .strategy(let strategy)=queuedFanSelection {pendingFanStrategy=strategy}
-            else {pendingFanStrategy = .custom}
-        } else if request.command=="auto" {pendingFanStrategy = .system}
-        else if request.command=="test-fans" {pendingFanStrategy = .custom}
-        else {pendingFanStrategy=nil}
         busy=true
         report(authorizationReady ? "正在应用，等待硬件确认…":"首次控制需要系统授权；本次运行内复用原生连接…",error:false)
         if let fanPreview {

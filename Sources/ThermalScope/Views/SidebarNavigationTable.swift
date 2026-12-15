@@ -54,12 +54,12 @@ struct SidebarNavigationTable:NSViewRepresentable {
         private var dark=false
         private var syncing=false
         init(selection:Binding<String?>){self.selection=selection}
-        // A top inset and a flexible spacer keep Settings at the bottom of the same native table.
-        private var spacer:Int {items.count}
+        // Keep infrequent destinations together at the foot of the native list.
+        private var spacer:Int {max(1,items.count-1)}
         private func item(_ row:Int)->Item? {
-            if row>0 && row<spacer {return items[row-1]}
-            if row==spacer+1 {return items.last}
-            return nil
+            guard row>0,row != spacer else{return nil}
+            let index=row-(row<spacer ? 1:2)
+            return items.indices.contains(index) ? items[index]:nil
         }
         func update(items:[Item],dark:Bool) {
             guard let table else{return}
@@ -121,13 +121,13 @@ private final class SidebarNavigationCell:NSTableCellView {
     }
     override func layout() {
         super.layout()
-        imageView?.frame=NSRect(x:22,y:(bounds.height-20)/2,width:20,height:20)
+        imageView?.frame=NSRect(x:20,y:(bounds.height-20)/2,width:20,height:20)
         guard let label=textField else{return}
-        let width=max(1,bounds.width-70)
+        let width=max(1,bounds.width-62)
         label.preferredMaxLayoutWidth=width
         let measured=(label.stringValue as NSString).boundingRect(with:NSSize(width:width,height:40),options:[.usesLineFragmentOrigin,.usesFontLeading],attributes:[.font:label.font ?? NSFont.systemFont(ofSize:13)])
         let height=min(38,max(18,ceil(measured.height)))
-        label.frame=NSRect(x:52,y:(bounds.height-height)/2,width:width,height:height)
+        label.frame=NSRect(x:48,y:(bounds.height-height)/2,width:width,height:height)
     }
 }
 

@@ -13,6 +13,10 @@ extension AppModel {
     func confirmFanSelection(_ selection:FanModeSelection,curve:FanCurve,automatic:Bool=false) {
         fanRestorePending=false
         var settings=fanScenes;settings.selection=selection
+        // Persist an edited scene only after the helper confirms the requested curve.
+        if case .scene(let id)=selection,let index=settings.scenes.firstIndex(where:{$0.id==id}) {
+            settings.scenes[index].curve=curve
+        }
         if selection == .strategy(.custom) {settings.confirmedCustomCurve=curve}
         fanScenes=settings
         if !automatic {fanAutomation.manualSelection=selection}
@@ -28,11 +32,8 @@ extension AppModel {
     func applyEditedFanCurve(_ curve:FanCurve) {
         guard !busy,(try? curve.validate()) != nil else{return}
         if let scene=activeFanScene {
-            do {
-                _=try fanScenes.save(name:scene.name,curve:curve,id:scene.id)
-                applyFanCurve(curve,name:scene.name,selection:.scene(scene.id))
-            }catch {report(error.localizedDescription,error:true)}
-        } else {customCurve=curve;applyCustomCurve()}
+            applyFanCurve(curve,name:scene.name,selection:.scene(scene.id))
+        } else {applyFanCurve(curve,name:"自定义曲线")}
     }
     func saveFanScene(name:String,curve:FanCurve)->Bool {
         do {

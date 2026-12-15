@@ -1,4 +1,52 @@
 {
+  "本机预算": {
+    "en": "Local budget"
+  },
+  "第三额度": {
+    "en": "Third window"
+  },
+  "管理额度": {
+    "en": "Manage allowances"
+  },
+  "账户余量来自额度报告。本机预算按已记录的 Token 计算。": {
+    "en": "Account allowances come from reports. Local budgets use recorded tokens."
+  },
+  "搜索 Agent": {
+    "en": "Search agents"
+  },
+  "读取 CodexBar 共享额度": {
+    "en": "Read shared CodexBar allowances"
+  },
+  "适用于所有匹配的 Agent。请先在 CodexBar 中启用 shareUsageWithCLI。": {
+    "en": "Applies to all matching agents. First enable shareUsageWithCLI in CodexBar."
+  },
+  "自动读取 Codex 的本机额度报告。": {
+    "en": "Automatically reads local Codex allowance reports."
+  },
+  "选择会持续更新的 JSON 额度报告，或将报告写入默认路径。": {
+    "en": "Choose a regularly updated JSON report or write reports to the default path."
+  },
+  "选择报告…": {
+    "en": "Choose report…"
+  },
+  "已复制示例": {
+    "en": "Copied"
+  },
+  "复制 JSON 示例": {
+    "en": "Copy example"
+  },
+  "恢复默认": {
+    "en": "Use default"
+  },
+  "请选择匹配该 Agent 且仍有效的额度报告。": {
+    "en": "Choose a current report for this agent."
+  },
+  "仅按本机记录的 Token 计算，独立于账户余量。": {
+    "en": "Counts tokens recorded on this Mac, separately from the account allowance."
+  },
+  "Token 上限": {
+    "en": "Token limit"
+  },
   "取最高温": {
     "en": "Use highest"
   },
@@ -6586,7 +6634,12 @@
     "en": "Save name"
   },
   "编辑曲线": {
-    "en": "Edit curve"
+    "en": "Edit curve",
+    "ja": "曲線を編集",
+    "ko": "곡선 편집",
+    "de": "Kurve bearbeiten",
+    "fr": "Modifier la courbe",
+    "es": "Editar curva"
   },
   "重命名": {
     "en": "Rename"
@@ -6969,9 +7022,6 @@
   "正在读取本机用量日志…": {
     "en": "Reading local usage logs…"
   },
-  "未找到可统计的 Token 日志": {
-    "en": "No supported token usage logs found"
-  },
   "Token 统计已暂停": {
     "en": "Token scanning is paused"
   },
@@ -7004,9 +7054,6 @@
   },
   "未记录模型": {
     "en": "Model not recorded"
-  },
-  "部分日志无法读取或不完整，当前结果可能不完整。": {
-    "en": "Some logs are unreadable or incomplete. These totals may be partial."
   },
   "本机日志统计，非账户额度或实际账单": {
     "en": "Local log totals, not account quota or an actual bill"
@@ -7046,9 +7093,6 @@
   },
   "通过 ccusage 支持 18 类 Agent，自动读取本机 JSON、JSONL 和 SQLite 用量；没有数据的来源不会显示为零。": {
     "en": "ccusage supports 18 agent sources from local JSON, JSONL and SQLite data. Sources without data are shown as unavailable."
-  },
-  "暂时无法读取 Agent 用量，请重试": {
-    "en": "Agent usage is temporarily unavailable. Try again."
   },
   "未细分 Token": {
     "en": "Unclassified tokens"
@@ -7097,9 +7141,6 @@
   },
   "本机记录与上游估算，非账户额度或实际账单": {
     "en": "Local records and upstream estimates, not account quotas or actual bills"
-  },
-  "未检测到该工具的本机用量": {
-    "en": "No local usage detected for this tool"
   },
   "%d 分钟额度": {
     "en": "%d-minute allowance"
@@ -7616,5 +7657,221 @@
     "de": "Ab null",
     "fr": "Depuis zéro",
     "es": "Desde cero"
+  },
+  "诊断与记录": {
+    "en": "Diagnostics & Logs",
+    "ja": "診断とログ",
+    "ko": "진단 및 기록",
+    "de": "Diagnose & Logs",
+    "fr": "Diagnostic et logs",
+    "es": "Diagnóstico y logs"
+  },
+  "选择风扇档位，或编辑和应用曲线。": {
+    "en": "Choose a fan preset or edit and apply a curve.",
+    "ja": "ファンモードを選ぶか、曲線を編集して適用します。",
+    "ko": "팬 모드를 선택하거나 곡선을 편집하고 적용합니다.",
+    "de": "Lüftermodus wählen oder Kurve bearbeiten und anwenden.",
+    "fr": "Sélectionnez un mode de ventilation ou adaptez la courbe et appliquez-la.",
+    "es": "Elige un modo del ventilador o edita y aplica una curva."
+  },
+  "自动范围": {
+    "en": "Auto range",
+    "ja": "自動範囲",
+    "ko": "자동 범위",
+    "de": "Automatisch",
+    "fr": "Automatique",
+    "es": "Automático"
+  },
+  "已记录 %d 秒": {
+    "en": "Recorded %d sec",
+    "ja": "%d秒を記録",
+    "ko": "%d초 기록됨",
+    "de": "%d Sek. erfasst",
+    "fr": "%d s enregistrées",
+    "es": "%d s registrados"
+  },
+  "已记录 %d 分钟": {
+    "en": "Recorded %d min",
+    "ja": "%d分を記録",
+    "ko": "%d분 기록됨",
+    "de": "%d Min. erfasst",
+    "fr": "%d min enregistrées",
+    "es": "%d min registrados"
+  },
+  "切换网速曲线": {
+    "en": "Switch network chart",
+    "ja": "通信速度グラフを切り替える",
+    "ko": "네트워크 속도 그래프 전환",
+    "de": "Netzwerkdiagramm wechseln",
+    "fr": "Changer de graphique réseau",
+    "es": "Cambiar gráfica de velocidad"
+  },
+  "菜单栏": {
+    "en": "Menu bar",
+    "ja": "メニューバー",
+    "ko": "메뉴 막대",
+    "de": "Menüleiste",
+    "fr": "Barre des menus",
+    "es": "Barra de menús"
+  },
+  "固定到菜单栏": {
+    "en": "Pin to menu bar",
+    "ja": "メニューバーに固定",
+    "ko": "메뉴 막대에 고정",
+    "de": "An Menüleiste anheften",
+    "fr": "Épingler à la barre des menus",
+    "es": "Fijar en la barra de menús"
+  },
+  "合并上传与下载": {
+    "en": "Combine upload and download",
+    "ja": "アップロードとダウンロードをまとめる",
+    "ko": "업로드 및 다운로드 합치기",
+    "de": "Upload und Download kombinieren",
+    "fr": "Regrouper les débits montant et descendant",
+    "es": "Combinar subida y descarga"
+  },
+  "取消固定": {
+    "en": "Unpin",
+    "ja": "固定を解除",
+    "ko": "고정 해제",
+    "de": "Loslösen",
+    "fr": "Détacher",
+    "es": "Desfijar"
+  },
+  "自定义曲线 · 预览": {
+    "en": "Custom curve · Preview",
+    "ja": "カスタム曲線 · プレビュー",
+    "ko": "사용자 지정 곡선 · 미리보기",
+    "de": "Eigene Kurve · Vorschau",
+    "fr": "Courbe perso · Aperçu",
+    "es": "Curva propia · Vista previa"
+  },
+  "温度曲线 · 已启用": {
+    "en": "Fan curve · Active",
+    "ja": "ファン曲線 · 適用中",
+    "ko": "팬 곡선 · 적용됨",
+    "de": "Lüfterkurve · Aktiv",
+    "fr": "Ventilation · Courbe active",
+    "es": "Curva de ventilación · Activa"
+  },
+  "保存并应用到场景": {
+    "en": "Save and apply to scene",
+    "ja": "シーンに保存して適用",
+    "ko": "장면에 저장 후 적용",
+    "de": "Für Szene speichern und anwenden",
+    "fr": "Enregistrer et appliquer à la scène",
+    "es": "Guardar y aplicar a la escena"
+  },
+  "应用更改": {
+    "en": "Apply changes",
+    "ja": "変更を適用",
+    "ko": "변경 적용",
+    "de": "Anwenden",
+    "fr": "Appliquer",
+    "es": "Aplicar cambios"
+  },
+  "应用并切换到自定义": {
+    "en": "Apply and switch to Custom",
+    "ja": "適用してカスタムに切り替える",
+    "ko": "적용 후 사용자 지정으로 전환",
+    "de": "Anwenden und zu „Benutzerdefiniert“ wechseln",
+    "fr": "Appliquer et passer en mode personnalisé",
+    "es": "Aplicar y cambiar al modo personalizado"
+  },
+  "尚未应用": {
+    "en": "Not applied",
+    "ja": "未適用",
+    "ko": "적용 전",
+    "de": "Nicht angewendet",
+    "fr": "Non appliqué",
+    "es": "Sin aplicar"
+  },
+  "编辑并应用后才会接管风扇。": {
+    "en": "Apply the edited curve to start fan control.",
+    "ja": "曲線を編集して適用すると制御が始まります。",
+    "ko": "편집한 곡선을 적용하면 팬 제어가 시작됩니다.",
+    "de": "Die Lüftersteuerung startet nach dem Anwenden der Kurve.",
+    "fr": "Appliquez la courbe modifiée pour contrôler les ventilateurs.",
+    "es": "Aplica la curva editada para controlar los ventiladores."
+  },
+  "编辑期间继续使用当前曲线。": {
+    "en": "The current curve stays active while you edit.",
+    "ja": "編集中も現在の曲線が有効です。",
+    "ko": "편집하는 동안 현재 곡선이 유지됩니다.",
+    "de": "Beim Bearbeiten bleibt die aktuelle Kurve aktiv.",
+    "fr": "La courbe actuelle reste active pendant la modification.",
+    "es": "La curva actual se mantiene activa durante la edición."
+  },
+  "恢复统计": {
+    "en": "Resume tracking",
+    "ja": "集計を再開",
+    "ko": "통계 재개",
+    "de": "Erfassung fortsetzen",
+    "fr": "Reprendre le suivi",
+    "es": "Reanudar conteo"
+  },
+  "暂时无法读取电源状态": {
+    "en": "Power status unavailable",
+    "ja": "電源の状態を取得できません",
+    "ko": "전원 상태를 확인할 수 없음",
+    "de": "Stromversorgungsstatus nicht verfügbar",
+    "fr": "État de l’alimentation indisponible",
+    "es": "Estado de alimentación no disponible"
+  },
+  "查看今日 Token 用量、网络和系统指标。": {
+    "en": "View today’s token usage, network speeds and system metrics.",
+    "ja": "今日のトークン使用量、通信速度、システム指標を確認します。",
+    "ko": "오늘의 토큰 사용량, 네트워크 속도 및 시스템 지표를 확인합니다.",
+    "de": "Tokenverbrauch von heute, Netzwerk und Systemwerte anzeigen.",
+    "fr": "Consultez les tokens du jour, les débits et les mesures du système.",
+    "es": "Consulta el uso de tokens de hoy, la red y las métricas del sistema."
+  },
+  "数据来源": {
+    "en": "Data sources",
+    "ja": "データソース",
+    "ko": "데이터 소스",
+    "de": "Datenquellen",
+    "fr": "Sources",
+    "es": "Fuentes"
+  },
+  "用电记录": {
+    "en": "Energy history",
+    "ja": "電力使用履歴",
+    "ko": "전력 사용 기록",
+    "de": "Energieverlauf",
+    "fr": "Historique",
+    "es": "Historial de consumo"
+  },
+  "已记录 %d 天": {
+    "en": "%d days logged",
+    "ja": "記録日数 %d 日",
+    "ko": "%d일 기록",
+    "de": "%d Tage erfasst",
+    "fr": "%d jours enregistrés",
+    "es": "%d días registrados"
+  },
+  "用电明细": {
+    "en": "Energy breakdown",
+    "ja": "使用電力量の詳細",
+    "ko": "전력 사용 내역",
+    "de": "Energieverbrauch im Detail",
+    "fr": "Détail de la consommation",
+    "es": "Desglose de consumo"
+  },
+  "记录时长": {
+    "en": "Time logged",
+    "ja": "記録時間",
+    "ko": "기록 시간",
+    "de": "Messdauer",
+    "fr": "Durée mesurée",
+    "es": "Tiempo registrado"
+  },
+  "内存占用排行": {
+    "en": "Top processes by memory",
+    "ja": "メモリ使用量上位",
+    "ko": "메모리 사용량 순위",
+    "de": "Prozesse nach Speicherverbrauch",
+    "fr": "Processus par mémoire utilisée",
+    "es": "Procesos por uso de memoria"
   }
 }

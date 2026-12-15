@@ -39,4 +39,64 @@ struct AgentQuotaTests {
         try lines.write(to:root.appendingPathComponent("mirror.jsonl"));expectEqual(reader.readCodex(roots:[root]).count,1)
         try FileManager.default.removeItem(at:path);try FileManager.default.removeItem(at:root.appendingPathComponent("mirror.jsonl"));expectTrue(reader.readCodex(roots:[root]).isEmpty)
     }
+    func testEveryAgentAcceptsRealWindows()throws {
+        let folder=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+        defer{try? FileManager.default.removeItem(at:folder)}
+        let stamp=ISO8601DateFormatter().string(from:date)
+        let inputs=TokenProvider.allCases.map {agent -> [String:Any] in
+            let usage:[String:Any]=["updatedAt":stamp,"primary":["remainingPercent":75,"windowMinutes":300],
+                                    "secondary":["remaining":15,"limit":30,"windowMinutes":10080],
+                                    "tertiary":["usedPercent":100,"title":"Monthly"],
+                                    "extraRateWindows":[["id":"pro","title":"Pro","window":["usedPercent":80]]]]
+            return ["provider":agent.rawValue,"usage":usage]
+        }
+        for (index,agent) in TokenProvider.allCases.enumerated() {
+            let data=try JSONSerialization.data(withJSONObject:inputs[index])
+            try data.write(to:folder.appendingPathComponent(agent.rawValue+".json"))
+            expectEqual(AgentQuotaReports.parse(data,for:agent,at:date).count,4)
+        }
+        let windows=AgentQuotaReports.collect(native:[],folder:folder,paths:[:],shared:nil,at:date)
+        expectEqual(Set(windows.map(\.provider)),Set(TokenProvider.allCases))
+        expectEqual(Set(windows.map(\.id)).count,4*TokenProvider.allCases.count)
+        let combined=try JSONSerialization.data(withJSONObject:["entries":inputs])
+        let file=folder.appendingPathComponent("usage.json")
+        try combined.write(to:file)
+        let cache=AgentQuotaReports.read(file,at:date,shared:true)
+        expectTrue(cache.allSatisfy{$0.origin == .codexBar})
+        expectEqual(cache.count,windows.count)
+        let agent=AgentQuotaReports.read(file,for:.cursor,at:date)
+        expectEqual(agent.compactMap{$0.remaining(at:date)}.sorted(),[0,20,50,75])
+        expectTrue(AgentQuotaReports.read(file,for:.cursor,at:date.addingTimeInterval(901)).isEmpty)
+        let named=folder.appendingPathComponent("cursor.json")
+        expectTrue(AgentQuotaReports.read(named,for:.gemini,at:date).isEmpty)
+        let shortcut=folder.appendingPathComponent("shortcut.json")
+        try FileManager.default.createSymbolicLink(at:shortcut,withDestinationURL:named)
+        expectTrue(AgentQuotaReports.read(shortcut,at:date).isEmpty)
+        let codex=AgentQuotaWindow(provider:.codex,window:"primary",minutes:300,usedPercent:66,resetsAt:nil,observedAt:date)
+        let folder2=folder.appendingPathComponent("missing")
+        let merged=AgentQuotaReports.collect(native:[codex],folder:folder2,paths:["gemini":named.path],shared:file,at:date)
+        expectEqual(merged.filter{$0.provider == .codex},[codex])
+        expectTrue(merged.filter{$0.provider == .gemini}.isEmpty)
+        expectEqual(merged.filter{$0.provider == .cursor}.count,4)
+    }
+    func testReportValidationAndBudgetIsolation()throws {
+        let stamp=ISO8601DateFormatter().string(from:date)
+        let invalid:[[String:Any]]=[["remainingPercent":true],["remainingPercent":101],["remaining":1,"limit":0],
+                                    ["usedPercent":0,"isSyntheticPlaceholder":true],["usedPercent":30,"remainingPercent":90],
+                                    ["usedPercent":99,"resetsAt":stamp],["remainingPercent":-1],["context_window":90]]
+        for window in invalid {
+            let usage:[String:Any]=["updatedAt":stamp,"primary":window,"extraRateWindows":[["id":"pro","title":"Pro","usageKnown":false,"window":["usedPercent":0]]]]
+            let data=try JSONSerialization.data(withJSONObject:["provider":"gemini","usage":usage])
+            expectTrue(AgentQuotaReports.parse(data,at:date).isEmpty)
+        }
+        expectTrue(AgentQuotaReports.parse(Data(repeating:1,count:AgentQuotaReports.maxBytes+1)).isEmpty)
+        for agent in TokenProvider.allCases {
+            let budget=AgentTokenBudget(limit:1000,period:.day)
+            let row=budget.window(for:agent,consumed:300,at:date)
+            expectEqual(row?.origin,.budget);expectEqual(row?.remaining(at:date),70)
+            expectEqual(row?.resetsAt,ElectricityPeriod.day.interval(containing:date).end)
+            expectEqual(budget.window(for:agent,consumed:1100,at:date)?.remaining(at:date),0)
+        }
+    }
 }

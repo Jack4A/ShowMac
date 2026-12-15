@@ -80,12 +80,16 @@ public struct ElectricityPowerHistory {
             merged.samples=Self.extrema(merged.samples+envelope.samples);envelopes[coarse]=merged
         }
     }
+    /// Live charts only need the bounded sample buffer, never the archived envelopes.
+    public func recentRecords(source:ElectricitySource,in interval:DateInterval)->[MetricPoint] {
+        (recent[source] ?? []).filter{interval.contains($0.date)}
+    }
     public func records(source:ElectricitySource,in interval:DateInterval)->[MetricPoint] {
         let saved=envelopes.values.filter{$0.source==source}.flatMap {envelope in
             envelope.samples.filter{interval.contains($0.date)}.map{MetricPoint(date:$0.date,value:$0.watts,segment:envelope.segment)}
         }
         var seen=Set<Date>()
-        return (saved+(recent[source] ?? []).filter{interval.contains($0.date)}).sorted{$0.date<$1.date}.filter{seen.insert($0.date).inserted}
+        return (saved+recentRecords(source:source,in:interval)).sorted{$0.date<$1.date}.filter{seen.insert($0.date).inserted}
     }
     public static func nearest(in groups:[Int:[MetricPoint]],at date:Date,pointTolerance:TimeInterval=0)->MetricPoint? {
         // Never snap across a missing segment; display the actual retained sample time.

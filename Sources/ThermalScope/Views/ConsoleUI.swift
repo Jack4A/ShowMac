@@ -3,11 +3,10 @@ import SwiftUI
 import ThermalCore
 
 struct ConsoleShell:View {
+    static let minimumWindowSize=NSSize(width:900,height:740)
     @ObservedObject var model:AppModel
     @ObservedObject var navigation:DiagnosticNavigation
     init(model:AppModel) {self.model=model;self.navigation=model.navigation}
-    @State private var diagnostics=false
-    @State private var loadEvidence=false
     private var monitorSample:Bool {model.tab==0 && navigation.page == .metrics && navigation.metric==nil}
     var body:some View {
         ConsoleNavigation {
@@ -15,6 +14,13 @@ struct ConsoleShell:View {
         } detail: {
             VStack(spacing:0) {
                 pageHeader.consolePageContent().padding(.top,14).padding(.bottom,14)
+                if model.tab==0,navigation.page.isDiagnostic {
+                    AppSegmentedPicker(title:L("诊断与记录"),selection:navigation.page,
+                        choices:ConsolePage.diagnosticPages.map{AppChoice($0,L($0.title),help:L($0.subtitle))},
+                        expands:true,onSelect:navigation.selectDiagnosticPage)
+                        .accessibilityIdentifier("diagnosticPages")
+                        .consolePageContent().padding(.bottom,14)
+                }
                 if model.noticeVisible,(model.messageIsError || (model.tab==0 && navigation.page != .thermal)) {OperationNotice(model:model).consolePageContent().padding(.bottom,12)}
                 if model.tab==0,navigation.page == .thermal {
                     FanControlPage(model:model)
@@ -23,7 +29,10 @@ struct ConsoleShell:View {
                 } else {
                 ScrollViewReader { proxy in
                 ScrollView(showsIndicators:false) {
-                    VStack(alignment:.leading,spacing:14) {
+                    VStack(alignment:.leading,spacing:monitorSample ? 12:14) {
+                        if monitorSample {
+                            TokenOverviewCard(model:model)
+                        }
                         if model.tab==1 { PreferencesPage(model:model) }
                         else if navigation.page == .electricity {ElectricityUsagePage(model:model)}
                         else if navigation.page == .tokens {TokenDashboard(model:model)}
@@ -31,18 +40,15 @@ struct ConsoleShell:View {
                             switch navigation.page {
                             case .metrics:
                                 if let metric=navigation.metric {
-                                    MetricDetailView(model:model,kind:metric).id(metric)
+                                    MetricDetailView(model:model,kind:metric)
                                 } else {
-                                    MetricsDashboard(readings:model.readings,history:model.metricHistory,onTemperature:{sensor in showMetric(sensor == .gpu ? .gpuTemperature:(sensor == .storage ? .storageTemperature:.cpuTemperature))},onControl:{showMetric(.fan)},onCPU:{showMetric(.cpuUsage)})
-                                    VStack(spacing:14) {
-                                        NetworkOverview(readings:model.readings,history:model.metricHistory,onOpen:showMetric)
-                                        Divider().opacity(0.5)
-                                        ElectricityOverviewCard(store:model.electricity,tokens:model.tokens,onOpen:{navigation.page = .electricity},onTokens:{navigation.showTokens(period:.day)})
-                                    }.subtlePanel(padding:16)
-                                    TemperaturePanel(timeline:model.timeline,expanded:false,initialArea:true).equatable().id(ConsoleSection.temperature)
-                                    SupplementaryMetrics(readings:model.readings,onTemperature:{showMetric($0)},onMemory:{showMetric(.memory)})
-                                    OverviewRecommendations(store:model.diagnostics,onAction:model.follow,onReview:{navigation.go(.findings)})
-                                    AppDisclosureGroup(L("状态详情"),isExpanded:$diagnostics) {LiveThermalDetails(readings:model.readings).padding(.top,12)}
+                                    MetricsDashboard(model:model,onOpen:showMetric)
+                                    NetworkOverview(readings:model.readings,history:model.metricHistory,onOpen:showMetric)
+                                    ThermalOverview(model:model,readings:model.readings,showTrend:$navigation.showTemperatureTrend,onOpen:showMetric)
+                                        .id(ConsoleSection.temperature)
+                                    OverviewRecommendations(store:model.diagnostics,readings:model.readings,onAction:model.follow,onReview:{navigation.go(.findings)})
+                                    LiveThermalDetails(readings:model.readings)
+                                    OverviewTrends(model:model,expanded:navigation.showTemperatureTrend,onOpen:showMetric)
                                 }
                             case .optimization:
                                 PerformanceDiagnosisPage(model:model)
@@ -51,15 +57,22 @@ struct ConsoleShell:View {
                             case .sensors:EmptyView()
                             case .processes:
                                 ProcessObserverPanel(observer:model.processes,onInspect:{navigation.applicationID=$0}).id(ConsoleSection.processes)
-                                AppDisclosureGroup(L("负载依据"),isExpanded:$loadEvidence) {LoadEvidencePanel(observer:model.processes).padding(.top,12)}
+                                LoadEvidencePanel(observer:model.processes)
                             case .history:
                                 VStack(alignment:.leading,spacing:14) {
-                                    HStack { Text(L("最近的操作")).font(AppTypography.section);Spacer();Button(L("导出采样")) {model.exportCSV()}.buttonStyle(.borderless) }
-                                    if model.events.isEmpty { Text(L("暂无操作记录")).font(.system(size:12)).foregroundColor(Palette.secondaryText) }
+                                    HStack {
+                                        if model.events.isEmpty {Text(L("暂无操作记录")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)}
+                                        else {Text(L("最近的操作")).font(AppTypography.section)}
+                                        Spacer()
+                                        Button(L("导出采样")) {model.exportCSV()}.buttonStyle(.borderless)
+                                    }
                                     ForEach(model.events.prefix(20)) {event in
                                         HStack(alignment:.top,spacing:12) {
                                             Image(systemName:AppSymbols.resolve(event.warning ? "exclamationmark.circle":"checkmark.circle")).foregroundColor(event.warning ? Color.orange:Palette.violet)
-                                            VStack(alignment:.leading,spacing:5) {Text(L(event.title)).font(.callout);Text(L(event.detail)).font(.system(size:12)).foregroundColor(Palette.secondaryText).appTextSelection()}
+                                            VStack(alignment:.leading,spacing:5) {
+                                                Text(L(event.title)).font(.callout)
+                                                if !event.detail.isEmpty {Text(L(event.detail)).font(AppTypography.caption).foregroundColor(Palette.secondaryText).appTextSelection()}
+                                            }
                                             Spacer()
                                             Text(DateFormatter.localizedString(from:event.date,dateStyle:.short,timeStyle:.medium)).font(.system(size:12)).foregroundColor(Palette.secondaryText).appMonospacedDigit()
                                         }.padding(.vertical,6)
@@ -68,7 +81,7 @@ struct ConsoleShell:View {
                             }
                         } else { ProgressView(L("正在读取这台 Mac 的状态…")).frame(maxWidth:.infinity,minHeight:400) }
                     }.consolePageContent().padding(.bottom,24)
-                }.id(model.tab==1 ? "settings":(navigation.metric?.rawValue ?? navigation.page.rawValue)).onReceive(navigation.$section) {section in
+                }.id(scrollID).onReceive(navigation.$section) {section in
                     guard model.tab==0,let section else{return}
                     DispatchQueue.main.async {proxy.scrollTo(section,anchor:.top)}
                 }
@@ -84,14 +97,6 @@ struct ConsoleShell:View {
             }.frame(maxWidth:.infinity,maxHeight:.infinity)
                 .modifier(ConsoleDetailCorners())
                 .environment(\.neutralPanels,monitorSample)
-                .toolbar {
-                    ToolbarItem(placement:.navigation) {
-                        if model.tab==0,navigation.metric != nil {
-                            Button {navigation.metric=nil;navigation.page = .metrics} label:{Label(L("返回实时监测"),systemImage:AppSymbols.resolve("chevron.left"))}
-                                .accessibilityIdentifier("backToOverview")
-                        }
-                    }
-                }
         }
             .appBackground {ConsoleWindowBackdrop()}
             .appHideToolbarBackground()
@@ -104,24 +109,54 @@ struct ConsoleShell:View {
             }
 
     }
+    private var scrollID:String {
+        if model.tab==1 {return "settings"}
+        // Switching network direction keeps the selected chart range.
+        if navigation.metric?.isNetwork==true {return "network"}
+        return navigation.metric?.rawValue ?? navigation.page.rawValue
+    }
+    private var pageTitle:String {
+        if model.tab==1 {return "设置"}
+        if navigation.page.isDiagnostic {return "诊断与记录"}
+        if navigation.metric?.isNetwork==true {return "网速"}
+        return navigation.metric?.title ?? navigation.page.title
+    }
     private var pageHeader:some View {
         HStack(spacing:14) {
-            Text(L(model.tab == 1 ? "设置":navigation.metric?.title ?? navigation.page.title))
+            if model.tab==0,navigation.metric != nil {
+                Button {navigation.metric=nil} label:{
+                    Image(systemName:AppSymbols.resolve("chevron.left"))
+                        .font(.system(size:13,weight:.semibold))
+                }.buttonStyle(AppChoiceButtonStyle())
+                    .keyboardShortcut("[",modifiers:.command)
+                    .help(L("返回实时监测")).accessibilityLabel(L("返回实时监测"))
+                    .accessibilityIdentifier("backToOverview")
+            }
+            Text(L(pageTitle))
                 .font(.system(size:20,weight:.semibold)).accessibilityAddTraits(.isHeader)
                 .fixedSize(horizontal:true,vertical:false)
             if monitorSample {
                 Spacer(minLength:0)
-                MonitorStatus(readings:model.readings,mode:model.coolingStatus) {
+                MonitorStatus(readings:model.readings,warningsEnabled:model.menuCPUWarnings) {
                     navigation.page = .thermal
                 }
+            } else if model.tab==0,navigation.metric?.isNetwork==true {
+                Spacer(minLength:4)
+                NetworkPinMenu(model:model)
             } else if model.tab==0,navigation.page == .tokens {
                 Spacer(minLength:4)
                 TokenToolbar(model:model)
             } else if model.tab==0,navigation.page == .electricity {
                 Spacer(minLength:4)
                 ElectricitySourcePicker(store:model.electricity)
-            } else if model.tab==0,navigation.page == .thermal,AppDistribution.isAppStore {
-                Text(L(AppDistribution.monitoringOnlyMessage)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+            } else if model.tab==0,navigation.page == .sensors {
+                Spacer(minLength:4)
+                SensorTimestamp(readings:model.readings)
+            } else if model.tab==0,navigation.page == .thermal {
+                Spacer(minLength:4)
+                Button {navigation.page = .sensors} label:{
+                    Label(L("查看传感器"),systemImage:AppSymbols.resolve("sensor"))
+                }.buttonStyle(AppChoiceButtonStyle())
             }
         }
     }
@@ -134,7 +169,7 @@ struct ConsoleShell:View {
 extension View {
     /// Shared reading width and leading edge for all main pages; wide windows stay readable.
     func consolePageContent()->some View {
-        self.frame(maxWidth:1120,alignment:.leading).padding(.horizontal,28)
+        self.frame(maxWidth:1120,alignment:.leading).padding(.horizontal,24)
             .frame(maxWidth:.infinity,alignment:.leading)
     }
 }
@@ -145,7 +180,7 @@ private struct ConsoleNavigation<Sidebar:View,Detail:View>:View {
     init(@ViewBuilder sidebar:()->Sidebar,@ViewBuilder detail:()->Detail) {self.sidebar=sidebar();self.detail=detail()}
     var body:some View {
         HStack(spacing:0) {
-            sidebar.frame(width:220).frame(maxHeight:.infinity)
+            sidebar
             detail.frame(minWidth:620,maxWidth:.infinity,maxHeight:.infinity)
         }
     }

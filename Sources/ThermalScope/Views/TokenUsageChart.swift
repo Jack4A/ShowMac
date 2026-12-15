@@ -8,12 +8,14 @@ struct TokenUsageChart:View {
     @State private var hovered:Date?
     @State private var pinned:Date?
     private var selection:Date? {hovered ?? pinned}
-    private let height:CGFloat=136
+    private let compact:Bool
+    private var height:CGFloat {compact ? 82:136}
     static let inputColor=Palette.violet
     static let outputColor=Palette.teal
     static let otherColor=Palette.secondaryText
 
-    init(buckets:[TokenUsageBucket],period:ElectricityPeriod,now:Date=Date()) {
+    init(buckets:[TokenUsageBucket],period:ElectricityPeriod,now:Date=Date(),compact:Bool=false) {
+        self.compact=compact
         self.period=period
         // Keep the full weekday context, but avoid plotting a long tail of future zeros.
         let last=buckets.lastIndex{$0.interval.start<=now || $0.requests>0}
@@ -22,34 +24,17 @@ struct TokenUsageChart:View {
 
     var body:some View {
         let maximum=Self.axisMaximum(buckets.map(\.counts.total).max() ?? 0)
-        HStack(alignment:.top,spacing:8) {
-            ZStack(alignment:.top) {
-                VStack(spacing:0) {
-                    ForEach(0..<2) {_ in
-                        Rectangle().fill(Palette.border.opacity(0.55)).frame(height:0.5)
-                        Spacer(minLength:0)
-                    }
-                    Rectangle().fill(Palette.border).frame(height:0.5)
-                }.frame(height:height).accessibilityHidden(true)
-                HStack(alignment:.bottom,spacing:0) {
-                    ForEach(Array(buckets.enumerated()),id:\.element.id) {index,bucket in
-                        column(index,bucket,maximum:maximum)
-                    }
-                }
-                if let index=buckets.firstIndex(where:{$0.id==selection}) {
-                    readout(buckets[index])
-                        .frame(maxWidth:.infinity,alignment:index<buckets.count/2 ? .trailing:.leading)
-                        .allowsHitTesting(false)
+        UsageBarGrid(height:height,top:TokenFormat.compact(maximum),middle:TokenFormat.compact(maximum/2)) {
+            HStack(alignment:.bottom,spacing:0) {
+                ForEach(Array(buckets.enumerated()),id:\.element.id) {index,bucket in
+                    column(index,bucket,maximum:maximum)
                 }
             }
-            VStack(alignment:.trailing,spacing:0) {
-                Text(TokenFormat.compact(maximum)).offset(y:-5)
-                Spacer()
-                Text(TokenFormat.compact(maximum/2))
-                Spacer()
-                Text("0").offset(y:5)
-            }.font(.system(size:10)).appMonospacedDigit().foregroundColor(Palette.secondaryText)
-                .frame(height:height).fixedSize(horizontal:true,vertical:false).accessibilityHidden(true)
+            if let index=buckets.firstIndex(where:{$0.id==selection}) {
+                readout(buckets[index])
+                    .frame(maxWidth:.infinity,alignment:index<buckets.count/2 ? .trailing:.leading)
+                    .allowsHitTesting(false)
+            }
         }.accessibilityElement(children:.contain).accessibilityLabel(L("Token 用量"))
     }
 
@@ -78,10 +63,10 @@ struct TokenUsageChart:View {
                                 .frame(height:CGFloat(counts.input)*scale)
                         }.frame(maxWidth:24).clipShape(RoundedRectangle(cornerRadius:4,style:.continuous))
                             .opacity(selection==nil || selected ? 0.95:0.45)
-                            .padding(.horizontal,period == .month ? 2:3)
+                            .padding(.horizontal,compact ? 1.5:(period == .month ? 2:3))
                     }
                 }.frame(height:height)
-                Text(tick(index,bucket)).font(.system(size:10)).foregroundColor(Palette.secondaryText)
+                Text(period.axisTick(bucket.id,index:index,count:buckets.count,compact:compact)).font(.system(size:10)).foregroundColor(Palette.secondaryText)
                     .lineLimit(1).fixedSize().frame(width:0,height:13)
             }.frame(maxWidth:.infinity).contentShape(Rectangle())
         }.buttonStyle(.plain)
@@ -113,16 +98,5 @@ struct TokenUsageChart:View {
             Text(details(bucket.counts)).foregroundColor(Palette.secondaryText)
         }.font(.system(size:11)).appMonospacedDigit().padding(10)
             .appBackground {RoundedRectangle(cornerRadius:10).fill(Palette.surface).shadow(color:.black.opacity(0.14),radius:6,y:2)}
-    }
-    private func tick(_ index:Int,_ bucket:TokenUsageBucket)->String {
-        if period == .day || period == .month {
-            let step=buckets.count<=14 ? 1:(buckets.count<=22 ? 2:(period == .day ? 4:5))
-            let value=Calendar.current.component(period == .day ? .hour:.day,from:bucket.id)
-            let last=buckets.count-1
-            return index==0 || index==last || (value%step==0 && (step==1 || index<last-1)) ? String(value):""
-        }
-        let formatter=DateFormatter();formatter.locale=ElectricityFormat.locale
-        formatter.setLocalizedDateFormatFromTemplate(period == .year ? "MMM":"EEE")
-        return formatter.string(from:bucket.id)
     }
 }

@@ -7,6 +7,15 @@ import ThermalCore
     private(set) var activity=TokenActivity()
     var availableProviders:Set<TokenProvider> {activity.providers}
     @Published private(set) var quotas:[AgentQuotaWindow]=[]
+    @Published private(set) var budgets:[String:AgentTokenBudget]=[:]
+    @Published private(set) var quotaPaths:[String:String]=[:]
+    @Published private(set) var useSharedQuota=false
+    nonisolated static var quotaFolder:URL {
+        FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("ShowMac/Quotas",isDirectory:true)
+    }
+    nonisolated static var sharedQuotaURL:URL {
+        FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("CodexBar/CLIUsageCache/usage.json")
+    }
     var onChange:(()->Void)?
     @Published private(set) var hasScanned=false
     @Published private(set) var isScanning=false
@@ -24,10 +33,12 @@ import ThermalCore
     private final class Worker:@unchecked Sendable {
         var engine:AgentUsageEngine?
         let quotaReader=AgentQuotaReader()
-        func quota(custom:[String:String])->[AgentQuotaWindow] {
+        func quota(custom:[String:String],paths:[String:String],shared:Bool)->[AgentQuotaWindow] {
             var environment=ProcessInfo.processInfo.environment
             if let path=custom["codex"] {environment[TokenProvider.codex.environmentKey]=path}
-            return quotaReader.readCodex(roots:TokenProvider.codex.roots(environment:environment))+ClaudeQuotaIntegration.read()
+            let native=quotaReader.readCodex(roots:TokenProvider.codex.roots(environment:environment))+ClaudeQuotaIntegration.read()
+            return AgentQuotaReports.collect(native:native,folder:TokenUsageStore.quotaFolder,paths:paths,
+                                             shared:shared ? TokenUsageStore.sharedQuotaURL:nil)
         }
         func scan(custom:[String:String],cache:URL?)->TokenScanSnapshot {
             if engine==nil {
@@ -43,6 +54,11 @@ import ThermalCore
         enabled=(defaults.object(forKey:"tokenUsageEnabled") as? Bool) ?? true
         custom=(defaults.dictionary(forKey:"tokenUsageLocations") as? [String:String]) ?? [:]
         if self.persistent {
+            quotaPaths=defaults.dictionary(forKey:"agentQuotaPaths") as? [String:String] ?? [:]
+            useSharedQuota=defaults.bool(forKey:"agentQuotaSharing")
+            if let data=defaults.data(forKey:"agentTokenBudgets"),let rules=try? JSONDecoder().decode([String:AgentTokenBudget].self,from:data) {
+                budgets=rules.filter{TokenProvider(rawValue:$0.key) != nil && $0.value.limit>0}
+            }
             let timer=DispatchSource.makeTimerSource(queue:.main)
             timer.schedule(deadline:.now()+1,repeating:60)
             timer.setEventHandler{[weak self] in MainActor.assumeIsolated{self?.refresh()}}
@@ -66,6 +82,73 @@ import ThermalCore
         let result=TokenUsageReport(events:window,in:range,provider:provider,intervals:period.chartIntervals(containing:range.start))
         if reports.count>=8 {reports.removeAll(keepingCapacity:true)};reports[query]=result;return result
     }
+    /// A valid zero-token event is different from an empty reporting period.
+    func recordedUsage(_ configuration:TokenMenuConfiguration=TokenMenuConfiguration(),at now:Date=Date())->TokenUsageReport? {
+        guard enabled,hasScanned else{return nil}
+        let range=configuration.period.interval(containing:now)
+        let usage=report(in:range,provider:configuration.tool,period:configuration.period)
+        return usage.events.isEmpty ? nil:usage
+    }
+    func unavailableTitle()->String? {
+        if !enabled {return "Token 统计已暂停"}
+        if !hasScanned {return "正在读取本机用量日志…"}
+        if snapshot.events.isEmpty {return "当前时段没有用量记录"}
+        return nil
+    }
+    func setBudget(_ budget:AgentTokenBudget?,for provider:TokenProvider) {
+        if let budget,budget.limit<=0 {return}
+        budgets[provider.rawValue]=budget
+        if persistent,let data=try? JSONEncoder().encode(budgets) {defaults.set(data,forKey:"agentTokenBudgets")}
+        quotas=quotas.filter{$0.origin != .budget}+activity.budgetWindows(budgets,at:Date())
+        onChange?()
+    }
+    func setQuotaFile(_ file:URL?,for provider:TokenProvider) {
+        quotaPaths[provider.rawValue]=file?.path
+        if persistent {defaults.set(quotaPaths,forKey:"agentQuotaPaths")}
+        quotas.removeAll{$0.provider==provider && $0.origin != .budget}
+        generation+=1;refresh();onChange?()
+    }
+    func setSharedQuota(_ value:Bool) {
+        useSharedQuota=value
+        if persistent {defaults.set(value,forKey:"agentQuotaSharing")}
+        if !value {quotas.removeAll{$0.origin == .codexBar}}
+        generation+=1;refresh();onChange?()
+    }
+
+    struct QuotaGroup:Identifiable {
+        let first:AgentQuotaWindow
+        let rows:[AgentQuotaWindow]
+        var id:String {first.provider.rawValue+":"+first.pool}
+        var provider:TokenProvider {first.provider}
+        var pool:String {first.pool}
+        var isBudget:Bool {first.origin == .budget}
+        var isStandard:Bool {pool=="codex" || pool=="default"}
+    }
+    func quotaGroups(preferred:TokenMenuConfiguration?=nil,at now:Date=Date())->[QuotaGroup] {
+        guard enabled else{return []}
+        let live=quotas.filter{$0.remaining(at:now) != nil}
+        let groups=Dictionary(grouping:live,by:{$0.provider.rawValue+":"+$0.pool}).values.compactMap {rows->QuotaGroup? in
+            let sorted=rows.sorted{($0.minutes ?? 0,$0.window)<($1.minutes ?? 0,$1.window)}
+            guard let first=sorted.first else{return nil}
+            return QuotaGroup(first:first,rows:sorted)
+        }
+        func rank(_ group:QuotaGroup)->Int {
+            if preferred?.tool==group.provider && group.rows.contains(where:{$0.id==preferred?.quotaID}) {return 0}
+            if group.isBudget {return 5}
+            if group.isStandard && preferred?.tool==group.provider {return 1}
+            if group.isStandard && group.provider == .codex {return 2}
+            return group.isStandard ? 3:4
+        }
+        return groups.sorted{(rank($0),$0.id)<(rank($1),$1.id)}
+    }
+    /// Prefer the user's pinned allowance. Never blend separate providers or pools.
+    func overviewQuotas(preferred:TokenMenuConfiguration?,at now:Date=Date())->[AgentQuotaWindow] {
+        let groups=quotaGroups(preferred:preferred,at:now)
+        if let id=preferred?.quotaID {
+            return groups.first{$0.provider==preferred?.tool && $0.rows.contains{$0.id==id}}?.rows ?? []
+        }
+        return groups.first{preferred?.tool==nil || $0.provider==preferred?.tool}?.rows ?? []
+    }
     var firstDate:Date? {snapshot.events.first?.date}
     func location(for provider:TokenProvider)->String {
         let home=FileManager.default.homeDirectoryForCurrentUser.path
@@ -86,17 +169,19 @@ import ThermalCore
     func refresh() {
         guard persistent,enabled,!stopped,!isScanning else{return}
         isScanning=true
-        let current=generation,custom=self.custom
+        let current=generation,custom=self.custom,paths=quotaPaths,shared=useSharedQuota
         let cache=FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask).first?.appendingPathComponent("ShowMac/agent-usage-cache.json")
         queue.async{[weak self,worker] in
-            let quotas=worker.quota(custom:custom)
+            let quotas=worker.quota(custom:custom,paths:paths,shared:shared)
             let result=worker.scan(custom:custom,cache:cache)
             let activity=TokenActivity(events:result.events)
             DispatchQueue.main.async {
                 guard let self,!self.stopped else{return}
                 self.isScanning=false
                 guard self.enabled,self.generation==current else{self.refresh();return}
-                self.reports.removeAll(keepingCapacity:true);self.activity=activity;self.snapshot=result;self.quotas=quotas;self.hasScanned=true;self.onChange?()
+                self.reports.removeAll(keepingCapacity:true);self.activity=activity;self.snapshot=result
+                self.quotas=quotas+activity.budgetWindows(self.budgets,at:Date())
+                self.hasScanned=true;self.onChange?()
             }
         }
     }

@@ -44,20 +44,19 @@ struct TemperaturePanel:View,Equatable {
     @ObservedObject var timeline:TemperatureTimelineStore
     @AppStorage("menuCPUWarnings") private var warningsEnabled=true
     @Environment(\.neutralPanels) private var neutralPanels
-    static func ==(lhs:Self,rhs:Self)->Bool {lhs.timeline === rhs.timeline && lhs.expanded==rhs.expanded && lhs.allowsSensorSelection==rhs.allowsSensorSelection}
-    let expanded:Bool
-    var allowsSensorSelection=true
+    static func ==(lhs:Self,rhs:Self)->Bool {lhs.timeline === rhs.timeline && lhs.detail==rhs.detail}
+    let detail:LiveMetricReading?
     @State private var hovered:ModeRecord?
     @State private var frozen:[ModeRecord]?
     @State private var frozenEnd:Date?
     @State private var automatic=false
     @State private var filled=false
-    init(timeline:TemperatureTimelineStore,expanded:Bool,allowsSensorSelection:Bool=true,initialArea:Bool=false) {
-        self.timeline=timeline;self.expanded=expanded;self.allowsSensorSelection=allowsSensorSelection
+    init(timeline:TemperatureTimelineStore,detail:LiveMetricReading?=nil,initialArea:Bool=false) {
+        self.timeline=timeline;self.detail=detail
         self._filled=State(initialValue:initialArea)
     }
     var end:Date {frozenEnd ?? timeline.end}
-    var start:Date {end.addingTimeInterval(-Double(timeline.minutes*60))}
+    var start:Date {timeline.range.start(first:full.first?.date,end:end)}
     var full:[ModeRecord] {frozen ?? timeline.fullPoints}
     var points:[ModeRecord] {frozen.map{SensorTimeline.decimated($0)} ?? timeline.points}
     var scale:ClosedRange<Double> {MetricPlot.scale(full.map(\.temperature),automatic:automatic,baseline:20,upper:130)}
@@ -76,45 +75,52 @@ struct TemperaturePanel:View,Equatable {
             HStack(alignment:.firstTextBaseline,spacing:8) {
                 Text(L("温度趋势")).font(.system(size:14,weight:.semibold))
                 Text("°C").font(.system(size:11)).foregroundColor(Palette.secondaryText)
-                if expanded || !transitions.isEmpty {
+                if detail != nil || !transitions.isEmpty {
                     let hint=L(ControlAvailability.isAppleSilicon ? "竖线：检测到运行模式切换。":"虚线：睿频关闭；竖线：检测到切换。")
                     Image(systemName:"info.circle").foregroundColor(Palette.secondaryText).help(hint).accessibilityLabel(hint)
+                }
+                if !full.isEmpty {
+                    Text(timeline.range.periodText(first:full.first?.date,last:full.last?.date))
+                        .font(AppTypography.caption).foregroundColor(Palette.secondaryText).appMonospacedDigit().lineLimit(1)
                 }
                 Spacer(minLength:8)
                 if timeline.isPreview {Text(L("模拟")).font(AppTypography.caption).foregroundColor(.orange)}
                 HStack(spacing:8) {
-                    if allowsSensorSelection {
+                    if detail == nil {
                         temperatureSourceMenu
                     }
-                    SensorTrendRangePicker(minutes:$timeline.minutes)
+                    SensorTrendRangePicker(range:$timeline.range)
                     if !points.isEmpty {ChartOptions(automatic:$automatic,filled:$filled,paused:frozen != nil,onPause:togglePause)}
                 }.fixedSize(horizontal:true,vertical:false)
             }
             if points.isEmpty {
                 SensorUnavailableNotice()
-            } else {
-            temperatureChart.help(L("悬停或点击查看读数"))
-                .appOverlay(alignment:(hovered?.date ?? end)<start.addingTimeInterval(end.timeIntervalSince(start)/2) ? .topTrailing:.topLeading) {
-                    if let hovered {
-                        ChartReadout(date:hovered.date,value:String(format:"%.1f°C",hovered.temperature),mode:hovered.mode,color:color(hovered.mode))
-                    }
+            } else if let detail {
+                StatisticsSplit {
+                    LiveMetricSummary(reading:detail,values:full.map(\.temperature))
+                } chart:{
+                    inspectedChart
                 }
-            Divider().opacity(0.4)
-            if neutralPanels {
+            } else {
+                inspectedChart
+                Divider().opacity(0.4)
                 HStack(spacing:20) {
-                    summary(L("最新温度"),full.last?.temperature,"°C").frame(maxWidth:.infinity,alignment:.leading)
+                    summary(L("最低"),full.map(\.temperature).min(),"°C").frame(maxWidth:.infinity,alignment:.leading)
                     Divider().frame(height:36).opacity(0.45)
                     summary(L("区间均温"),average,"°C").frame(maxWidth:.infinity,alignment:.leading)
                     Divider().frame(height:36).opacity(0.45)
                     summary(L("最高"),full.map(\.temperature).max(),"°C").frame(maxWidth:.infinity,alignment:.leading)
                 }
-            } else {
-                HStack(spacing:24) {
-                    summary(L("最新温度"),full.last?.temperature,"°C");summary(L("区间均温"),average,"°C");summary(L("最高"),full.map(\.temperature).max(),"°C");Spacer()
+            }
+        }.modifier(TemperaturePanelSurface(detail:detail?.kind)).onChange(of:timeline.sensor){_ in resume()}.onChange(of:timeline.range){_ in resume()}.onDisappear{resume()}
+    }
+    private var inspectedChart:some View {
+        temperatureChart.help(L("悬停或点击查看读数"))
+            .appOverlay(alignment:(hovered?.date ?? end)<start.addingTimeInterval(end.timeIntervalSince(start)/2) ? .topTrailing:.topLeading) {
+                if let hovered {
+                    ChartReadout(date:hovered.date,value:String(format:"%.1f°C",hovered.temperature),mode:hovered.mode,color:color(hovered.mode))
                 }
             }
-            }
-        }.modifier(TemperaturePanelSurface(neutral:neutralPanels)).onChange(of:timeline.sensor){_ in resume()}.onChange(of:timeline.minutes){_ in resume()}.onDisappear{resume()}
     }
     private var temperatureSourceMenu:some View {
         AppChoicePicker(title:L("温度来源"),selection:$timeline.sensor,
@@ -128,10 +134,10 @@ struct TemperaturePanel:View,Equatable {
             return MetricPlotView.Series(id:"mode:\(segment)",points:values.map{.init(x:$0.date.timeIntervalSince1970,y:$0.temperature,segment:$0.segment)},color:color(values[0].mode),filled:filled,dash:values[0].turboDisabled == true ? [5,3]:[])
         }
         let warnings=MetricPlotView.metricSeries(warningRuns)
-        MetricPlotView(series:base+warnings,xRange:start.timeIntervalSince1970...end.timeIntervalSince1970,yRange:scale,rules:transitions.map{.init(id:String(describing:$0.id),x:$0.date.timeIntervalSince1970,color:color($0.mode))},axes:true,xLabel:MetricPlotView.timeLabel,selection:hovered.map{.init(x:$0.date.timeIntervalSince1970,y:$0.temperature)},selectionColor:hovered.map{color($0.mode)} ?? accent,onInspect:{value in
+        MetricPlotView(series:base+warnings,xRange:start.timeIntervalSince1970...end.timeIntervalSince1970,yRange:scale,rules:transitions.map{.init(id:String(describing:$0.id),x:$0.date.timeIntervalSince1970,color:color($0.mode))},axes:true,xLabel:MetricPlotView.timeLabel(span:end.timeIntervalSince(start)),selection:hovered.map{.init(x:$0.date.timeIntervalSince1970,y:$0.temperature)},selectionColor:hovered.map{color($0.mode)} ?? accent,onInspect:{value in
             guard let value,let nearest=full.min(by:{abs($0.date.timeIntervalSince1970-value)<abs($1.date.timeIntervalSince1970-value)}),abs(nearest.date.timeIntervalSince1970-value)<=15 else {hovered=nil;return}
             hovered=nearest
-        }).frame(height:expanded ? 250:142).padding(.top,expanded ? 8:0).accessibilityLabel(L("按运行模式分色的温度时间线"))
+        }).frame(height:detail == nil ? 136:172).accessibilityElement(children:.ignore).accessibilityLabel(L("按运行模式分色的温度时间线"))
 
     }
 
@@ -147,10 +153,9 @@ struct TemperaturePanel:View,Equatable {
     }
 }
 private struct TemperaturePanelSurface:ViewModifier {
-    let neutral:Bool
-    @ViewBuilder func body(content:Content)->some View {
-        if neutral {content.padding(18).modifier(NeutralPanelSurface())}
-        else {content.subtlePanel()}
+    let detail:MetricKind?
+    func body(content:Content)->some View {
+        content.padding(detail == nil ? 16:18).modifier(NeutralPanelSurface(accent:detail.map(MonitorAppearance.metric)))
     }
 }
 struct AmbientCanvas:View {

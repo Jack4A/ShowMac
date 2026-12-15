@@ -11,11 +11,11 @@ import ThermalCore
         defer{try? FileManager.default.removeItem(at:root)}
         do {
             guard AgentProviderArtwork.image(.codex)?.isValid==true,AgentProviderArtwork.image(.claude)?.isValid==true else{throw ScopeError.message("Provider artwork not bundled")}
-            let localized:[(Int64,String)]=[(9999,"9,999"),(10_000,"1万"),(75_750,"7.58万"),(1_500_000,"1.5百万"),(25_000_000,"2.5千万"),(559_710_000,"5.6亿"),(1_200_000_000_000,"1.2万亿")]
+            let localized:[(Int64,String)]=[(9999,"9,999"),(10_000,"1万"),(75_750,"7.58万"),(1_500_000,"150万"),(25_000_000,"2500万"),(559_710_000,"5.6亿"),(1_200_000_000_000,"1.2万亿")]
             for (value,expected) in localized {guard TokenFormat.compact(value,language:"zh-Hans")==expected else{throw ScopeError.message("Chinese token magnitude: "+String(value))}}
             let compactExamples:[(Int64,String,String,String)]=[
-                (9999,"zh-Hans","9,999",""),(1_500_000,"zh-Hans","1.5","百万"),
-                (559_710_000,"zh-Hant","5.6","億"),(75_750,"en","75.75","K")
+                (9999,"zh-Hans","9,999",""),(1_500_000,"zh-Hans","150","万"),
+                (25_000_000,"zh-Hant","2500","萬"),(559_710_000,"zh-Hant","5.6","億"),(75_750,"en","75.75","K")
             ]
             for (value,language,number,unit) in compactExamples {
                 let parts=TokenFormat.compactParts(value,language:language)
@@ -34,7 +34,22 @@ import ThermalCore
                 TokenUsageEvent(id:"other",provider:.claude,date:range.start,model:"two",counts:TokenCounts(unclassified:15)),
                 TokenUsageEvent(id:"before",provider:.codex,date:range.start.addingTimeInterval(-1),model:"earlier",counts:TokenCounts(output:30))]
             try verifyDashboard(model.navigation)
+            model.navigation.go(.quota)
+            guard model.navigation.page == .tokens,model.navigation.section == .quota else{throw ScopeError.message("Quota shortcut")}
+            model.navigation.showTokens(period:.day)
+            guard model.navigation.section==nil,model.navigation.tokenProvider=="all" else{throw ScopeError.message("Today's tokens inherited a stale quota link or filter")}
+            model.tokens.setPreview([TokenUsageEvent(id:"recorded-zero",provider:.codex,date:range.start,model:"",counts:TokenCounts())])
+            guard model.tokens.recordedUsage(at:now)?.counts.total==0,
+                  model.tokens.recordedUsage(at:range.end)==nil else{throw ScopeError.message("Empty period and recorded zero must remain distinct")}
             model.tokens.setPreview(windowEvents)
+            let overview=model.tokens.overviewQuotas(preferred:nil,at:now)
+            guard model.tokens.unavailableTitle()==nil,overview.map(\.minutes)==[300,10080],
+                  overview.map({$0.remaining(at:now)})==[68,42] else{throw ScopeError.message("Dashboard allowance periods or values")}
+            model.tokens.enabled=false
+            guard model.tokens.unavailableTitle()=="Token 统计已暂停",model.tokens.overviewQuotas(preferred:nil).isEmpty,
+                  model.tokens.recordedUsage(at:now)==nil,StatusTokenContent(model:model,at:now)==nil,
+                  model.tokenMenuReading(metric:.tokenQuota).number==nil else{throw ScopeError.message("Paused statistics leaked the previous allowance")}
+            model.tokens.enabled=true
             let scoped=model.tokens.report(in:range)
             guard scoped.counts.total==65,scoped.buckets.first?.counts==scoped.counts,scoped.counts.cacheHitRate==0.5,
                   model.tokens.report(in:range,provider:.codex).counts.total==50,
@@ -58,14 +73,39 @@ import ThermalCore
             let malformed=Data("{\"provider\":\"unknown-tool\",\"period\":\"future-period\"}".utf8)
             guard let normalized=try? JSONDecoder().decode(TokenMenuConfiguration.self,from:malformed),normalized.provider=="all",normalized.period == .day else{throw ScopeError.message("Malformed token settings fallback")}
             let quota=model.tokenMenuReading(metric:.tokenQuota)
-            guard quota.number==42 else{throw ScopeError.message("Most constrained quota selection")}
+            guard quota.number==42,quota.quotaWindow?.minutes==10080 else{throw ScopeError.message("Most constrained quota selection")}
             let shared=AgentQuotaWindow(provider:.codex,pool:"codex",window:"primary",minutes:300,usedPercent:30,resetsAt:now.addingTimeInterval(3000),observedAt:now)
             let separate=AgentQuotaWindow(provider:.codex,pool:"model-specific",window:"primary",minutes:300,usedPercent:95,resetsAt:now.addingTimeInterval(3000),observedAt:now)
             model.tokens.setPreviewQuotas([shared,separate])
+            let pinnedPool=TokenMenuConfiguration(provider:"codex",quotaID:separate.id)
+            guard model.tokens.overviewQuotas(preferred:nil,at:now)==[shared],
+                  model.tokens.overviewQuotas(preferred:pinnedPool,at:now)==[separate],
+                  model.tokens.overviewQuotas(preferred:pinnedPool,at:now.addingTimeInterval(901)).isEmpty else{
+                throw ScopeError.message("Dashboard mixed allowance pools or showed an expired window")
+            }
             guard model.tokenMenuReading(metric:.tokenQuota).number==70,model.tokenMenuReading(metric:.tokenQuota,configuration:TokenMenuConfiguration(provider:"codex",quotaID:separate.id)).number==5 else{throw ScopeError.message("Independent model quota mixed with shared account allowance")}
             guard model.tokenMenuReading(metric:.tokenQuota,configuration:TokenMenuConfiguration(provider:"codex",quotaID:"codex:missing:primary")).number==nil else{throw ScopeError.message("Missing explicit quota silently fell back to another pool")}
             model.tokens.setPreviewQuotas([AgentQuotaWindow(provider:.codex,pool:"codex",window:"primary",minutes:300,usedPercent:42,resetsAt:now.addingTimeInterval(-1),observedAt:now.addingTimeInterval(-2))])
             guard model.tokenMenuReading(metric:.tokenQuota).number==nil else{throw ScopeError.message("Expired quota shown as fresh")}
+            let everyAgent=TokenProvider.allCases.map{AgentQuotaWindow(provider:$0,window:"primary",minutes:300,
+                usedPercent:23,resetsAt:now.addingTimeInterval(900),observedAt:now,origin:.report)}
+            model.tokens.setPreviewQuotas(everyAgent)
+            guard model.tokens.quotaGroups(at:now).count==TokenProvider.allCases.count else{throw ScopeError.message("Quota groups collapsed different agents")}
+            for agent in TokenProvider.allCases {
+                let configuration=TokenMenuConfiguration(provider:agent.rawValue)
+                guard model.tokens.overviewQuotas(preferred:configuration,at:now).first?.provider==agent,
+                      model.tokenMenuReading(metric:.tokenQuota,configuration:configuration,at:now).number==77 else{
+                    throw ScopeError.message("An agent could not be selected in the allowance overview or menu bar")
+                }
+            }
+            model.tokens.setBudget(AgentTokenBudget(limit:200,period:.day),for:.codex)
+            model.tokens.setBudget(AgentTokenBudget(limit:200,period:.day),for:.cursor)
+            guard model.tokens.quotas.filter({$0.origin == .budget}).count==1,
+                  model.tokens.quotas.first(where:{$0.origin == .budget})?.remaining()==40,
+                  model.tokenMenuReading(metric:.tokenQuota,at:now).number==77 else{throw ScopeError.message("Budget replaced a report or invented missing usage")}
+            model.tokens.setBudget(nil,for:.codex)
+            model.tokens.setBudget(nil,for:.cursor)
+            model.tokens.setPreviewQuotas([shared])
             guard MenuBarComponent.template(metric:.tokenQuota,style:.history).style == .ring else{throw ScopeError.message("Quota is not a token history graph")}
             for dark in [false,true] {
                 let tile=MenuBarAppearanceRenderer.tile(component:token,model:model)

@@ -2,66 +2,54 @@ import SwiftUI
 import ThermalCore
 
 struct ElectricityOverviewCard:View {
-    @ObservedObject var store:ElectricityHistoryStore
-    @ObservedObject var tokens:TokenUsageStore
+    let store:ElectricityHistoryStore
+    let today:ElectricityTotals
+    let now:Date
     let onOpen:()->Void
-    var onTokens:(()->Void)?=nil
-    private var range:DateInterval {ElectricityPeriod.day.interval(containing:Date())}
-    private var today:ElectricityTotals {store.history.totals(source:store.source,in:range)}
-    private var energy:(value:String,unit:String) {
-        let totals=today
-        guard totals.observedSeconds>0 else{return ("—","")}
-        return (ElectricityFormat.number(totals.kilowattHours,maximum:3),L("度"))
-    }
-    private var token:(value:String,unit:String) {
-        guard tokens.enabled && tokens.hasScanned && !tokens.snapshot.events.isEmpty else{return ("—","")}
-        return TokenFormat.compactParts(tokens.report(in:range).counts.total)
-    }
     var body:some View {
-        let usage=token, power=energy
-        HStack(spacing:16) {
-            Button(action:onOpen) {
-                HStack(spacing:12) {
-                    icon("bolt.fill",color:Palette.teal)
-                    energySummary(power)
-                    Spacer(minLength:0)
-                    Image(systemName:"chevron.right").font(.system(size:10,weight:.medium)).foregroundColor(Palette.secondaryText.opacity(0.65))
-                }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
-            }.buttonStyle(OverviewButtonStyle()).accessibilityLabel(L("今日用电")+" · "+power.value+" "+power.unit)
-            Divider().frame(height:32).opacity(0.5)
-            Button(action:onTokens ?? onOpen) {
-                HStack(spacing:12) {
-                    icon("number",color:Palette.violet)
-                    tokenSummary(usage)
-                    Spacer(minLength:0)
-                    Image(systemName:"chevron.right").font(.system(size:10,weight:.medium)).foregroundColor(Palette.secondaryText.opacity(0.65))
-                }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
-            }.buttonStyle(OverviewButtonStyle()).accessibilityLabel(L("今日 Token")+" · "+usage.value+usage.unit)
-        }.accessibilityElement(children:.contain).accessibilityIdentifier("electricityOverviewCard")
-    }
-    private func icon(_ name:String,color:Color)->some View {
-        Image(systemName:name).font(.system(size:14,weight:.semibold))
-            .foregroundColor(color).frame(width:30,height:30)
-            .appBackground(color.opacity(0.11),in:Circle()).accessibilityHidden(true)
-    }
-    private func energySummary(_ amount:(value:String,unit:String))->some View {
-        VStack(alignment:.leading,spacing:3) {
-            Text(L("今日用电")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-            HStack(spacing:8) {
-                MetricValue(value:amount.value,unit:amount.unit,size:20,unitSize:11)
-                if let cost=today.cost(rate:store.rate) {
-                    Text(ElectricityFormat.money(cost,currency:store.currency)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+        let amount=ElectricityFormat.energy(today.kilowattHours)
+        let cost=today.cost(rate:store.rate).map{ElectricityFormat.money($0,currency:store.currency)}
+        return Button(action:onOpen) {
+            VStack(alignment:.leading,spacing:5) {
+                HStack {
+                    Label {
+                        Text(L("今日用电")).foregroundColor(Palette.secondaryText)
+                    } icon:{
+                        Image(systemName:"bolt.fill").foregroundColor(Palette.teal)
+                    }.font(AppTypography.caption)
+                    Spacer(minLength:4)
+                    OverviewChevron()
                 }
-            }
-        }
-    }
-    private func tokenSummary(_ amount:(value:String,unit:String))->some View {
-        VStack(alignment:.leading,spacing:3) {
-            Text(L("今日 Token")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-            MetricValue(value:amount.value,unit:amount.unit,size:20,unitSize:12)
-        }
+                HStack(spacing:5) {
+                    MetricValue(value:amount,unit:L("度"),size:28).layoutPriority(1)
+                    Spacer(minLength:0)
+                    hourlyBars.frame(minWidth:24,maxWidth:68).frame(height:26)
+                }.frame(minHeight:34)
+                Text(cost ?? ElectricityFormat.duration(today.observedSeconds)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+            }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
+        }.buttonStyle(OverviewButtonStyle()).accessibilityIdentifier("electricityOverviewCard")
     }
 
+    private var hourlyBars:some View {
+        let source=store.source
+        let hours=ElectricityPeriod.day.chartIntervals(containing:now).map{store.history.totals(source:source,in:$0)}
+        let peak=hours.map(\.wattHours).max() ?? 0
+        return GeometryReader {proxy in
+            if let start=hours.firstIndex(where:{$0.observedSeconds>0}),let end=hours.lastIndex(where:{$0.observedSeconds>0}) {
+                let step=min(8,proxy.size.width/CGFloat(end-start+1))
+                ForEach(start...end,id:\.self) {index in
+                    let hour=hours[index]
+                    if hour.observedSeconds>0 {
+                        let height=peak>0 ? max(1,proxy.size.height*CGFloat(hour.wattHours/peak)):1
+                        RoundedRectangle(cornerRadius:1.5,style:.continuous)
+                            .fill(Palette.teal.opacity(index==end ? 1:0.68))
+                            .frame(width:max(1,step*0.72),height:height)
+                            .position(x:proxy.size.width-step*(CGFloat(end-index)+0.5),y:proxy.size.height-height/2)
+                    }
+                }
+            }
+        }.accessibilityHidden(true)
+    }
 }
 
 struct ElectricityPowerCurve:View {
@@ -85,8 +73,8 @@ struct ElectricityPowerCurve:View {
         VStack(alignment:.leading,spacing:12) {
             MetricPlotView(series:series,xRange:range.start.timeIntervalSince1970...range.end.timeIntervalSince1970,
                            yRange:MetricPlot.scale(records.compactMap(\.value),automatic:true,upper:100),axes:!compact,
-                           xTicks:compact ? nil:(0...4).map{range.start.timeIntervalSince1970+range.duration*Double($0)/4},
-                           xLabel:{ElectricityFormat.powerAxis(Date(timeIntervalSince1970:$0),duration:range.duration)},
+                           xTicks:compact ? nil:[0.06,0.5,0.94].map{range.start.timeIntervalSince1970+range.duration*$0},
+                           xLabel:range.duration<180 ? MetricPlotView.timeLabel(span:range.duration):{ElectricityFormat.powerAxis(Date(timeIntervalSince1970:$0),duration:range.duration)},
                            selection:inspected.flatMap{point in point.value.map{.init(x:point.date.timeIntervalSince1970,y:$0)}},selectionColor:Palette.teal,
                            placeholder:compact ? nil:L("尚无实测功率明细"),onInspect:compact ? nil:inspect)
                 .accessibilityLabel(L("实测功率曲线"))

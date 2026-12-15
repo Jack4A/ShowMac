@@ -4,7 +4,7 @@ import ThermalCore
 
 @MainActor final class TemperatureTimelineStore:ObservableObject {
     @Published var sensor:SensorCategory = .cpu {didSet{rebuild()}}
-    @Published var minutes:Int=10 {didSet{rebuild()}}
+    @Published var range:TrendRange = .automatic {didSet{rebuild()}}
     @Published private(set) var points:[ModeRecord]=[]
     private(set) var fullPoints:[ModeRecord]=[]
     private var samples:[TimelineSample]=[]
@@ -28,7 +28,7 @@ import ThermalCore
     }
     func resumeVisualUpdates(){rebuild()}
     private func rebuild() {
-        end=samples.last?.snapshot.date ?? Date();start=end.addingTimeInterval(-Double(minutes*60))
+        end=samples.last?.snapshot.date ?? Date();start=end.addingTimeInterval(-Double(range.minutes*60))
         let full=SensorTimeline.records(samples,sensor:sensor,start:start)
         average=full.isEmpty ? nil:full.map(\.temperature).reduce(0,+)/Double(full.count)
         latest=full.last?.temperature;modes=Array(Set(full.map(\.mode))).sorted()

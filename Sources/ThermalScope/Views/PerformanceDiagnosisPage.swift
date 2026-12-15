@@ -31,7 +31,7 @@ struct PerformanceDiagnosisPage:View {
     var body:some View {
         VStack(alignment:.leading,spacing:16) {
             summary.id(ConsoleSection.findings)
-            currentReadings
+            if let metrics {currentReadings(metrics)}
             details
             adjustments.id(ConsoleSection.optimization)
         }.onReceive(navigation.$section) {section in
@@ -59,30 +59,35 @@ struct PerformanceDiagnosisPage:View {
             }.font(AppTypography.caption).foregroundColor(.secondary)
             ForEach(attention) {finding in
                 Divider()
-                DiagnosticFindingRow(finding:finding,onAction:model.follow)
+                DiagnosticFindingRow(readings:model.readings,finding:finding,onAction:model.follow)
             }
         }.padding(18).modifier(NeutralPanelSurface(accent:report.state.tone))
     }
-    private var currentReadings:some View {
-        VStack(alignment:.leading,spacing:14) {
-            Text(L("当前读数")).font(AppTypography.section)
-            VStack(alignment:.leading,spacing:10) {
-                reading("CPU 使用率",value:valueText(metrics?.cpuUsage,unit:"%"),actionTitle:"查看进程") {showProcesses()}
-                Divider()
-                reading(metrics?.gpuTemperature==nil ? "CPU 温度":"CPU / GPU 温度",value:temperatureText,actionTitle:"查看温度曲线") {model.follow(.temperatureTimeline)}
-                Divider()
-                reading("内存压力",value:L(metrics?.memoryPressure?.title ?? "未知"),actionTitle:"查看内存排行") {model.follow(.memoryProcesses)}
-                Divider()
-                reading("热压力",value:L(metrics?.thermalTitle ?? "未知"))
-                Divider()
-                reading("系统性能限制",value:L(metrics?.performanceLimited.map{$0 ? "系统正在限制性能":"未检测到系统限速"} ?? "暂不可用"))
-            }.frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,4)
-        }.subtlePanel()
-    }
-    private var temperatureText:String {
-        let cpu=valueText(metrics?.cpuTemperature,unit:"°C")
-        guard let gpu=metrics?.gpuTemperature else{return cpu}
-        return cpu+" / "+valueText(gpu,unit:"°C")
+    @ViewBuilder private func currentReadings(_ data:DiagnosticMetrics)->some View {
+        let temperatures=[data.cpuTemperature,data.gpuTemperature].compactMap{$0}.map{valueText($0,unit:"°C")}
+        let showThermal=data.thermalTitle != "未知"
+        if data.cpuUsage != nil || !temperatures.isEmpty || data.memoryPressure != nil || showThermal || data.performanceLimited != nil {
+            VStack(alignment:.leading,spacing:14) {
+                Text(L("当前读数")).font(AppTypography.section)
+                if let cpu=data.cpuUsage {
+                    reading("CPU 使用率",value:valueText(cpu,unit:"%"),actionTitle:"查看进程") {showProcesses()}
+                }
+                if !temperatures.isEmpty {
+                    let label=temperatures.count==2 ? "CPU / GPU 温度":(data.cpuTemperature==nil ? "GPU 温度":"CPU 温度")
+                    reading(label,value:temperatures.joined(separator:" / "),actionTitle:"查看温度曲线") {
+                        model.timeline.sensor=data.cpuTemperature==nil ? .gpu:.cpu
+                        model.follow(.temperatureTimeline)
+                    }
+                }
+                if let memory=data.memoryPressure {
+                    reading("内存压力",value:L(memory.title),actionTitle:"查看内存排行") {model.follow(.memoryProcesses)}
+                }
+                if showThermal {reading("热压力",value:L(data.thermalTitle))}
+                if let limited=data.performanceLimited {
+                    reading("系统性能限制",value:L(limited ? "系统正在限制性能":"未检测到系统限速"))
+                }
+            }.subtlePanel()
+        }
     }
     private var details:some View {
         AppDisclosureGroup(L("诊断详情"),isExpanded:$showDetails,inset:22) {
@@ -92,32 +97,35 @@ struct PerformanceDiagnosisPage:View {
                         .font(AppTypography.caption).foregroundColor(.secondary).fixedSize(horizontal:false,vertical:true)
                     Text(L("缺失读数不代表正常；结论仅覆盖当前可用信息。")).font(AppTypography.caption).foregroundColor(.secondary)
                 }
-                VStack(alignment:.leading,spacing:10) {
-                    Text(L("负载来源")).font(.headline)
-                    if let source=metrics?.cpuSource {
-                        sourceRow("CPU 活动最多",source:source,value:String(format:L("平均 %.1f%%（单核 100%%）"),source.averageCPU),seconds:metrics?.processSeconds ?? 0)
-                    }
-                    if let source=metrics?.diskSource {
-                        sourceRow("磁盘读写最多",source:source,value:String(format:L("平均 %@"),diskRateText(source.averageDiskRate)),seconds:source.diskSeconds)
-                    }
-                    if metrics?.cpuSource==nil && metrics?.diskSource==nil {
-                        Text(L("还没有足够的应用采样。")).font(AppTypography.caption).foregroundColor(.secondary)
-                    }
-                    Text(L("应用 CPU 按单核 100% 计，不代表实际耗电量；编译、渲染和传输也可能是正常任务。"))
-                        .font(AppTypography.caption).foregroundColor(.secondary).fixedSize(horizontal:false,vertical:true)
+                if let sample=model.readings.snapshot,let available=sample.availableCPUs,sample.totalCPUs>0 {
+                    reading("可用逻辑处理器",value:"\(available) / \(sample.totalCPUs)")
+                }
+                if metrics?.cpuSource != nil || metrics?.diskSource != nil {
+                    sourceDetails
                 }
                 if !observations.isEmpty {
-                    Divider()
                     Text(L("其他观察")).font(.headline)
-                    ForEach(observations) {finding in DiagnosticFindingRow(finding:finding,onAction:model.follow)}
+                    ForEach(observations) {finding in DiagnosticFindingRow(readings:model.readings,finding:finding,onAction:model.follow)}
                 }
-                Divider()
                 AppDisclosureGroup(L("判定规则"),isExpanded:$showRules) {
                     Text(L("CPU：观察至少 45 秒，应用平均占用一个核心且当前仍活跃时提示。温度：CPU ≥90°C 或 GPU ≥85°C 持续 30 秒时提示；系统热压力与限速单独判断。内存依据系统压力，磁盘持续传输仅作信息。缺失或过期数据保持未知。"))
                         .font(AppTypography.caption).foregroundColor(.secondary).fixedSize(horizontal:false,vertical:true).padding(.top,6)
                 }
             }.padding(.top,12)
         }.subtlePanel(padding:0)
+    }
+    private var sourceDetails:some View {
+        VStack(alignment:.leading,spacing:10) {
+            Text(L("负载来源")).font(.headline)
+            if let source=metrics?.cpuSource {
+                sourceRow("CPU 活动最多",source:source,value:String(format:L("平均 %.1f%%（单核 100%%）"),source.averageCPU),seconds:metrics?.processSeconds ?? 0)
+            }
+            if let source=metrics?.diskSource {
+                sourceRow("磁盘读写最多",source:source,value:String(format:L("平均 %@"),diskRateText(source.averageDiskRate)),seconds:source.diskSeconds)
+            }
+            Text(L("应用 CPU 按单核 100% 计，不代表实际耗电量；编译、渲染和传输也可能是正常任务。"))
+                .font(AppTypography.caption).foregroundColor(.secondary).fixedSize(horizontal:false,vertical:true)
+        }
     }
     @ViewBuilder private var adjustments:some View {
         if (AppDistribution.isAppStore || ControlAvailability.isAppleSilicon) && optimizer.backup==nil {
@@ -155,6 +163,7 @@ struct PerformanceDiagnosisPage:View {
 }
 
 private struct DiagnosticFindingRow:View {
+    let readings:LiveReadings
     let finding:DiagnosticFinding
     let onAction:(DiagnosticAction)->Void
     private var confidence:String {switch finding.confidence {case .confirmed:return "已确认";case .possible:return "可能相关";case .unavailable:return "数据不足"}}
@@ -166,7 +175,7 @@ private struct DiagnosticFindingRow:View {
                     if let subject=finding.subject {Text(subject).font(AppTypography.body).appTextSelection()}
                 }
                 Spacer(minLength:0)
-                Button(L(finding.actionTitle)){onAction(finding.action)}.buttonStyle(AppNativeButtonStyle())
+                FindingActionButton(readings:readings,finding:finding,onAction:onAction)
             }
             HStack(alignment:.firstTextBaseline,spacing:8) {
                 Text(L(confidence)).foregroundColor(finding.severity == .information ? Color.secondary:(finding.severity == .critical ? .red:.orange))

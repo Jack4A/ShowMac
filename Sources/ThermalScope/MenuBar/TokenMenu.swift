@@ -30,6 +30,7 @@ struct TokenMenuReading {
     let points:[MetricPoint]
     let range:DateInterval?
     let upper:Double
+    var quotaWindow:AgentQuotaWindow?
 }
 extension MenuMetric {var isToken:Bool {self == .tokens || self == .tokenQuota}}
 extension AppModel {
@@ -37,16 +38,17 @@ extension AppModel {
         let config=configuration.normalized()
         if metric == .tokenQuota {
             let tool=config.tool ?? .codex
-            let windows=tokens.quotas.filter{$0.provider==tool}
+            let windows=tokens.enabled ? tokens.quotas.filter{$0.provider==tool && $0.remaining(at:now) != nil}:[]
             let shared=windows.filter{$0.pool=="codex" || $0.pool=="default"}
-            let candidates=shared.isEmpty ? windows:shared
+            let reported=windows.filter{$0.origin != .budget}
+            let candidates=shared.isEmpty ? (reported.isEmpty ? windows:reported):shared
             let window:AgentQuotaWindow?
             if let id=config.quotaID {window=windows.first{$0.id==id}}
             else {window=candidates.filter{$0.remaining(at:now) != nil}.min{($0.remaining(at:now) ?? 101)<($1.remaining(at:now) ?? 101)}}
             let value=window?.remaining(at:now)
-            let pool=window.flatMap{["codex","default"].contains($0.pool) ? nil:($0.poolName ?? $0.pool)}
-            let title=tool.title+(pool.map{" · "+$0} ?? "")+" · "+L("额度余量")+(window.map{" · "+QuotaFormat.window($0)} ?? "")
-            return TokenMenuReading(title:title,text:value.map{QuotaFormat.percent($0)} ?? "—",number:value,points:[],range:nil,upper:100)
+            let pool=window.flatMap{["codex","default","local-budget"].contains($0.pool) ? nil:($0.poolName ?? $0.pool)}
+            let title=tool.title+(pool.map{" · "+$0} ?? "")+" · "+L(window?.origin == .budget ? "本机预算":"额度余量")+(window.map{" · "+QuotaFormat.window($0)} ?? "")
+            return TokenMenuReading(title:title,text:value.map{QuotaFormat.percent($0)} ?? "—",number:value,points:[],range:nil,upper:100,quotaWindow:window)
         }
         let range=config.period.interval(containing:now)
         let report=tokens.report(in:range,provider:config.tool,period:config.period)
@@ -89,16 +91,16 @@ struct TokenMenuControls:View {
             } else {
                 HStack {
                     Text(L("额度周期"));Spacer()
-                    AppChoicePicker(title:L("额度周期"),selection:Binding<String?>(get:{config.quotaID},set:{id in change{$0.quotaID=id}}),choices:[AppChoice<String?>(nil,L("最紧张的额度"))]+store.quotas.filter{$0.provider==(config.tool ?? .codex)}.map{AppChoice(Optional($0.id),QuotaFormat.window($0))})
+                    AppChoicePicker(title:L("额度周期"),selection:Binding<String?>(get:{config.quotaID},set:{id in change{$0.quotaID=id}}),choices:[AppChoice<String?>(nil,L("最紧张的额度"))]+store.quotas.filter{$0.provider==(config.tool ?? .codex)}.map{AppChoice(Optional($0.id),($0.poolName.map{$0+" · "} ?? "")+QuotaFormat.window($0))})
                 }
-                Text(L("余量来自工具报告的百分比，未提供或已过期时显示 —。"))
+                Text(L("账户余量来自额度报告。本机预算按已记录的 Token 计算。"))
                     .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
             }
         }
     }
     private var choices:[AppChoice<String>] {
         if metric == .tokens {return [AppChoice("all",L("全部工具"))]+TokenProvider.allCases.map{AppChoice($0.rawValue,$0.title)}}
-        let tools=Set(store.quotas.map(\.provider)+[.codex,.claude]).sorted{$0.title<$1.title}
+        let tools=TokenProvider.allCases.sorted{$0.title<$1.title}
         return [AppChoice("all",L("Codex（默认）"))]+tools.map{AppChoice($0.rawValue,$0.title)}
     }
 }

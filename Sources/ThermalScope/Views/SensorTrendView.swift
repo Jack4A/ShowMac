@@ -1,17 +1,50 @@
 import SwiftUI
 import ThermalCore
 
+/// Auto grows with the first real samples, then follows the last ten minutes.
+/// Fixed ranges always keep their full horizontal scale, including empty intervals.
+enum TrendRange:Int,CaseIterable {
+    case automatic=0,five=5,ten=10,thirty=30
+    var minutes:Int {self == .automatic ? 10:rawValue}
+    var title:String {
+        switch self {
+        case .automatic:return "自动范围"
+        case .five:return "5 分钟"
+        case .ten:return "10 分钟"
+        case .thirty:return "30 分钟"
+        }
+    }
+    func start(first:Date?,end:Date)->Date {
+        let cutoff=end.addingTimeInterval(-Double(minutes*60))
+        guard self == .automatic else{return cutoff}
+        return max(cutoff,min(first ?? end,end.addingTimeInterval(-30)))
+    }
+    func periodText(first:Date?,last:Date?)->String {
+        guard let first,let last,last>first else{return L("采样中")}
+        let seconds=min(minutes*60,Int(last.timeIntervalSince(first)))
+        if seconds>=minutes*60-5 {return String(format:L("近 %d 分钟"),minutes)}
+        if seconds<60 {return String(format:L("已记录 %d 秒"),seconds)}
+        if seconds%60==0 {return String(format:L("已记录 %d 分钟"),seconds/60)}
+        return String(format:L("已记录 %d 分 %d 秒"),seconds/60,seconds%60)
+    }
+}
+
+extension Array where Element==MetricPoint {
+    var firstReadingDate:Date? {first{$0.value != nil}?.date}
+    var lastReadingDate:Date? {last{$0.value != nil}?.date}
+}
+
 struct SensorTrendRangePicker:View {
-    @Binding var minutes:Int
+    @Binding var range:TrendRange
     var body:some View {
-        AppChoicePicker(title:L("时间范围"),selection:$minutes,
-                        choices:[AppChoice(5,L("5 分钟")),AppChoice(10,L("10 分钟")),AppChoice(30,L("30 分钟"))])
+        AppChoicePicker(title:L("时间范围"),selection:$range,
+                        choices:TrendRange.allCases.map{AppChoice($0,L($0.title))})
             .accessibilityIdentifier("chartTimeRange")
     }
 }
 
 /// Share units and bounds between the compact drawing and the detailed chart.
-private func sensorTrendScale(_ points:[MetricPoint],kind:HardwareSensorKind)->ClosedRange<Double> {
+func sensorTrendScale(_ points:[MetricPoint],kind:HardwareSensorKind)->ClosedRange<Double> {
     let values=points.compactMap(\.value).filter(\.isFinite)
     let minimumSpan:Double
     switch kind {case .fan:minimumSpan=200;case .temperature:minimumSpan=4;case .power:minimumSpan=2;case .voltage,.current:minimumSpan=0.2}
@@ -22,27 +55,17 @@ private func sensorTrendScale(_ points:[MetricPoint],kind:HardwareSensorKind)->C
     return lower...max(lower+minimumSpan,center+half)
 }
 
-private func sensorTrendStart(_ points:[MetricPoint],end:Date,minutes:Int)->Date {
-    let cutoff=end.addingTimeInterval(-Double(minutes*60))
-    return max(cutoff,min(points.first?.date ?? end,end.addingTimeInterval(-30)))
-}
-
-func sensorTrendPeriodText(_ points:[MetricPoint],end:Date,minutes:Int)->String {
-    let seconds=max(0,Int(end.timeIntervalSince(points.first?.date ?? end)))
-    if seconds>=minutes*60-15 {return String(format:L("近 %d 分钟"),minutes)}
-    return String(format:L("已记录 %d 分 %d 秒"),seconds/60,seconds%60)
-}
-
 struct SensorSparkline:View {
     @AppStorage("menuCPUWarnings") private var warningsEnabled=true
     let points:[MetricPoint]
     let end:Date
-    let minutes:Int
+    let range:TrendRange
     let kind:HardwareSensorKind
     var warningKind:MetricKind?
+    var color:Color=Palette.violet
     @ViewBuilder var body:some View {
         let runs=MetricWarningBands.runs(points,kind:warningKind,enabled:warningsEnabled,budget:80)
-        MetricPlotView(series:MetricPlotView.metricSeries(runs,filled:true),xRange:sensorTrendStart(points,end:end,minutes:minutes).timeIntervalSince1970...end.timeIntervalSince1970,yRange:sensorTrendScale(points,kind:kind)).accessibilityHidden(true)
+        MetricPlotView(series:MetricPlotView.metricSeries(runs,normal:color,filled:true),xRange:range.start(first:points.firstReadingDate,end:end).timeIntervalSince1970...end.timeIntervalSince1970,yRange:sensorTrendScale(points,kind:kind)).accessibilityHidden(true)
 
     }
 
@@ -52,23 +75,17 @@ struct SensorTrendSheet:View {
     @AppStorage("menuCPUWarnings") private var warningsEnabled=true
     @ObservedObject var history:SensorHistoryStore
     let initial:CommonSensorReading
-    @Binding var minutes:Int
+    @Binding var range:TrendRange
     @Environment(\.presentationMode) private var presentationMode
     @State private var hovered:MetricPoint?
     private var reading:CommonSensorReading? {history.readings.first{$0.id==initial.id}}
     private var title:String {commonSensorTitle(initial)}
-    private var full:[MetricPoint] {history.points(for:initial.id,minutes:minutes)}
+    private var full:[MetricPoint] {history.points(for:initial.id,minutes:range.minutes)}
     private var values:[Double] {full.compactMap(\.value)}
-    private var points:[MetricPoint] {MetricPlot.decimated(full,budget:240)}
     private var runs:[CPULoadRun] {MetricWarningBands.runs(full,kind:MetricWarningBands.kind(commonID:initial.id),enabled:warningsEnabled,budget:240)}
     private var end:Date {history.end}
-    private var start:Date {sensorTrendStart(full,end:end,minutes:minutes)}
+    private var start:Date {range.start(first:full.firstReadingDate,end:end)}
     private var scale:ClosedRange<Double> {sensorTrendScale(full,kind:initial.kind)}
-    private var recordedSeconds:Int {
-        let valid=full.filter{$0.value != nil}
-        guard let first=valid.first,let last=valid.last else{return 0}
-        return max(0,Int(last.date.timeIntervalSince(first.date)))
-    }
     var body:some View {
         VStack(alignment:.leading,spacing:16) {
             HStack(alignment:.top) {
@@ -77,48 +94,48 @@ struct SensorTrendSheet:View {
                     Text(L(initial.explanation)).font(AppTypography.caption).foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true)
                 }
                 Spacer(minLength:16)
+                SensorExplanation(reading:initial)
                 Button(L("完成")){presentationMode.wrappedValue.dismiss()}.keyboardShortcut(.cancelAction)
             }
-            HStack(alignment:.firstTextBaseline) {
-                Text(sensorValueText(reading?.value,kind:initial.kind)).font(AppTypography.number(30)).appMonospacedDigit()
-                Spacer()
-                SensorTrendRangePicker(minutes:$minutes)
-            }
-            if reading?.value==nil {
+            if reading?.value==nil && !values.isEmpty {
                 Text(L("当前读数暂时中断，以下为已有历史采样。")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
             }
-            trendChart
-            HStack {
-                if let hovered {
-                    Text(hovered.date,style:.time)
-                    Text(sensorValueText(hovered.value,kind:initial.kind)).foregroundColor(.primary)
-                } else {Text(L("悬停或点击查看读数"))}
-                Spacer()
-                Text(String(format:L("已记录 %d 分 %d 秒"),recordedSeconds/60,recordedSeconds%60))
-            }.font(AppTypography.caption).appMonospacedDigit().foregroundColor(Palette.secondaryText).frame(height:18)
-            Divider().opacity(0.5)
-            HStack(spacing:36) {
-                stat("最低",values.min())
-                stat("采样均值",values.isEmpty ? nil:values.reduce(0,+)/Double(values.count))
-                stat("最高",values.max())
-                Spacer()
-            }
+            VStack(alignment:.leading,spacing:14) {
+                HStack {
+                    Text(L("趋势图")).font(AppTypography.section)
+                    Text(initial.kind.unit).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                    Spacer()
+                    SensorTrendRangePicker(range:$range)
+                }
+                if values.isEmpty {
+                    Text(L("暂不可用")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                } else {
+                    StatisticsSplit(width:148) {
+                        if let value=reading?.value {
+                            StatisticHeadline(title:L("当前读数"),value:sensorNumber(value,kind:initial.kind),unit:initial.kind.unit)
+                        }
+                        RangeStatistics(values:values,format:{sensorValueText($0,kind:initial.kind)})
+                    } chart:{
+                        trendChart
+                    }
+                    HStack {
+                        if let hovered {
+                            Text(hovered.date,style:.time)
+                            Text(sensorValueText(hovered.value,kind:initial.kind)).foregroundColor(.primary)
+                        } else {Text(L("悬停或点击查看读数"))}
+                        Spacer()
+                        Text(range.periodText(first:full.firstReadingDate,last:full.lastReadingDate))
+                    }.font(AppTypography.caption).appMonospacedDigit().foregroundColor(Palette.secondaryText).frame(height:18)
+                }
+            }.padding(16).modifier(NeutralPanelSurface(accent:initial.component.tint))
             Text(L("仅保留本次运行最近 30 分钟；退出后清空。")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
         }.padding(24).frame(width:620).background(Palette.canvas)
-            .onChange(of:minutes){_ in hovered=nil}
+            .onChange(of:range){_ in hovered=nil}
     }
     @ViewBuilder private var trendChart:some View {
-        MetricPlotView(series:MetricPlotView.metricSeries(runs),xRange:start.timeIntervalSince1970...end.timeIntervalSince1970,yRange:scale,axes:true,xLabel:MetricPlotView.timeLabel,selection:hovered.flatMap{point in point.value.map{.init(x:point.date.timeIntervalSince1970,y:$0)}},onInspect:{value in
+        MetricPlotView(series:MetricPlotView.metricSeries(runs,normal:initial.component.tint,filled:true),xRange:start.timeIntervalSince1970...end.timeIntervalSince1970,yRange:scale,axes:true,xLabel:MetricPlotView.timeLabel(span:end.timeIntervalSince(start)),selection:hovered.flatMap{point in point.value.map{.init(x:point.date.timeIntervalSince1970,y:$0)}},selectionColor:initial.component.tint,onInspect:{value in
             hovered=value.flatMap{MetricPlot.nearest(full,to:Date(timeIntervalSince1970:$0),maximumDistance:15)}
-        }).frame(height:220).accessibilityLabel(title+" · "+L("趋势图"))
+        }).frame(height:160).accessibilityElement(children:.ignore).accessibilityLabel(title+" · "+L("趋势图"))
 
-    }
-
-
-    private func stat(_ title:String,_ value:Double?)->some View {
-        VStack(alignment:.leading,spacing:5) {
-            Text(L(title)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-            Text(sensorValueText(value,kind:initial.kind)).font(AppTypography.number(16)).appMonospacedDigit()
-        }
     }
 }
