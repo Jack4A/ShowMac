@@ -8,14 +8,14 @@ Production: https://show-mac.cc/ · English `/en/` · Chinese `/zh/`.
 
 ```sh
 # Download the public release assets into a fresh local directory first.
-gh release download v1.18.30 --repo Jack4A/ShowMac --dir build/site-release-v1.18.30
-python3 website/scripts/build.py --releases build/site-release-v1.18.30 --screenshots docs/screenshots/v1.18.30
+gh release download v1.18.31 --repo Jack4A/ShowMac --dir build/site-release-v1.18.31
+python3 website/scripts/build.py --releases build/site-release-v1.18.31 --screenshots docs/screenshots/v1.18.31
 python3 -m http.server 8714 --bind 127.0.0.1 --directory website/dist
 ```
 
-The public app and screenshots are **1.18.30 (297)**. A site-only deployment must not advertise an unpublished app in download metadata or replace verified archives with local builds. Update `docs/releases/`, the paired language guides and screenshot capture records when app behavior changes. Preview captures require the explicit `--preview-screenshots` argument and documented provenance; `release.json` records screenshot and public app versions separately.
+The public app and screenshots are **1.18.31 (298)**. A site-only deployment must not advertise an unpublished app in download metadata or replace verified archives with local builds. Update `docs/releases/`, the paired language guides and screenshot capture records when app behavior changes. Preview captures require the explicit `--preview-screenshots` argument and documented provenance; `release.json` records screenshot and public app versions separately.
 
-The builder verifies both architecture archives, source commit, minimum macOS versions and checksums before copying downloads unchanged. Without an explicit preview argument it selects documented captures no newer than the download. All gallery pages now follow the selected light/dark appearance, including Settings; English and Chinese use their own captures. Product and curve previews are labeled example data and do not control hardware.
+The builder verifies both architecture archives, source commit, minimum macOS versions and checksums before copying downloads unchanged. Without an explicit preview argument it selects documented captures no newer than the download. All gallery pages now follow the selected light/dark appearance, including Allowances and Settings; English and Chinese use their own captures. Product and curve previews are labeled example data and do not control hardware.
 
 The static preview cannot write statistics. To exercise the Pages worker and an isolated local D1 database, use `wrangler d1 execute STATS_DB --local --file cloudflare/migrations/0001_statistics.sql` and `wrangler pages dev --port 8723 --binding STATS_ENV=local` from `website/`. Preview hostnames never write production counters.
 

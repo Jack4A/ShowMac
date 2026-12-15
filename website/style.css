@@ -90,6 +90,7 @@ body:has(dialog[open]){overflow:hidden}
  .home .section-wrap{width:calc(100% - 56px)}
 }
 @media(max-width:900px){
+ .home .menu-glow{inset-inline:0}
  .home .hero{display:flex;flex-direction:column;text-align:center;gap:38px;padding:65px 0 46px}
  .home .hero-intro{width:100%;padding-bottom:0}
  .home .hero h1,:lang(zh) .home .hero h1{font-size:clamp(44px,8.8vw,68px);margin:20px 0}
@@ -119,4 +120,9 @@ body:has(dialog[open]){overflow:hidden}
  #screenshot-dialog img{max-width:none;width:175vw;height:auto;max-height:none}
  #screenshot-dialog{max-height:88dvh}
  .home .split-section .menu-strip{gap:15px}
+}
+/* The allowance editor is a native popover, without window controls. */
+.home .hero .product-window:has([data-preview="allowances"]) .traffic{display:none}
+@media(min-width:601px){
+ .home .hero .view-switcher button{padding-inline:clamp(6px,.59vw,11px)}
 }
