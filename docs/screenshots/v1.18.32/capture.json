@@ -1,0 +1,257 @@
+{
+  "version": "1.18.32",
+  "build": 299,
+  "captureType": "native-isolated-fixture",
+  "sampleData": true,
+  "hardwareWrites": false,
+  "images": {
+    "zh/overview-dark.png": {
+      "fixture": "dark-metrics",
+      "sha256": "64bfd753827456f21c9c2c3da7f8019d6e274d0488d7835f37a6e1c2b51f84c2"
+    },
+    "zh/overview-light.png": {
+      "fixture": "light-metrics",
+      "sha256": "c18fc9af5478f956bd9cc8f2ea6d3d71077b367cfe1cef48b57e8793b94fb6cb"
+    },
+    "zh/thermal-control-dark.png": {
+      "fixture": "dark-thermal",
+      "sha256": "8c5daea535f58b54d835a352c3b35232dd2395c063679211862766c418d8f054"
+    },
+    "zh/thermal-control-light.png": {
+      "fixture": "light-thermal",
+      "sha256": "961396793893fdc00c462c9e13dade8d0b0f1232b794a460e53a900866a68bbc"
+    },
+    "zh/thermal-control.png": {
+      "fixture": "light-thermal",
+      "sha256": "961396793893fdc00c462c9e13dade8d0b0f1232b794a460e53a900866a68bbc"
+    },
+    "zh/sensors-dark.png": {
+      "fixture": "dark-sensors",
+      "sha256": "46c01ca57a86d5604d66b4d659be7e8e1f6912f122e3a86ebc12e5370245e351"
+    },
+    "zh/sensors-light.png": {
+      "fixture": "light-sensors",
+      "sha256": "1758c27c1dca091baa1c48a8489d9d279b70cbcb7f016d72ea8fd0e4f81024ee"
+    },
+    "zh/sensors.png": {
+      "fixture": "light-sensors",
+      "sha256": "1758c27c1dca091baa1c48a8489d9d279b70cbcb7f016d72ea8fd0e4f81024ee"
+    },
+    "zh/settings-dark.png": {
+      "fixture": "dark-settings",
+      "sha256": "0e7db8b890c7f59d3da2736669294f5e9199071968fe2d6e32734cf8840b9fa4"
+    },
+    "zh/settings-light.png": {
+      "fixture": "light-settings",
+      "sha256": "154cff885cfec903b27694a4f9257f1551f3060130b980e696ee2eb28aa961a9"
+    },
+    "zh/settings.png": {
+      "fixture": "light-settings",
+      "sha256": "154cff885cfec903b27694a4f9257f1551f3060130b980e696ee2eb28aa961a9"
+    },
+    "zh/status-panel-dark.png": {
+      "fixture": "dark-popover",
+      "sha256": "736341aa50229c7775c146e4b5884ec254b23103e3b95ace177280126d0825fd"
+    },
+    "zh/status-panel-light.png": {
+      "fixture": "light-popover",
+      "sha256": "4ff863b08543479f21a30d434c29e3c5769f9fcc7377839ad7cf216cdda065a5"
+    },
+    "zh/status-drag-light.png": {
+      "fixture": "light-card-drag-popover",
+      "sha256": "df50c2accef0e0a7f956bc16bdd3193bff1e331266f2ed69c8c8d75d6a253417"
+    },
+    "zh/scene-manager.png": {
+      "fixture": "light-scene-manager-popover",
+      "sha256": "4a1aabed8678ce81c6a12a89bcfce75a878833daa0688448f7048ac15e8cb06a"
+    },
+    "zh/electricity-dark.png": {
+      "fixture": "dark-electricity",
+      "sha256": "476fa879dbcd895f9edde997b436ae654b423c8d90e23e6cde22a72a7de534b3"
+    },
+    "zh/electricity-light.png": {
+      "fixture": "light-electricity",
+      "sha256": "6930250ed3239af49c1ab8d739630dcebc4db0ee0fa3dfa4d9239d78fc668b37"
+    },
+    "zh/token-usage-dark.png": {
+      "fixture": "dark-tokens-detail",
+      "sha256": "463d7aaf47f320dc7ec94b0122584c85ac256a474d6424aabd2f3937871278ae"
+    },
+    "zh/token-usage-light.png": {
+      "fixture": "light-tokens-detail",
+      "sha256": "56fed9355fb5a81ffd5f975310da745a08fa3772a27e5c363896e9dbc11982e9"
+    },
+    "zh/cpu-history.png": {
+      "fixture": "light-metric",
+      "sha256": "c5837d6430afacb81dc3efbfacb7631955a36d868734885474d8ec00d565f0f9"
+    },
+    "zh/turbo-settings.png": {
+      "fixture": "light-turbo-allowed-popover",
+      "sha256": "732ecf0f3e1f9c143d83271f53bb6fcc1240259aceb2781a7cb818bce1bd20ea"
+    },
+    "en/overview-dark.png": {
+      "fixture": "dark-metrics",
+      "sha256": "a370b08c7dd92d0846e0771861f4894869ce933a68452a9e23ef07ec2ee3f941"
+    },
+    "en/overview-light.png": {
+      "fixture": "light-metrics",
+      "sha256": "6579d756565ad4749687fe0e0b8862dd6443d3f68a0387fccb59d47b1e34e895"
+    },
+    "en/thermal-control-dark.png": {
+      "fixture": "dark-thermal",
+      "sha256": "8a9e3daf0d16fd614d2c758392b36df15fde081d6e63e9ccfe447b3615edfe02"
+    },
+    "en/thermal-control-light.png": {
+      "fixture": "light-thermal",
+      "sha256": "bef0f4f64be9f3dcd78c296549f530ed9c9ce2f3c108557d57302fa3c7167192"
+    },
+    "en/thermal-control.png": {
+      "fixture": "light-thermal",
+      "sha256": "bef0f4f64be9f3dcd78c296549f530ed9c9ce2f3c108557d57302fa3c7167192"
+    },
+    "en/sensors-dark.png": {
+      "fixture": "dark-sensors",
+      "sha256": "ead160bf57edc7cfe9e15c44f3dfcc0c68d88bdca153fb6e26a1f4fb05096d15"
+    },
+    "en/sensors-light.png": {
+      "fixture": "light-sensors",
+      "sha256": "f9814d997d7e89a58c5881991ff7fc67bc01a364af30af312e7e9fd3e1a50770"
+    },
+    "en/sensors.png": {
+      "fixture": "light-sensors",
+      "sha256": "f9814d997d7e89a58c5881991ff7fc67bc01a364af30af312e7e9fd3e1a50770"
+    },
+    "en/settings-dark.png": {
+      "fixture": "dark-settings",
+      "sha256": "06087e5099e523161d0105343e3f15b736a7899659b7d25df88999047f645f4b"
+    },
+    "en/settings-light.png": {
+      "fixture": "light-settings",
+      "sha256": "0d9fa271b12fd848631f5093edfb6e435a73e71719ccc2ea9ff03333636341ba"
+    },
+    "en/settings.png": {
+      "fixture": "light-settings",
+      "sha256": "0d9fa271b12fd848631f5093edfb6e435a73e71719ccc2ea9ff03333636341ba"
+    },
+    "en/status-panel-dark.png": {
+      "fixture": "dark-popover",
+      "sha256": "1eb5178e6850a9c9353747a58ffcdaad77ee634e1beb6e6ad79d6f6702886fd5"
+    },
+    "en/status-panel-light.png": {
+      "fixture": "light-popover",
+      "sha256": "c69c638e7a957479dadf3e08eca2f47a211785eb571a4ab2c24fe94df996abf9"
+    },
+    "en/status-drag-light.png": {
+      "fixture": "light-card-drag-popover",
+      "sha256": "63b17d713c015b65799826d799d364c9915c41fe7619b4575db776db353047b3"
+    },
+    "en/scene-manager.png": {
+      "fixture": "light-scene-manager-popover",
+      "sha256": "26de34336b3974bfde20843a61153617d98d3ab447230375b3dd2afcbc9a7cb7"
+    },
+    "en/electricity-dark.png": {
+      "fixture": "dark-electricity",
+      "sha256": "97a467fb72e9433e895dd47141e7556c062b7d2f33ba69c7a51411f35ba19392"
+    },
+    "en/electricity-light.png": {
+      "fixture": "light-electricity",
+      "sha256": "46007b6bac92c83a3b708833cbfc95303ecb210b2c656c7b173995d961ea5c08"
+    },
+    "en/token-usage-dark.png": {
+      "fixture": "dark-tokens-detail",
+      "sha256": "3d4d3e90f51db91cba737a5d0aab6e05e2c4f3642c69b43460adc0ba85da19f4"
+    },
+    "en/token-usage-light.png": {
+      "fixture": "light-tokens-detail",
+      "sha256": "492e7e7a7202c540909a8949111a40f0fd5da8fbc450b5075e4cd57bb0641dcf"
+    },
+    "en/cpu-history.png": {
+      "fixture": "light-metric",
+      "sha256": "3a941620f5676691e8e3983e4ea1086ca7c2f83fa300d6939a564bba22e3203c"
+    },
+    "en/turbo-settings.png": {
+      "fixture": "light-turbo-allowed-popover",
+      "sha256": "b977098f74e218cdf5546b9baf03d2b17656bab1cd85b95b37282dc093d512e5"
+    },
+    "zh/network-light.png": {
+      "fixture": "light-network",
+      "sha256": "24e3df96a95071ad9c69f43f54436a8e33a3157a1fd5092674fbfc5b03ba8710"
+    },
+    "zh/network-menu-light.png": {
+      "fixture": "light-network-menu-popover",
+      "sha256": "14aaf8643cb49484cdb0fe60d6b96cc90db31fc9dd071bcde50804716c5559a9"
+    },
+    "zh/network-dark.png": {
+      "fixture": "dark-network",
+      "sha256": "c5a0d6cc2d9408067aee3c2d7593eba51bd1ca49839bbe2afd7cfc3481b46dcf"
+    },
+    "zh/network-menu-dark.png": {
+      "fixture": "dark-network-menu-popover",
+      "sha256": "6f13138684429f87d576f07af76894ec815938ec6edebbeebf8582b506083dac"
+    },
+    "en/network-light.png": {
+      "fixture": "light-network",
+      "sha256": "59df1f6da156206e99567bef8b385890b459dcdc0bdbec48fa82e7ac5a7972d7"
+    },
+    "en/network-menu-light.png": {
+      "fixture": "light-network-menu-popover",
+      "sha256": "14aaf8643cb49484cdb0fe60d6b96cc90db31fc9dd071bcde50804716c5559a9"
+    },
+    "en/network-dark.png": {
+      "fixture": "dark-network",
+      "sha256": "83cac0c5fe8e9a84dec795475c478af01080cb6f25dc4805492329a9da2dbe73"
+    },
+    "en/network-menu-dark.png": {
+      "fixture": "dark-network-menu-popover",
+      "sha256": "6f13138684429f87d576f07af76894ec815938ec6edebbeebf8582b506083dac"
+    },
+    "zh/allowance-settings-light.png": {
+      "fixture": "light-allowance-settings-popover",
+      "sha256": "f14db5c3ba7f3868e6bb0df97dab27de5ecb8e6ca13280905840ecd4f28b1d61"
+    },
+    "zh/allowance-settings-dark.png": {
+      "fixture": "dark-allowance-settings-popover",
+      "sha256": "e002b421891fd8b61575664300203be95fc1e8d2edd43a6a4f23d96674c0e971"
+    },
+    "en/allowance-settings-light.png": {
+      "fixture": "light-allowance-settings-popover",
+      "sha256": "4b3407190de25be3f2b2cf0656c30a06d57176c2a180f732d8b14b5381724826"
+    },
+    "en/allowance-settings-dark.png": {
+      "fixture": "dark-allowance-settings-popover",
+      "sha256": "7cd8203d3ee41c10a464084957d7722b1249a964153ad53a94d4a1fb43f2bea7"
+    },
+    "zh/care-light.png": {
+      "fixture": "light-care-report",
+      "sha256": "2702814c28547a78a61e2e46cf8c496b95c933813b9ff33d7dce910779c374ab"
+    },
+    "zh/care-dark.png": {
+      "fixture": "dark-care-report",
+      "sha256": "fde80055fe801bcf294af7af910c2f2bd3d20442511cf014cebd46ced357b961"
+    },
+    "zh/space-light.png": {
+      "fixture": "light-space",
+      "sha256": "d461888b01564c04f4915bf84da0831cfc3ea266daf3a16dcff121a8ae6701d2"
+    },
+    "zh/space-dark.png": {
+      "fixture": "dark-space",
+      "sha256": "1f18915bf4be5f51e08a12545294d4f075cf62ef53b6dc511d1c7e0436fbe0e7"
+    },
+    "en/care-light.png": {
+      "fixture": "light-care-report",
+      "sha256": "2dd8f260b38726d8a149904cd8741df753f38e36c3b22b3d2bc296a2fcd35547"
+    },
+    "en/care-dark.png": {
+      "fixture": "dark-care-report",
+      "sha256": "6ea988f9c70063c924110ef7d595294b03024c195a96b09fcb4825c53bf570f9"
+    },
+    "en/space-light.png": {
+      "fixture": "light-space",
+      "sha256": "76b03e0aec43fa716ae84e18a4bc549c7ed21a983479ae9b31d99b6e2510c92b"
+    },
+    "en/space-dark.png": {
+      "fixture": "dark-space",
+      "sha256": "3aa4a1dda625aaec1b4fef896774b7ef11bc0094fd7123c1e4a8d8e119870a09"
+    }
+  }
+}

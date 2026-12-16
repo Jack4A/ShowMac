@@ -126,3 +126,11 @@ body:has(dialog[open]){overflow:hidden}
 @media(min-width:601px){
  .home .hero .view-switcher button{padding-inline:clamp(6px,.59vw,11px)}
 }
+/* Keep both rows balanced when the Maintenance and Storage captures are available. */
+@media(max-width:1450px){
+ .home .hero .view-switcher:has([data-screen="care"]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:min(100%,490px);row-gap:4px}
+ .home .hero .view-switcher:has([data-screen="care"]) button{padding-inline:2px}
+}
+@media(max-width:400px){
+ .home .hero .view-switcher:has([data-screen="care"]) button{font-size:11px}
+}

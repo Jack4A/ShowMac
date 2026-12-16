@@ -27,6 +27,7 @@ capture_roots=[directory for _,directory in sorted(capture_roots,reverse=True)]
 capture_root=preview or (capture_roots[0] if capture_roots else args.screenshots)
 screenshot_version=capture_root.name[1:] if re.fullmatch(r'v\d+\.\d+\.\d+',capture_root.name) else arm['version']
 has_allowances=tuple(map(int,screenshot_version.split('.')))>=(1,18,31)
+has_storage=tuple(map(int,screenshot_version.split('.'))) >= (1,18,32)
 subprocess.run(['python3',str(ROOT/'scripts/verify-release-assets.py'),str(release),'--version',arm['version'],'--commit',arm['source_commit']],check=True)
 dist=SITE/'dist'
 if dist.exists():shutil.rmtree(dist)
@@ -37,6 +38,8 @@ translation=re.compile(r'<([a-z0-9]+)([^>]*\bdata-en="([^"]*)"[^>]*\bdata-zh="([
 for lang in ['en','zh']:
  for page in ['', 'support', 'privacy']:
   source=SITE/(page+'/index.html' if page else 'index.html');text=source.read_text()
+  if not has_storage:
+   text=re.sub(r'<button [^>]*data-screen="(?:space|care)"[^>]*>.*?</button>', '', text)
   if not has_allowances:
    text=re.sub(r'<button [^>]*data-screen="allowances"[^>]*>.*?</button>', '', text)
   if release_version<(1,18,31):
@@ -88,6 +91,7 @@ for lang in ['en','zh']:
  names=['overview-dark','overview-light','thermal-control','sensors','status-panel-dark','status-panel-light']
  if release_version>=(1,18,11):names+=['electricity-dark','electricity-light']
  if release_version>=(1,18,14):names+=['token-usage-dark','token-usage-light']
+ if has_storage:names+=['care-light','care-dark','space-light','space-dark']
  if has_allowances:names+=['allowance-settings-dark','allowance-settings-light']
  for name in names:
   filename=name+'.png'
@@ -107,6 +111,7 @@ if tuple(map(int,screenshot_version.split('.')))>=(1,18,29):
  assert manifest['version']==screenshot_version and manifest['sampleData'] and not manifest['hardwareWrites']
  if screenshot_version==arm['version']:assert str(manifest['build'])==str(arm['build']), 'Capture and download build numbers differ'
  gallery=['token-usage','network','overview','thermal-control','sensors','electricity','settings','status-panel']
+ if has_storage:gallery.extend(['care','space'])
  if has_allowances:gallery.append('allowance-settings')
  for lang in ['en','zh']:
   for name in gallery:
