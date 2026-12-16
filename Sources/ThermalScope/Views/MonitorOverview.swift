@@ -91,24 +91,42 @@ private struct TemperatureRange:View {
     let tint:Color
     @Environment(\.consoleLayout) private var layout
 
+    private var track:some View {
+        let gradient=Gradient(colors:[Palette.cool.opacity(0.45),tint])
+        return Capsule().fill(LinearGradient(gradient:gradient,startPoint:.leading,endPoint:.trailing))
+            .frame(height:6).padding(.top,3)
+    }
+
+    private var marker:some View {
+        Circle().fill(Palette.primaryText).frame(width:12,height:12)
+            .overlay(Circle().strokeBorder(Palette.surface,lineWidth:2))
+    }
+
+    private func scale(fraction:CGFloat)->some View {
+        GeometryReader {geo in
+            let available:CGFloat=max(0,geo.size.width-12)
+            track
+            marker.position(x:6+available*fraction,y:6)
+        }.frame(height:12)
+    }
+
+    private func range(low:Double,high:Double)->some View {
+        let position:Double=high>low ? max(0,min(1,(current-low)/(high-low))):0.5
+        let minimum=valueText(low)+"°"
+        let maximum=valueText(high)+"°"
+        let label="\(L("最近 2 分钟")) · \(L("最低")) \(minimum)C · \(L("最高")) \(maximum)C"
+        return HStack(spacing:8) {
+            Text(minimum)
+            scale(fraction:CGFloat(position))
+            Text(maximum)
+        }.font(AppTypography.number(layout.wide ? 14:12)).foregroundColor(Palette.secondaryText)
+            .accessibilityElement(children:.ignore).accessibilityLabel(label)
+    }
+
     var body:some View {
         let values=points.compactMap(\.value)
         if values.count>1,let low=values.min(),let high=values.max() {
-            let position=high>low ? max(0,min(1,(current-low)/(high-low))):0.5
-            HStack(spacing:8) {
-                Text(valueText(low)+"°")
-                GeometryReader {geo in
-                    Capsule().fill(LinearGradient(gradient:Gradient(colors:[Palette.cool.opacity(0.45),tint]),
-                                                  startPoint:.leading,endPoint:.trailing))
-                        .frame(height:6).padding(.top,3)
-                    Circle().fill(Palette.primaryText).frame(width:12,height:12)
-                        .overlay(Circle().strokeBorder(Palette.surface,lineWidth:2))
-                        .position(x:6+max(0,geo.size.width-12)*CGFloat(position),y:6)
-                }.frame(height:12)
-                Text(valueText(high)+"°")
-            }.font(AppTypography.number(layout.wide ? 14:12)).foregroundColor(Palette.secondaryText)
-                .accessibilityElement(children:.ignore)
-                .accessibilityLabel(L("最近 2 分钟")+" · "+L("最低")+" "+valueText(low)+"°C · "+L("最高")+" "+valueText(high)+"°C")
+            range(low:low,high:high)
         }
     }
 }
