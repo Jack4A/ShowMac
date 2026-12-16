@@ -110,7 +110,9 @@ struct AppControlSurface:ViewModifier {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.isEnabled) private var enabled
     @State private var hovered=false
-    var active=false
+    let active:Bool
+
+    init(active:Bool=false) { self.active=active }
 
     @ViewBuilder func body(content:Content)->some View {
         if #available(macOS 26,*),glass.enabled {
