@@ -112,6 +112,11 @@ struct ConsoleShell:View {
                 }
                 }
                 }
+                if model.tab==0,navigation.page == .space {
+                    SpaceCleanupBar(store:model.space)
+                } else if model.tab==0,navigation.page == .care {
+                    CareCleanupBar(care:care)
+                }
             }.frame(maxWidth:.infinity,maxHeight:.infinity)
         }
             .appBackground {MonitorCanvas()}

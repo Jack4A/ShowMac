@@ -1,5 +1,9 @@
 import SwiftUI
 
+func toolItemCount(_ count:Int)->String {
+    count == 1 ? L("1 项"):String(format:L("%d 项"),count)
+}
+
 /// Restore motion only inside interactive controls, leaving live readings stationary.
 private struct ToolFeedback:ViewModifier {
     let scale:CGFloat

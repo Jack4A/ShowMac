@@ -1,6 +1,10 @@
 import SwiftUI
 import ThermalCore
 
+private func storageFileCount(_ count:Int)->String {
+    count == 1 ? L("1 个文件"):String(format:L("%d 个文件"),count)
+}
+
 struct SpacePage:View {
     @ObservedObject var store:SpaceStore
     @State private var highlighted:String?
@@ -16,7 +20,7 @@ struct SpacePage:View {
                           symbol:store.comparing ? (similar ? "photo.on.rectangle":"doc.on.doc"):"folder",
                           detail:store.comparing ? L(similar ? "查找相似图片":"查找重复文件"):
                               (store.progress>0 ? String(format:L("已扫描 %@ 个文件"),total):store.scanTitle),
-                          count:store.progress,cancel:store.cancel)
+                          count:store.progress,cancel:store.cancel,subject:store.comparing ? nil:.storage)
             } else if store.moving {
                 HStack(spacing:16) {
                     ProgressView().appControlSize(.regular)
@@ -50,7 +54,7 @@ private struct SpaceOverview:View {
                 HStack {
                     Text(spaceSize(0)).font(AppTypography.number(24,weight:.semibold))
                     Spacer()
-                    Text(String(format:L("%d 个文件"),report.count)).foregroundColor(Palette.secondaryText)
+                    Text(storageFileCount(report.count)).foregroundColor(Palette.secondaryText)
                 }
             }
         }.padding(.horizontal,18).padding(.vertical,16)
@@ -91,7 +95,7 @@ private struct SpaceOverview:View {
         let size=spaceSize(report.bytes).split(separator:" ",maxSplits:1)
         return VStack(alignment:.leading,spacing:7) {
             StatisticHeadline(title:L("已扫描占用"),value:size.first.map(String.init) ?? "0",unit:size.count>1 ? String(size[1]):"")
-            Text(String(format:L("%d 个文件"),report.count)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+            Text(storageFileCount(report.count)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
             Divider().opacity(0.7).padding(.vertical,3)
             ForEach(Array(report.items.prefix(3).enumerated()),id:\.offset) {index,item in
                 let tint=SpaceMap.colors[index]
@@ -143,7 +147,7 @@ private struct SpaceResults:View {
                 let items=matching
                 HStack(spacing:8) {
                     Text(L(detailTitle)).font(AppTypography.section).lineLimit(1).minimumScaleFactor(0.8)
-                    Text(String(format:L("%d 项"),items.count)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                    Text(toolItemCount(items.count)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                     Spacer(minLength:4)
                     if !store.rows.isEmpty {
                         NativeSearchField(title:L("搜索名称"),text:$query).frame(width:170,height:24)
@@ -232,7 +236,7 @@ private struct SpaceRow:View {
                             Text(((entry.path as NSString).deletingLastPathComponent as NSString).abbreviatingWithTildeInPath)
                                 .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                         } else if let count=entry.fileCount {
-                            Text(String(format:L("%d 个文件"),count)).font(.system(size:11)).foregroundColor(Palette.secondaryText)
+                            Text(storageFileCount(count)).font(.system(size:11)).foregroundColor(Palette.secondaryText)
                         }
                     }.lineLimit(1).truncationMode(.middle)
                 }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())

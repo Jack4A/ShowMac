@@ -40,6 +40,7 @@ THERMALSCOPE_ARCH="$ARCH" THERMALSCOPE_SDK="$SDK" bash "$ROOT/scripts/build-usag
 python3 "$ROOT/scripts/usage-engine-notices.py" "$APP/Contents/Resources/AgentEngineNotices.txt"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
 cp -R "$ROOT/Resources/ProviderIcons" "$APP/Contents/Resources/"
+cp -R "$ROOT/Resources/ScanArtwork" "$APP/Contents/Resources/"
 cp "$ROOT/Resources/Localization.json" "$APP/Contents/Resources/Localization.json"
 cp "$ROOT/Resources/PrivacyInfo.xcprivacy" "$APP/Contents/Resources/PrivacyInfo.xcprivacy"
 cp "$ROOT/Resources/SMCKit-LICENSE.txt" "$APP/Contents/Resources/SMCKit-LICENSE.txt"

@@ -33,6 +33,31 @@ struct StorageTests {
             expectTrue(project.largest.allSatisfy{!$0.selectable})
         }
     }
+    func markerOrdering()throws {
+        try sandbox {root in
+            let fm=FileManager.default
+            let markers=[".git",".hg",".svn","package.json","Package.swift","Cargo.toml","pyproject.toml","go.mod","pom.xml","build.gradle"]
+            for (i,marker) in markers.enumerated() {
+                let dir=root.appendingPathComponent("Repo-\(i)")
+                try fm.createDirectory(at:dir.appendingPathComponent("AA"),withIntermediateDirectories:true)
+                try Data(repeating:7,count:4096).write(to:dir.appendingPathComponent("AA/before.dat"))
+                try Data(repeating:1,count:4096).write(to:dir.appendingPathComponent(marker))
+            }
+            let ordinary=root.appendingPathComponent("相册 📷")
+            try fm.createDirectory(at:ordinary,withIntermediateDirectories:true)
+            try Data(repeating:9,count:4096).write(to:ordinary.appendingPathComponent("照片.jpg"))
+            let report=try StorageScanner.scan(root,home:root)
+            expectEqual(report.count,21)
+            expectEqual(report.items.filter(\.selectable).map(\.name),["相册 📷"])
+            expectEqual(report.largest.filter(\.selectable).map(\.name),["照片.jpg"])
+            for i in 0..<520 {try Data().write(to:ordinary.appendingPathComponent("empty-\(i)"))}
+            var progress=[Int]()
+            expectThrows(try StorageScanner.scan(ordinary,home:root,cancelled:{!progress.isEmpty},progress:{progress.append($0)}))
+            expectTrue(progress.count==1 && (progress.first ?? 0)>0)
+            guard let folder=report.items.first(where:\.selectable) else{throw CocoaError(.fileNoSuchFile)}
+            expectThrows(try StorageScanner.trash(folder,home:root){_ in})
+        }
+    }
     func trashDirectories()throws {
         try sandbox {root in
             let fm=FileManager.default

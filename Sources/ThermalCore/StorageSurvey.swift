@@ -79,11 +79,35 @@ public enum StorageScanner {
     private static let homeFolders:Set<String>=["desktop","documents","downloads","pictures","movies","music","public","sites"]
     private static let projectMarkers=[".git",".hg",".svn","package.json","Package.swift","Cargo.toml","pyproject.toml","go.mod","pom.xml","build.gradle"]
     private static let toolNames:Set<String>=[".codex",".claude",".gemini",".cursor",".ollama",".lmstudio",".opencode",".npm",".pnpm-store","pnpm",".cargo",".rustup",".gradle",".docker","com.docker.docker","huggingface","DerivedData","CoreSimulator","Cursor","Claude","com.openai.codex","com.openai.chat","node_modules","Homebrew","ollama","opencode","Code","Xcode"]
+    private static let markerNames=Set(projectMarkers.map{$0.lowercased()})
+    private static let markerLengths=Set(projectMarkers.map{$0.utf8.count})
+    private static let nameOffset=MemoryLayout<FTSENT>.offset(of:\.fts_name)!
+    private static func fileName(_ entry:UnsafeMutablePointer<FTSENT>)->String {
+        // fts_name is a variable-length C array, not a single byte as imported by Swift.
+        let bytes=UnsafeRawBufferPointer(start:UnsafeRawPointer(entry).advanced(by:nameOffset),count:Int(entry.pointee.fts_namelen))
+        return String(decoding:bytes,as:UTF8.self)
+    }
+    private static func protectedName(_ name:String)->Bool {
+        name.hasPrefix(".") || protectedNames.contains(name) || toolNames.contains(name)
+    }
     private static func protected(_ path:String)->Bool {
         let name=(path as NSString).lastPathComponent
-        return name.hasPrefix(".") || protectedNames.contains(name) || toolNames.contains(name)
-            || packages.contains((path as NSString).pathExtension.lowercased())
+        return protectedName(name) || packages.contains((name as NSString).pathExtension.lowercased())
             || projectMarkers.contains{access(path+"/"+$0,F_OK)==0}
+    }
+    private static func containsProject(_ tree:UnsafeMutablePointer<FTS>,cancelled:()->Bool)throws->Bool {
+        // fts_read reuses the list built here. Classify the directory before
+        // processing any of its children, even when a marker is the last entry.
+        errno=0
+        var next=fts_children(tree,0)
+        if next==nil {return errno != 0}
+        while let child=next {
+            if cancelled(){throw CancellationError()}
+            if markerLengths.contains(Int(child.pointee.fts_namelen)),
+               markerNames.contains(fileName(child).lowercased()) {return true}
+            next=child.pointee.fts_link
+        }
+        return false
     }
     private static func permitted(_ path:String,home:String)->Bool {
         guard path==home || path.hasPrefix(home+"/") else{return false}
@@ -101,10 +125,10 @@ public enum StorageScanner {
     private static func regular(_ s:stat)->Bool {
         s.st_mode & S_IFMT == S_IFREG && s.st_nlink==1 && local(s)
     }
-    private static func eligible(_ path:String,_ s:stat)->Bool {
-        let file=path as NSString
-        return regular(s) && !file.lastPathComponent.hasPrefix(".")
-            && !["key","pem","p12","keychain-db","sqlite","db","jsonl","log","env","swift","js","ts","py","rs","go","sh"].contains(file.pathExtension.lowercased())
+    private static let protectedExtensions:Set<String>=["key","pem","p12","keychain-db","sqlite","db","jsonl","log","env","swift","js","ts","py","rs","go","sh"]
+    private static func eligible(_ name:String,_ s:stat)->Bool {
+        guard regular(s),!name.hasPrefix(".") else{return false}
+        return !protectedExtensions.contains((name as NSString).pathExtension.lowercased())
     }
 
     private struct Folder {
@@ -152,11 +176,11 @@ public enum StorageScanner {
             }
             if cancelled(){throw CancellationError()}
             visited+=1
-            if visited%8192==0 {progress(report.count)}
+            if visited==512 || visited%8192==0 {progress(report.count)}
             let e=entry.pointee,level=Int(e.fts_level)
             switch Int32(e.fts_info) {
             case FTS_D:
-                let path=String(cString:e.fts_path),name=(path as NSString).lastPathComponent
+                let name=fileName(entry),path=String(cString:e.fts_path)
                 let s=e.fts_statp.pointee
                 let skip=name==".Trash" || name==".Trashes" || s.st_dev != info.st_dev || s.st_flags & UInt32(SF_DATALESS) != 0
                 if skip {
@@ -166,7 +190,8 @@ public enum StorageScanner {
                 let package=folders.last?.package==true || packages.contains((name as NSString).pathExtension.lowercased())
                 let inherited=folders.last?.inTool==true
                 let tool=level>0 && !inherited && !package && toolNames.contains(name)
-                let readOnly=level==0 ? rootReadOnly : (folders.last?.readOnly==true || protected(path))
+                var readOnly=level==0 ? rootReadOnly : (folders.last?.readOnly==true || package || protectedName(name))
+                if !readOnly && !skip {readOnly=try containsProject(tree,cancelled:cancelled)}
                 let fixed=path==base || (homeFolders.contains(name.lowercased()) && (path as NSString).deletingLastPathComponent==base)
                 let canMove = !skip && !readOnly && !package && !fixed && local(s)
                 let proof=canMove ? StorageTree(root:StorageIdentity(s)):nil
@@ -204,16 +229,17 @@ public enum StorageScanner {
                 let old=s.st_mtimespec.tv_sec<cutoff
                 let needed=level==1 || bytes>largestThreshold || (old && bytes>oldThreshold)
                 guard needed || folders[level-1].tree != nil else{continue}
-                let path=String(cString:e.fts_path)
-                let allowed = !folders[level-1].readOnly && eligible(path,s)
+                let name=fileName(entry)
+                let allowed = !folders[level-1].readOnly && eligible(name,s)
                 if folders[level-1].tree != nil {
-                    // Finder writes ordinary .DS_Store metadata into otherwise empty folders.
-                    if allowed || (path.hasSuffix("/.DS_Store") && regular(s)) {
-                        folders[level-1].tree?.include(path,StorageIdentity(s))
+                    // The parent proof binds this name to its directory. Full paths are
+                    // only needed for visible rows, not for every file in the subtree.
+                    if allowed || (name==".DS_Store" && regular(s)) {
+                        folders[level-1].tree?.include(name,StorageIdentity(s))
                     } else {folders[level-1].tree=nil}
                 }
                 guard needed else{continue}
-                let item=StorageEntry(path,bytes,identity:allowed ? StorageIdentity(s):nil)
+                let item=StorageEntry(String(cString:e.fts_path),bytes,identity:allowed ? StorageIdentity(s):nil)
                 if level==1 {report.items.append(item)}
                 if bytes>largestThreshold {
                     add(item,to:&report.largest)
@@ -239,7 +265,7 @@ public enum StorageScanner {
         var s=stat()
         return item.identity != nil && url.resolvingSymlinksInPath().path==item.path &&
             permitted(url.deletingLastPathComponent().path,home:home.resolvingSymlinksInPath().path)
-            && lstat(item.path,&s)==0 && eligible(item.path,s) && item.identity==StorageIdentity(s)
+            && lstat(item.path,&s)==0 && eligible(item.name,s) && item.identity==StorageIdentity(s)
     }
 
     /// Only explicitly requested comparisons read file contents. A group always keeps its first copy.

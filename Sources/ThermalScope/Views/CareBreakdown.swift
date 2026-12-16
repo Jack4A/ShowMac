@@ -33,7 +33,7 @@ struct CareBreakdown:View {
     var body:some View {
         let total=rows.reduce(Int64(0)){$0+($1.bytes ?? 0)}
         let bytes=total>0
-        let value=bytes ? careBytes(total):String(format:L("%d 项"),rows.count)
+        let value=bytes ? careBytes(total):toolItemCount(rows.count)
         let list=parts(bytes:bytes)
         let weight=max(1,list.reduce(Int64(0)){$0+$1.amount})
         HStack(spacing:28) {
@@ -50,7 +50,7 @@ struct CareBreakdown:View {
                         Text(L(part.id)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                             .frame(width:110,alignment:.leading).lineLimit(1).minimumScaleFactor(0.8)
                         LevelTrack(fraction:Double(part.amount)/Double(weight),color:part.color,height:7)
-                        Text(bytes ? careBytes(part.amount):String(format:L("%d 项"),Int(part.amount)))
+                        Text(bytes ? careBytes(part.amount):toolItemCount(Int(part.amount)))
                             .font(AppTypography.number(12)).frame(width:84,alignment:.trailing).lineLimit(1)
                     }.accessibilityElement(children:.combine)
                 }

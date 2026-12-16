@@ -1,4 +1,40 @@
 {
+  "1 项": {
+    "en": "1 item"
+  },
+  "1 个模块": {
+    "en": "1 module"
+  },
+  "已检查 1 个模块": {
+    "en": "1 module checked"
+  },
+  "1 个文件": {
+    "en": "1 file"
+  },
+  "个人文件夹": {
+    "en": "Home folder"
+  },
+  "扫描范围": {
+    "en": "Scan location"
+  },
+  "开始扫描": {
+    "en": "Start scan"
+  },
+  "按占用空间排序": {
+    "en": "Sorted by space used"
+  },
+  "勾选要清理的项目": {
+    "en": "Select items to clean up"
+  },
+  "打开文件夹，选择里面的文件。": {
+    "en": "Open a folder to select files inside."
+  },
+  "查看大文件": {
+    "en": "View large files"
+  },
+  "当前没有可清理的项目": {
+    "en": "No items here can be moved to the Trash."
+  },
   "本机预算": {
     "en": "Local budget"
   },
@@ -8044,6 +8080,9 @@
   },
   "扫描完成": {
     "en": "Scan complete"
+  },
+  "最近的扫描结果，点「重新扫描」可更新。": {
+    "en": "Recent scan results. Click Rescan to update."
   },
   "已扫描 %@ 个文件": {
     "en": "Scanned %@ files"

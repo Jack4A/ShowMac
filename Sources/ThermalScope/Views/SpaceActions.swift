@@ -30,16 +30,15 @@ struct SpaceToolbar:View {
             ScanCompletion(event:store.completedScans,busy:store.working || store.moving || !store.selection.isEmpty)
             if store.working {
                 Button(L("取消"),action:store.cancel).buttonStyle(AppChoiceButtonStyle())
-            } else if !store.selection.isEmpty {
-                let selected=store.chosen
-                Text(String(format:L("已选 %d 项"),selected.count)+" · "+spaceSize(selected.reduce(0){$0+$1.bytes}))
-                    .font(AppTypography.caption).appMonospacedDigit().foregroundColor(Palette.secondaryText).lineLimit(1)
-                Button {store.requestTrash()} label:{
-                    Label(L("移入废纸篓…"),systemImage:"trash")
-                }.buttonStyle(SpaceTrashStyle()).keyboardShortcut(.delete,modifiers:.command).disabled(selected.isEmpty)
-                AppIconButton(title:L("取消选择"),symbol:"xmark"){store.selection.removeAll()}
             } else if !store.moving {
                 if let report=store.report {
+                    if let date=store.snapshotDate {
+                        HStack(spacing:5) {
+                            Image(systemName:"clock.arrow.circlepath").accessibilityHidden(true)
+                            Text(date,style:.time)
+                        }.font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                            .help(L("最近的扫描结果，点「重新扫描」可更新。"))
+                    }
                     AppActionGroup {
                         AppIconButton(title:L("返回磁盘概览"),symbol:"house",action:store.reset)
                         AppIconButton(title:L("重新扫描"),symbol:"arrow.clockwise"){store.scan(URL(fileURLWithPath:report.root),refresh:true)}
@@ -54,14 +53,13 @@ struct SpaceToolbar:View {
 }
 
 private struct SpaceTrashStyle:ButtonStyle {
-    var filled=false
     @State private var hovered=false
     func makeBody(configuration:Configuration)->some View {
         let color=Palette.criticalReading
         return configuration.label.font(.system(size:12,weight:.semibold)).lineLimit(1)
-            .foregroundColor(filled ? Palette.surface:color)
-            .padding(.horizontal,14).frame(minHeight:filled ? 32:28)
-            .modifier(GlassCapsule(tint:filled ? color:color.opacity(hovered ? 0.15:0.09)))
+            .foregroundColor(Palette.surface)
+            .padding(.horizontal,14).frame(minHeight:32)
+            .modifier(GlassCapsule(tint:color.opacity(hovered ? 0.90:1)))
             .opacity(configuration.isPressed ? 0.65:1).onHover{hovered=$0}
     }
 }
@@ -113,7 +111,7 @@ struct SpaceReviewSheet:View {
             HStack(spacing:12) {
                 Spacer()
                 Button(L("取消")){store.review=nil}.buttonStyle(AppChoiceButtonStyle()).keyboardShortcut(.cancelAction)
-                Button(L("移入废纸篓")){store.confirmTrash(pending)}.buttonStyle(SpaceTrashStyle(filled:true))
+                Button(L("移入废纸篓")){store.confirmTrash(pending)}.buttonStyle(SpaceTrashStyle())
             }
         }.padding(24).frame(width:536).font(AppTypography.body)
             .foregroundColor(Palette.primaryText).background(Palette.canvas)

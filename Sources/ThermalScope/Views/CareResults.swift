@@ -46,7 +46,7 @@ struct CareResults:View {
                         Text(L("没有符合条件的项目")).foregroundColor(Palette.secondaryText).font(AppTypography.body).frame(maxWidth:.infinity,minHeight:65)
                     } else {
                         HStack {
-                            Text(String(format:L("%d 项"),visible.count)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                            Text(toolItemCount(visible.count)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                             Spacer()
                             if visible.count != care.moduleRows.count {
                                 let bytes=visible.reduce(Int64(0)){$0+($1.bytes ?? 0)}

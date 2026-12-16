@@ -35,10 +35,6 @@ struct CareToolbar:View {
                 ProgressView().appControlSize(.small)
             } else if care.working != nil {
                 Button(L("取消"),action:care.cancel).buttonStyle(AppChoiceButtonStyle())
-            } else if !care.selection.isEmpty {
-                Text(careBytes(care.chosen.reduce(0){$0+($1.bytes ?? 0)})).appMonospacedDigit()
-                Button(L("检查所选")+" (\(care.selection.count))"){care.review=true}.buttonStyle(AppChoiceButtonStyle(expanded:true))
-                AppIconButton(title:L("取消选择"),symbol:"xmark"){care.selection=[]}
             } else {
                 if let module=care.screen.module {
                     AppIconButton(title:L("重新扫描"),symbol:"arrow.clockwise"){care.scan([module])}
@@ -93,7 +89,7 @@ struct CarePage:View {
                 ScanStage(title:module == nil ? operation:L("正在检查"),
                           symbol:module == .cleanup ? "magnifyingglass":(module?.symbol ?? "shield.lefthalf.fill"),
                           detail:detail,
-                          count:care.amount,cancel:care.cancel)
+                          count:care.amount,cancel:care.cancel,subject:.maintenance)
             } else if care.applying && care.screen != .home {
                 hero
             } else {
@@ -129,8 +125,8 @@ struct CarePage:View {
         let scanned = !care.report.finished.isEmpty
         let total=care.candidates.reduce(Int64(0)){$0+($1.bytes ?? 0)}
         let actionable = !care.candidates.isEmpty || care.report.entries.contains(where:\.attention)
-        return HStack(spacing:16) {
-            VStack(alignment:.leading,spacing:9) {
+        return ScanHeader(.maintenance) {
+            VStack(alignment:.leading,spacing:13) {
                 if care.applying {
                     HStack(spacing:10) {
                         ProgressView().appControlSize(.small)
@@ -139,33 +135,33 @@ struct CarePage:View {
                 } else {
                     if scanned {
                         if total>0 {
-                            Text(L("可复核的文件")+" · "+String(format:L("%d 项"),care.candidates.count))
+                            Text(L("可复核的文件")+" · "+toolItemCount(care.candidates.count))
                                 .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                             Text(careBytes(total)).font(AppTypography.number(30,weight:.semibold))
                         } else {
                             Text(L(actionable ? "查看待复核项目":"本次检查没有待复核项目")).font(.system(size:20,weight:.semibold))
                         }
                         HStack(spacing:6) {
-                            Text(String(format:L("已检查 %d 个模块"),care.report.finished.count))
+                            Text(care.report.finished.count==1 ? L("已检查 1 个模块"):String(format:L("已检查 %d 个模块"),care.report.finished.count))
                             Text("·");Text(care.report.date,style:.time)
                         }.font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                     } else {
-                        Text(L("检查这台 Mac")).font(.system(size:24,weight:.semibold))
+                        Text(L("检查这台 Mac")).font(.system(size:29,weight:.semibold))
                         Text(L("检查缓存、启动项与安全设置，确认后再处理。"))
                             .font(AppTypography.body).foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true)
                     }
                     HStack(spacing:12) {
                         if scanned && actionable {
                             Button {care.screen = .assistant} label:{Label(L("查看建议"),systemImage:"list.bullet")}
-                                .buttonStyle(PrimaryToolStyle())
+                                .buttonStyle(ScanButtonStyle())
                             Button(L("重新检查")){care.scan(care.enabled)}.buttonStyle(AppChoiceButtonStyle())
                         } else {
                             Button {care.scan(care.enabled)} label:{
-                                Label(L(scanned ? "重新检查":"开始检查"),systemImage:"magnifyingglass")
-                            }.buttonStyle(PrimaryToolStyle())
+                                Label(L(scanned ? "重新检查":"开始检查"),systemImage:AppSymbols.resolve("viewfinder"))
+                            }.buttonStyle(ScanButtonStyle())
                             Button {care.screen = .options} label:{
                                 HStack(spacing:5) {
-                                    Text(String(format:L("%d 个模块"),care.enabled.count)).font(AppTypography.caption)
+                                    Text(care.enabled.count==1 ? L("1 个模块"):String(format:L("%d 个模块"),care.enabled.count)).font(AppTypography.caption)
                                         .foregroundColor(Palette.secondaryText)
                                     OverviewChevron()
                                 }
@@ -174,10 +170,7 @@ struct CarePage:View {
                     }.padding(.top,6)
                 }
             }.frame(maxWidth:.infinity,alignment:.leading)
-            MacIllustration(complete:scanned && !care.busy)
-        }.padding(.horizontal,26).padding(.vertical,20)
-            .clipShape(RoundedRectangle(cornerRadius:16,style:.continuous))
-            .modifier(NeutralPanelSurface())
+        }
     }
     private func detail(_ module:CareModule)->String {
         guard care.report.finished.contains(module) else{return L(module.summary)}
@@ -187,7 +180,7 @@ struct CarePage:View {
             return String(format:L("已检查 %d 项"),rows.count)+(n>0 ? " · "+String(format:L("%d 项待复核"),n):"")
         }
         let sum=rows.reduce(Int64(0)){$0+($1.bytes ?? 0)}
-        return String(format:L("%d 项"),rows.count)+(sum>0 ? " · "+careBytes(sum):"")
+        return toolItemCount(rows.count)+(sum>0 ? " · "+careBytes(sum):"")
     }
     private var assistant:some View {
         VStack(alignment:.leading,spacing:14) {

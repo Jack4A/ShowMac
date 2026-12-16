@@ -5,6 +5,22 @@ enum SpaceFilter:String,CaseIterable {
     case folders="当前目录",large="大文件",older="久未修改",duplicates="重复文件",similar="相似图片",tools="开发与 AI"
 }
 
+/// Reuse completed reports only when navigating within a scan. Reads never
+/// renew the timestamp and cached reports never replace the pre-trash scan.
+struct RecentSpaceReports {
+    private var entries=[(report:StorageSurvey,date:Date)]()
+
+    mutating func remember(_ report:StorageSurvey,at date:Date=Date()) {
+        entries.removeAll{$0.report.root==report.root || date.timeIntervalSince($0.date)>=60}
+        guard report.items.count<=5000 else{return}
+        if entries.count==6 {entries.removeFirst()}
+        entries.append((report,date))
+    }
+    func lookup(_ path:String,now:Date=Date())->(report:StorageSurvey,date:Date)? {
+        entries.first{$0.report.root==path && (0..<60).contains(now.timeIntervalSince($0.date))}
+    }
+}
+
 /// A confirmation refers to exactly the entries that were reviewed.
 /// Individual actions never expand to include other checked rows.
 struct SpaceReview:Identifiable {
@@ -31,6 +47,8 @@ struct SpaceReview:Identifiable {
     @Published var message:String?
     @Published var review:SpaceReview?
     private(set) var history=[String]()
+    private var recent=RecentSpaceReports()
+    @Published private(set) var snapshotDate:Date?
     private var task:Task<Void,Never>?
     private var generation=0
     var canGoBack:Bool {!history.isEmpty}
@@ -79,21 +97,29 @@ struct SpaceReview:Identifiable {
         generation+=1;task?.cancel();task=nil;working=false;progress=0;comparing=false
     }
     func reset() {
+        recent=RecentSpaceReports();snapshotDate=nil
         cancel();history.removeAll();copies=nil;filter = .folders;message=nil;report=nil;selection=[];review=nil
     }
     func show(_ result:StorageSurvey) {
-        cancel();copies=nil;filter = .folders;message=nil;report=result;selection=[];review=nil
+        cancel();snapshotDate=nil;copies=nil;filter = .folders;message=nil;report=result;selection=[];review=nil
     }
     func scan(_ url:URL,nested:Bool=false,refresh:Bool=false,notice:String?=nil,initial:SpaceFilter = .folders,returning:Bool=false) {
         guard !moving else{return}
+        if refresh || notice != nil || !(nested || returning) {
+            recent=RecentSpaceReports()
+        } else if let hit=recent.lookup(url.path) {
+            navigate(to:hit.report,nested:nested,returning:returning,refresh:false)
+            snapshotDate=hit.date
+            return
+        }
         cancel();review=nil;scanTitle=(url.path as NSString).abbreviatingWithTildeInPath
         working=true;message=notice
         let id=generation
-        task=Task.detached(priority:.utility) { [weak self] in
+        task=Task.detached(priority:.userInitiated) { [weak self] in
             do {
                 let result=try StorageScanner.scan(url,cancelled:{Task.isCancelled}) { count in
                     Task { @MainActor [weak self] in
-                        if self?.generation==id {self?.progress=count}
+                        if let self,self.generation==id,count>self.progress {self.progress=count}
                     }
                 }
                 await self?.finish(result,id:id,nested:nested,refresh:refresh,notice:notice,initial:initial,returning:returning)
@@ -102,12 +128,17 @@ struct SpaceReview:Identifiable {
     }
     private func finish(_ result:StorageSurvey,id:Int,nested:Bool,refresh:Bool,notice:String?,initial:SpaceFilter,returning:Bool) {
         guard generation==id else{return}
+        recent.remember(result)
+        let previous=filter
+        navigate(to:result,nested:nested,returning:returning,refresh:refresh)
+        completedScans+=1;message=notice
+        filter=refresh ? previous:initial
+    }
+    private func navigate(to result:StorageSurvey,nested:Bool,returning:Bool,refresh:Bool) {
         if returning,let index=history.lastIndex(of:result.root) {history.removeSubrange(index...)}
         else if nested,let report {history.append(report.root)}
         else if !refresh {history.removeAll()}
-        let previous=filter
-        show(result);completedScans+=1;message=notice
-        filter=refresh ? previous:initial
+        show(result)
     }
     private func failed(_ id:Int) {
         guard generation==id else{return}
@@ -146,6 +177,7 @@ struct SpaceReview:Identifiable {
     func confirmTrash(_ pending:SpaceReview) {
         guard !CommandLine.arguments.contains("--ui-check"),pending.id==review?.id,
               report?.root==pending.root,!moving,!working else{return}
+        recent=RecentSpaceReports();snapshotDate=nil
         review=nil;moving=true;message=nil
         Task.detached(priority:.utility) { [weak self] in
             var moved=0

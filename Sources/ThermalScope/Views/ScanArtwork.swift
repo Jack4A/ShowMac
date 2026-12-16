@@ -48,7 +48,7 @@ struct ScanArtwork {
         layer.add(animation,forKey:property)
     }
 
-    func build()->(root:CALayer,halo:CALayer) {
+    func build(subject:ScanSubject?=nil)->(root:CALayer,halo:CALayer) {
         let stage=CALayer()
         let halo=sprite(680,300) {ctx in
             ctx.scaleBy(x:1.8,y:1)
@@ -59,6 +59,10 @@ struct ScanArtwork {
         loop(halo,"opacity",[0.72,1,0.72],3)
         for side:CGFloat in [-1,1] {streams(stage,side:side)}
 
+        if let subject,let badge=subject.badge,let plate=ScanSubject.drive,let light=ScanSubject.halo {
+            stack(stage,plate:plate,badge:badge,light:light)
+            return (stage,halo)
+        }
         let front=CALayer()
         for i in 0..<2 {orbit(stage,front:front,index:i)}
         let lens=CALayer()
@@ -74,6 +78,46 @@ struct ScanArtwork {
         lens.addSublayer(sprite(180,180,glass))
         stage.addSublayer(front)
         return (stage,halo)
+    }
+
+    /// The idle artwork uses the same 520 × 330 scene. Each glass plate has its
+    /// own offset so the scan opens the stack rather than stretching the image.
+    private func stack(_ stage:CALayer,plate:CGImage,badge:CGImage,light:CGImage) {
+        let group=CALayer()
+        group.setAffineTransform(CGAffineTransform(scaleX:0.9,y:0.9))
+        stage.addSublayer(group)
+        func add(_ image:CGImage,y:CGFloat)->CALayer {
+            let layer=CALayer()
+            layer.bounds=CGRect(x:0,y:0,width:image.width/2,height:image.height/2)
+            layer.contents=image;layer.contentsScale=2;layer.position=CGPoint(x:0,y:y)
+            group.addSublayer(layer)
+            return layer
+        }
+        _=add(light,y:0)
+        _=add(plate,y:-57)
+        let middle=add(plate,y:-33)
+        let top=add(plate,y:-9)
+        let emblem=add(badge,y:53)
+        loop(middle,"transform.translation.y",[0,5,8,5,0],3.2)
+        for layer in [top,emblem] {loop(layer,"transform.translation.y",[0,10,16,10,0],3.2)}
+        guard animated else{return}
+        let beam=sprite(434,98) {ctx in
+            let clear=color(cyan,0)
+            let light=gradient([clear,color(0x92F5FF),color(0xFFFFFF),color(0x92F5FF),clear])
+            ctx.saveGState()
+            ctx.setShadow(offset:.zero,blur:8,color:color(cyan))
+            ctx.setStrokeColor(color(0x87EFFF,0.66));ctx.setLineWidth(1.3)
+            ctx.strokeEllipse(in:CGRect(x:-179,y:-31,width:358,height:62))
+            ctx.restoreGState()
+            ctx.scaleBy(x:1,y:0.09)
+            glow(ctx,.zero,192,cyan,0.66)
+            ctx.clip(to:CGRect(x:-210,y:-11,width:420,height:22))
+            ctx.drawLinearGradient(light,start:CGPoint(x:-210,y:0),end:CGPoint(x:210,y:0),options:[])
+        }
+        group.addSublayer(beam)
+        let y:[CGFloat]=[-66,-38,30,87,107,87,30,-38,-66]
+        loop(beam,"position",y.map{NSValue(point:CGPoint(x:0,y:$0))},2.8)
+        loop(beam,"opacity",[0,1,1,1,0.3,1,1,1,0],2.8)
     }
 
     private func streams(_ stage:CALayer,side:CGFloat) {

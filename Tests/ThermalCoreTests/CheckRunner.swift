@@ -34,6 +34,7 @@ func expectThrows(_ expression:@autoclosure () throws ->Any,file:StaticString=#f
             ("DNS request allowlist, service changes and IP parsing",CareTests().dns),
             ("Per-core utilization and process traffic deltas",CareTests().telemetry),
             ("Allocated sizes, packages, hard links, project protection and scan cancellation",StorageTests().survey),
+            ("Project markers protect all siblings and cancellation interrupts enumeration",StorageTests().markerOrdering),
             ("Directory and file moves, empty items, nested edits and replacement protection",StorageTests().trashDirectories),
             ("Directory boundaries, protected descendants, links and full folder listings",StorageTests().directoryGuards),
             ("Duplicate verification and trash revalidation with a simulated mover",StorageTests().duplicates),

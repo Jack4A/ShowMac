@@ -7,26 +7,33 @@ struct SpaceWelcome:View {
     private let places=[("Downloads","下载项","arrow.down"),("Documents","文稿","doc.text"),("Desktop","桌面","desktopcomputer"),
                         ("Movies","影片","film"),("Pictures","图片","photo"),("Music","音乐","music.note")]
     @State private var capacity:DiskCapacity?
+    @State private var scope=""
+    private var targets:[AppChoice<String>] {
+        [AppChoice("",L("个人文件夹"),symbol:"house")]+places.map{AppChoice($0.0,L($0.1),symbol:$0.2)}
+    }
 
     var body:some View {
         VStack(alignment:.leading,spacing:14) {
-            HStack(spacing:26) {
-                VStack(alignment:.leading,spacing:13) {
+            ScanHeader(.storage) {
+                VStack(alignment:.leading,spacing:17) {
                     if let disk=capacity {capacityReadout(disk)}
-                    Button {store.scan(home)} label:{Label(L("扫描个人文件夹"),systemImage:"house")}
-                        .buttonStyle(PrimaryToolStyle()).padding(.top,3)
-                }.frame(maxWidth:.infinity,alignment:.leading)
-                SpaceDrive().frame(width:176,height:154)
-            }.padding(.horizontal,26).padding(.vertical,21)
-                .modifier(NeutralPanelSurface())
-            VStack(alignment:.leading,spacing:15) {
+                    HStack(spacing:12) {
+                        AppChoicePicker(title:L("扫描范围"),selection:$scope,choices:targets)
+                        Button {store.scan(scope.isEmpty ? home:home.appendingPathComponent(scope))} label:{
+                            Label(L("开始扫描"),systemImage:AppSymbols.resolve("viewfinder"))
+                        }.buttonStyle(ScanButtonStyle()).accessibilityIdentifier("scanStorage")
+                            .help(scope.isEmpty ? L("扫描个人文件夹"):"~/"+scope)
+                    }
+                }
+            }
+            VStack(alignment:.leading,spacing:11) {
                 HStack {
                     Text(L("扫描文件夹")).font(AppTypography.section)
                     Spacer()
                     Label(L("仅在这台 Mac 上扫描"),systemImage:"lock").font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                 }
                 Divider().opacity(0.65)
-                LazyVGrid(columns:[GridItem(.flexible(),spacing:32),GridItem(.flexible())],spacing:18) {
+                LazyVGrid(columns:[GridItem(.flexible(),spacing:32),GridItem(.flexible())],spacing:10) {
                     ForEach(places.indices,id:\.self) {i in
                         let place=places[i]
                         Button {store.scan(home.appendingPathComponent(place.0))} label:{
@@ -38,12 +45,18 @@ struct SpaceWelcome:View {
                                 }
                                 Spacer()
                                 OverviewChevron()
-                            }.frame(minHeight:45).contentShape(Rectangle())
+                            }.frame(minHeight:43).contentShape(Rectangle())
                         }.buttonStyle(OverviewButtonStyle())
                     }
                 }
-            }.subtlePanel(padding:20)
-            HStack(spacing:14) {
+            }.subtlePanel(padding:16)
+            LazyVGrid(columns:[GridItem(.flexible(),spacing:12),GridItem(.flexible())],spacing:10) {
+                ToolTile(title:L("大文件"),detail:L("按占用空间排序"),symbol:"doc.text.magnifyingglass") {
+                    _=store.choose(initial:.large)
+                }
+                ToolTile(title:L("久未修改"),detail:L("超过 180 天未修改"),symbol:"clock.arrow.circlepath") {
+                    _=store.choose(initial:.older)
+                }
                 ToolTile(title:L("查找重复文件"),detail:L("比对文件内容，保留一份"),symbol:"doc.on.doc") {
                     _=store.choose(initial:.duplicates)
                 }
@@ -72,10 +85,10 @@ struct SpaceWelcome:View {
             GeometryReader {g in
                 ZStack(alignment:.leading) {
                     Capsule().fill(Palette.inset)
-                    Capsule().fill(Palette.violet)
+                    Capsule().fill(LinearGradient(gradient:Gradient(colors:[Palette.violet,Palette.cool]),startPoint:.leading,endPoint:.trailing))
                         .frame(width:g.size.width*fraction)
                 }
-            }.frame(height:9).accessibilityHidden(true)
+            }.frame(height:7).accessibilityHidden(true)
             HStack {
                 Text(L("已用空间")+"  "+spaceSize(disk.total-disk.free))
                 Spacer()
@@ -100,54 +113,10 @@ private struct SpaceFolderIcon:View {
     var body:some View {
         ZStack {
             Image(systemName:"folder.fill").resizable().scaledToFit()
-                .foregroundColor(Palette.secondaryText.opacity(0.14))
+                .foregroundColor(Palette.cool.opacity(0.17))
             Image(systemName:AppSymbols.resolve(symbol))
                 .font(.system(size:14,weight:.medium))
-                .foregroundColor(Palette.secondaryText).offset(y:3)
-        }.frame(width:40,height:35).accessibilityHidden(true)
-    }
-}
-
-/// Muted layers keep the drive subordinate to the capacity and scan action.
-private struct SpaceDrive:View {
-    var body:some View {
-        ZStack {
-            layer().offset(y:26)
-            layer().offset(y:2)
-            layer(top:true).offset(y:-22)
-            Image(systemName:"square.grid.2x2.fill").font(.system(size:27,weight:.medium))
-                .foregroundColor(Palette.violet).rotationEffect(.degrees(45)).scaleEffect(x:1,y:0.62).offset(y:-30)
-        }.accessibilityHidden(true)
-    }
-    private func layer(top:Bool=false)->some View {
-        ZStack {
-            Path {p in
-                p.move(to:CGPoint(x:14,y:69))
-                p.addLine(to:CGPoint(x:162,y:69))
-                p.addLine(to:CGPoint(x:162,y:85))
-                p.addQuadCurve(to:CGPoint(x:155,y:92),control:CGPoint(x:162,y:89))
-                p.addLine(to:CGPoint(x:100,y:121))
-                p.addQuadCurve(to:CGPoint(x:76,y:121),control:CGPoint(x:88,y:128))
-                p.addLine(to:CGPoint(x:21,y:92))
-                p.addQuadCurve(to:CGPoint(x:14,y:85),control:CGPoint(x:14,y:89))
-                p.closeSubpath()
-            }.fill(Palette.secondaryText)
-            let lid=Path {p in
-                p.move(to:CGPoint(x:21,y:62))
-                p.addLine(to:CGPoint(x:76,y:33))
-                p.addQuadCurve(to:CGPoint(x:100,y:33),control:CGPoint(x:88,y:26))
-                p.addLine(to:CGPoint(x:155,y:62))
-                p.addQuadCurve(to:CGPoint(x:155,y:76),control:CGPoint(x:169,y:69))
-                p.addLine(to:CGPoint(x:100,y:105))
-                p.addQuadCurve(to:CGPoint(x:76,y:105),control:CGPoint(x:88,y:112))
-                p.addLine(to:CGPoint(x:21,y:76))
-                p.addQuadCurve(to:CGPoint(x:21,y:62),control:CGPoint(x:7,y:69))
-                p.closeSubpath()
-            }
-            lid.fill(top ? Palette.controlHover:Palette.inset)
-            lid.stroke(Palette.border,lineWidth:1)
-            Capsule().fill(Color.white.opacity(0.72)).frame(width:20,height:2.5).rotationEffect(.degrees(28)).offset(x:-49,y:16)
-            Circle().fill(Color.white).frame(width:4,height:4).offset(x:51,y:15)
-        }.frame(width:176,height:154)
+                .foregroundColor(Palette.cool).offset(y:3)
+        }.frame(width:36,height:31).accessibilityHidden(true)
     }
 }

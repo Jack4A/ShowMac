@@ -4,6 +4,20 @@ import ThermalCore
 
 /// Exercise the old-system branches with isolated fixtures on a current runner.
 @MainActor enum CompatibilityUICheck {
+    private static func checkRecentReports() throws {
+        var recent=RecentSpaceReports()
+        let start=Date()
+        for index in 0...6 {
+            recent.remember(StorageSurvey(root:"/sample/\(index)",count:index),at:start)
+        }
+        guard recent.lookup("/sample/0",now:start)==nil,
+              recent.lookup("/sample/6",now:start.addingTimeInterval(59))?.report.count==6,
+              recent.lookup("/sample/6",now:start.addingTimeInterval(60))==nil,
+              recent.lookup("/sample/6",now:start.addingTimeInterval(-1))==nil else {
+            throw ScopeError.message("Storage history bounds or expiration failed")
+        }
+    }
+
     private static func checkScanMotion() throws {
         func keys(_ layer:CALayer)->[String] {
             (layer.animationKeys() ?? []) + (layer.sublayers ?? []).flatMap(keys)
@@ -14,6 +28,15 @@ import ThermalCore
             guard keys(still.root).isEmpty,still.halo.contents != nil,
                   Set(keys(active.root)).isSuperset(of:["position","transform.rotation.z","opacity"]) else {
                 throw ScopeError.message("Scan activity or reduced motion failed")
+            }
+            for subject in ScanSubject.allCases {
+                guard subject.available else{throw ScopeError.message("Missing scan artwork in app bundle")}
+                let reduced=ScanArtwork(animated:false,dark:dark).build(subject:subject)
+                let motion=ScanArtwork(animated:true,dark:dark).build(subject:subject)
+                guard keys(reduced.root).isEmpty,
+                      Set(keys(motion.root)).isSuperset(of:["position","transform.translation.y","opacity"]) else {
+                    throw ScopeError.message("Storage or maintenance scan motion failed")
+                }
             }
         }
     }
@@ -29,6 +52,7 @@ import ThermalCore
         model.shutdown()
         do {
             try checkScanMotion()
+            try checkRecentReports()
             guard !GlassPreference.supports(reduced:true,highContrast:false),
                   !GlassPreference.supports(reduced:false,highContrast:true),
                   !GlassPreference.supports(reduced:true,highContrast:true) else {
@@ -194,10 +218,18 @@ import ThermalCore
                 guard care.chosen.isEmpty else{throw ScopeError.message("Module change retained cleanup selection")}
                 model.space.reset();model.navigation.page = .space
                 _=try render(ConsoleShell(model:model),name:theme+"-space-start",size:ConsoleShell.minimumWindowSize);count+=1
+                _=try render(ConsoleShell(model:model),name:theme+"-space-wide",size:CGSize(width:1280,height:860));count+=1
+                let scan=ScanStage(title:L("正在扫描"),symbol:"folder",detail:String(format:L("已扫描 %@ 个文件"),"12,824"),
+                                   count:12824,cancel:{},subject:.storage)
+                _=try render(scan.preferredColorScheme(model.colorScheme),name:theme+"-scan-popover",size:CGSize(width:656,height:510));count+=1
                 let folders:[(String,Int64)]=[("Library",864),("Movies",454),("Downloads",315),("Documents",187),("Pictures",139),("Projects",97),("Music",72),("Desktop",34)]
                 let items=folders.map{StorageEntry(path:"/Users/ShowMac/"+$0.0,bytes:$0.1*100000000)}
-                model.space.show(StorageSurvey(root:"/Users/ShowMac",items:items,count:213628))
+                model.space.show(StorageSurvey(root:"/Users/ShowMac",items:items,largest:downloads.largest,count:213628))
                 _=try render(ConsoleShell(model:model),name:theme+"-space",size:ConsoleShell.minimumWindowSize);count+=1
+                model.space.filter = .large
+                guard model.space.rows.contains(where:model.space.canTrash) else {
+                    throw ScopeError.message("Protected home folders must not hide selectable large files")
+                }
                 model.space.show(StorageSurvey(root:"/Users/ShowMac/Downloads",items:downloads.items,count:downloads.count))
                 _=try render(ConsoleShell(model:model),name:theme+"-space-folder",size:CGSize(width:1060,height:844));count+=1
                 model.space.selection=Set(downloads.items.prefix(2).map(\.path))
