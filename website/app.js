@@ -52,13 +52,22 @@
   }
   function setScreen(value){
     screen=value;
-    document.querySelectorAll('[data-product-image]').forEach(img=>{img.src=new URL('assets/'+language+'/'+img.dataset.productImage+'-'+theme+'.png',siteBase);img.alt=language==='zh'?'ShowMac 状态栏弹窗、指标卡片和风扇控制':'ShowMac menu bar panel with live cards and fan controls';});
+    document.querySelectorAll('[data-product-image]').forEach(img=>{
+      const name=img.dataset.productImage;
+      img.src=new URL('assets/'+language+'/'+name+'-'+theme+'.png',siteBase);
+      const descriptions={
+        'status-panel':['ShowMac menu bar panel with live cards and fan controls','ShowMac 状态栏弹窗、指标卡片和风扇控制'],
+        'care-selection':['Cleanup with one item selected and the Review button enabled','垃圾清理已勾选一项，右下角可点检查所选'],
+        'space-start':['Storage scan locations and file comparison shortcuts','空间透视的扫描位置和文件比对入口']
+      };
+      img.alt=descriptions[name]?.[language==='zh'?1:0]||'';
+    });
     const image=document.querySelector('#product-screenshot');
     if(image){
       image.closest('.screenshot-frame')?.setAttribute('data-preview',value);
       const files={care:'care-'+theme,space:'space-'+theme,allowances:'allowance-settings-'+theme,network:'network-'+theme,overview:'overview-'+theme,thermal:'thermal-control-'+theme,sensors:'sensors-'+theme,electricity:'electricity-'+theme,tokens:'token-usage-'+theme,settings:'settings-'+theme};
-      const names={care:'ShowMac maintenance report with five checks and items for review',space:'ShowMac storage map and folder sizes',allowances:'ShowMac allowance reports and local token budgets by agent',network:'ShowMac upload and download speeds and recent trends',overview:'ShowMac daily tokens, agent allowances, power and temperature trends',thermal:'ShowMac fan presets and editable temperature-to-RPM curve',sensors:'ShowMac sensor overview with readable names and recent trends',electricity:'ShowMac electricity usage and measured power with sample readings',tokens:'ShowMac token trends, 18-week activity calendar, model shares and sortable usage with sample data'};
-      image.src=new URL('assets/'+language+'/'+files[value]+'.png',siteBase);image.alt=language==='zh'?{care:'ShowMac 系统维护报告，展示五个检查模块和待复核的项目',space:'ShowMac 空间透视中的磁盘占用分布和文件夹大小',allowances:'ShowMac 管理额度界面，可按 Agent 选择额度报告并设置本机预算',network:'ShowMac 上传与下载速度及所选方向的趋势',overview:'ShowMac 实时监测中的今日 Token、多个 Agent 的额度、功耗和温度趋势',thermal:'ShowMac 温度控制档位与风扇曲线',sensors:'ShowMac 传感器名称、读数与近期趋势',electricity:'ShowMac 用电统计界面预览，使用示例数据',tokens:'ShowMac Token 统计页的用量趋势、18 周活动日历、模型占比和明细，使用示例数据',settings:'ShowMac 精简设置：通用、状态栏、功能和底部关于'}[value]:(names[value] || 'ShowMac compact General, Menu bar and Features settings');
+      const names={care:'ShowMac maintenance report with five checks and items for review',space:'ShowMac storage map with two selected items and the Move to Trash button',allowances:'ShowMac allowance reports and local token budgets by agent',network:'ShowMac upload and download speeds and recent trends',overview:'ShowMac daily tokens, agent allowances, power and temperature trends',thermal:'ShowMac fan presets and editable temperature-to-RPM curve',sensors:'ShowMac sensor overview with readable names and recent trends',electricity:'ShowMac electricity usage and measured power with sample readings',tokens:'ShowMac token trends, 18-week activity calendar, model shares and sortable usage with sample data'};
+      image.src=new URL('assets/'+language+'/'+files[value]+'.png',siteBase);image.alt=language==='zh'?{care:'ShowMac 系统维护报告，展示五个检查模块和待复核的项目',space:'ShowMac 空间透视已勾选两项，右下角可点移入废纸篓',allowances:'ShowMac 管理额度界面，可按 Agent 选择额度报告并设置本机预算',network:'ShowMac 上传与下载速度及所选方向的趋势',overview:'ShowMac 实时监测中的今日 Token、多个 Agent 的额度、功耗和温度趋势',thermal:'ShowMac 温度控制档位与风扇曲线',sensors:'ShowMac 传感器名称、读数与近期趋势',electricity:'ShowMac 用电统计界面预览，使用示例数据',tokens:'ShowMac Token 统计页的用量趋势、18 周活动日历、模型占比和明细，使用示例数据',settings:'ShowMac 精简设置：通用、状态栏、功能和底部关于'}[value]:(names[value] || 'ShowMac compact General, Menu bar and Features settings');
       galleryButtons.forEach(button=>{const active=button.dataset.screen===value;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});
     }
   }

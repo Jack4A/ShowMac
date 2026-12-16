@@ -223,35 +223,67 @@
     },
     "zh/care-light.png": {
       "fixture": "light-care-report",
-      "sha256": "2702814c28547a78a61e2e46cf8c496b95c933813b9ff33d7dce910779c374ab"
+      "sha256": "7d3c8800810bfe4cc86f0d7d1fe94c284bb48e64a66a71dbbcfb47626e287692"
     },
     "zh/care-dark.png": {
       "fixture": "dark-care-report",
-      "sha256": "fde80055fe801bcf294af7af910c2f2bd3d20442511cf014cebd46ced357b961"
+      "sha256": "561eda1f6f096d44b06f4372fa1976bc301d34975657c8c0e99f2226fb4be81e"
     },
     "zh/space-light.png": {
-      "fixture": "light-space",
-      "sha256": "d461888b01564c04f4915bf84da0831cfc3ea266daf3a16dcff121a8ae6701d2"
+      "fixture": "light-space-selection",
+      "sha256": "6a0785c3723f4687e97df0cdabb1098e882efb71313cd512b817b720188aae5d"
     },
     "zh/space-dark.png": {
-      "fixture": "dark-space",
-      "sha256": "1f18915bf4be5f51e08a12545294d4f075cf62ef53b6dc511d1c7e0436fbe0e7"
+      "fixture": "dark-space-selection",
+      "sha256": "26fdb4eb2fdd04707fed22b18ea6b2429cf01f0cb832787cc451d5e98829688c"
     },
     "en/care-light.png": {
       "fixture": "light-care-report",
-      "sha256": "2dd8f260b38726d8a149904cd8741df753f38e36c3b22b3d2bc296a2fcd35547"
+      "sha256": "3b62dc72da14eb8745aa367c665b273d5880c32ae8c6cf7e4b1c6cbff9a88120"
     },
     "en/care-dark.png": {
       "fixture": "dark-care-report",
-      "sha256": "6ea988f9c70063c924110ef7d595294b03024c195a96b09fcb4825c53bf570f9"
+      "sha256": "727f4d039ad2f5ea05def3b417267a3e5ac6d79de07f525b93f4595cd90a180d"
     },
     "en/space-light.png": {
-      "fixture": "light-space",
-      "sha256": "76b03e0aec43fa716ae84e18a4bc549c7ed21a983479ae9b31d99b6e2510c92b"
+      "fixture": "light-space-selection",
+      "sha256": "088456204968dbd6cd3bc2265ea8178c645e5727a1014be94da5b37511de8270"
     },
     "en/space-dark.png": {
-      "fixture": "dark-space",
-      "sha256": "3aa4a1dda625aaec1b4fef896774b7ef11bc0094fd7123c1e4a8d8e119870a09"
+      "fixture": "dark-space-selection",
+      "sha256": "a62c146abe698cd56f8a78851e68b0f609588d49cf0e8866ecd2956a40149856"
+    },
+    "en/space-start-light.png": {
+      "fixture": "light-space-start",
+      "sha256": "58835a4520f7baec68260bb78409fd550a00b1a3096636f6cf4a8a4720ec5281"
+    },
+    "en/space-start-dark.png": {
+      "fixture": "dark-space-start",
+      "sha256": "2406a9558b2f133c724f6b48eb1c42b02b18e548e972da0a05ef05cc026877ab"
+    },
+    "en/care-selection-light.png": {
+      "fixture": "light-care-selection",
+      "sha256": "ee96b4c714d2f8b7d38ee423f89b36b17cb484621233864060736ed253948c38"
+    },
+    "en/care-selection-dark.png": {
+      "fixture": "dark-care-selection",
+      "sha256": "4341aa36e0202eeb943eb0a0c29dbf0da4f68da06c32329febff95ee3e24f812"
+    },
+    "zh/space-start-light.png": {
+      "fixture": "light-space-start",
+      "sha256": "f6e7f831f307f4826366d335febd008362d263b054302a8b1002c52729af61a0"
+    },
+    "zh/space-start-dark.png": {
+      "fixture": "dark-space-start",
+      "sha256": "31fef416ea8e376ab9e2f88ab781f42cb9c0b72e39889086b8103e0fd6424118"
+    },
+    "zh/care-selection-light.png": {
+      "fixture": "light-care-selection",
+      "sha256": "62fda055541cd321acde0a0102ad960339f9dadba2203f155954c5a6bb729727"
+    },
+    "zh/care-selection-dark.png": {
+      "fixture": "dark-care-selection",
+      "sha256": "770ef0efd98bc30d97532b1967a06c79037e783275ea3bb651b1089ccc4ce418"
     }
   }
 }
