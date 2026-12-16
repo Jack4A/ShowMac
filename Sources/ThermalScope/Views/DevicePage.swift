@@ -243,19 +243,9 @@ struct DevicePage:View {
                 }
             }.subtlePanel(padding:18)
         }
-        VStack(spacing:13) {
-            HStack {
-                AppGlyph("moon.fill",size:30)
-                WakeButton(session:model.wake,observer:processes,embedded:true)
-            }
-            if model.clamshell.canArmAutomatic {
-                Divider()
-                HStack {
-                    AppGlyph("laptopcomputer",size:30)
-                    ClamshellModeSettings(mode:model.clamshell,busy:model.busy,embedded:true)
-                }
-            }
-        }.subtlePanel(padding:16)
+        if !AppDistribution.isAppStore && (model.clamshell.canArmAutomatic || model.clamshell.isEnabled) {
+            ClamshellModeSettings(mode:model.clamshell,busy:model.busy)
+        }
     }
     private var history:some View {
         VStack(spacing:14) {

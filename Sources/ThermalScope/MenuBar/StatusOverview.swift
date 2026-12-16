@@ -137,7 +137,6 @@ struct StatusOverview:View {
             Spacer(minLength:4)
             AppUpdateBadge(updates:model.updates)
             freshness
-            WakeButton(session:model.wake,observer:model.processes)
             ClamshellStatusButton(mode:model.clamshell,busy:model.busy)
             if !editing {
                 Button {editing=true} label:{Image(systemName:AppSymbols.resolve("square.and.pencil"))}

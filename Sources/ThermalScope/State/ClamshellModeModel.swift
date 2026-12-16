@@ -12,7 +12,12 @@ enum ClamshellActivation:String,CaseIterable {
     @Published private(set) var changing=false
     @Published private(set) var activation:ClamshellActivation
     @Published private(set) var enabled=false
-    @Published private(set) var timed=false
+    static let durations=[0,30,60,120,240,480]
+    @Published private(set) var timerMinutes=0
+    @Published private(set) var deadline:Date?
+    private var stopTimer:Timer?
+    private let now:()->Date
+    var timed:Bool {enabled && timerMinutes>0}
     @Published private(set) var automaticIssue:String?
     private let defaults:UserDefaults?
     private let readEnvironment:()throws->ClamshellEnvironment
@@ -23,8 +28,8 @@ enum ClamshellActivation:String,CaseIterable {
     /// Other hardware controls share one authorization channel; defer until it is free.
     var canPerform:()->Bool = {true}
     var perform:((ControlRequest,@escaping(Result<ControlReply,Error>)->Void)->Void)?
-    init(defaults:UserDefaults?=nil,readEnvironment:@escaping()throws->ClamshellEnvironment = NativeClamshellPower.readEnvironment) {
-        self.defaults=defaults;self.readEnvironment=readEnvironment
+    init(defaults:UserDefaults?=nil,now:@escaping()->Date=Date.init,readEnvironment:@escaping()throws->ClamshellEnvironment = NativeClamshellPower.readEnvironment) {
+        self.defaults=defaults;self.readEnvironment=readEnvironment;self.now=now
         // The single switch defaults to AC automation. Keep a different mode
         // only when it was explicitly chosen from the new secondary menu.
         activation=ClamshellActivation(rawValue:defaults?.string(forKey:"clamshellActivationChoice") ?? "") ?? .whenPowered
@@ -52,17 +57,12 @@ enum ClamshellActivation:String,CaseIterable {
         return status.message
     }
     var explanation:String {
-        activation == .whenPowered ? "自动规则会保留；ShowMac 运行时满足条件便开启，拔电或退出后恢复休眠。":"仅接电时生效；拔电、关闭开关或退出 ShowMac 后恢复休眠。请保持通风，放入包前关闭。"
-    }
-    var summary:String {
-        if changing || status.failed || automaticIssue != nil || !canArmAutomatic {return detail}
-        if activation == .manual {return status.active ? detail:"仅本次手动运行，退出后关闭"}
-        if enabled {return status.active ? "接电运行中，拔电自动停止":detail}
-        return "开启后接电运行，拔电自动停止"
+        if timerMinutes>0 {return "仅接电生效，可能需要授权。请保持通风，放入包前关闭。"}
+        return activation == .whenPowered ? "自动规则会保留；ShowMac 运行时满足条件便开启，拔电或退出后恢复休眠。":"仅接电时生效；拔电、关闭开关或退出 ShowMac 后恢复休眠。请保持通风，放入包前关闭。"
     }
     private func persist() {
         defaults?.set(activation.rawValue,forKey:"clamshellActivationChoice")
-        defaults?.set(activation == .whenPowered && enabled,forKey:"clamshellAutomaticEnabled")
+        defaults?.set(activation == .whenPowered && enabled && !timed,forKey:"clamshellAutomaticEnabled")
     }
     func setActivation(_ value:ClamshellActivation) {
         guard value != activation,!timed,!changing,!shuttingDown else{return}
@@ -91,27 +91,43 @@ enum ClamshellActivation:String,CaseIterable {
             }
             if status != value {status=value}
             if !value.active {stopAttempted=false}
-            if activation == .manual,!changing {enabled=value.active}
+            if activation == .manual,!changing,!value.active {enabled=false}
             if value.failed,activation == .whenPowered,enabled {automaticIssue=value.message}
         }
         refresh()
     }
-    // A timer only borrows an idle control. It never persists or replaces an AC rule.
-    func beginTimed()->Bool {
-        refresh()
-        guard !shuttingDown,!isEnabled,!changing,canPerform(),perform != nil,canEnable else{return false}
-        timed=true;enabled=true;automaticIssue=nil
-        request(true)
-        return timed
+    // Start counting only after the helper verifies the override. A timed
+    // session must not become an unlimited automatic rule after a relaunch.
+    func setTimer(minutes:Int) {
+        guard Self.durations.contains(minutes),minutes != timerMinutes,!changing,
+              !shuttingDown,canArmAutomatic else{return}
+        cancelCountdown()
+        timerMinutes=minutes
+        if enabled {persist();refresh()}
+    }
+    private func cancelCountdown() {
+        stopTimer?.invalidate();stopTimer=nil
+        if deadline != nil {deadline=nil}
+    }
+    private func beginCountdown() {
+        let end=now().addingTimeInterval(TimeInterval(timerMinutes*60))
+        deadline=end
+        let timer=Timer(fire:end,interval:0,repeats:false) {[weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self,self.deadline==end else{return}
+                self.setEnabled(false)
+            }
+        }
+        stopTimer=timer
+        RunLoop.main.add(timer,forMode:.common)
     }
     func setEnabled(_ value:Bool) {
         guard !shuttingDown,(!value || canSetEnabled) else{return}
         if value==enabled,value || !status.active {return}
-        let temporary=timed
-        if !value {timed=false}
+        if !value {cancelCountdown()}
         enabled=value;attempted=false;stopAttempted=false;automaticIssue=nil
-        if !value,!status.active,!changing {status=ClamshellStatus()}
-        if !temporary {persist()}
+        if !status.active,!changing {status=ClamshellStatus()}
+        persist()
         refresh()
     }
     func retryAutomatic() {
@@ -122,12 +138,22 @@ enum ClamshellActivation:String,CaseIterable {
         guard !shuttingDown,powerObservation==nil else{return}
         powerObservation=ClamshellPowerObservation { [weak self] in self?.refresh() }
     }
-    func shutdown(){shuttingDown=true;powerObservation?.invalidate();powerObservation=nil}
+    func shutdown(){shuttingDown=true;cancelCountdown();powerObservation?.invalidate();powerObservation=nil}
     private func reconcile() {
         guard !shuttingDown else{return}
         let conditionMatches=environment?.portable==true && environment?.acPower==true && environment?.thermalCritical==false
-        if timed,!changing,(!conditionMatches || !status.active || status.failed) {
-            enabled=false;timed=false;automaticIssue=nil
+        if let deadline,now()>=deadline || !conditionMatches || !status.active || status.failed || !enabled {
+            cancelCountdown()
+            enabled=false
+            persist()
+        }
+        if timed,!changing {
+            if status.failed || automaticIssue != nil || (status.active && !conditionMatches) {
+                enabled=false
+                persist()
+            } else if status.active && conditionMatches && deadline==nil {
+                beginCountdown()
+            }
         }
         // A new power/eligibility interval permits one new attempt. A refused
         // authorization or interrupted helper never retries every sampling tick.

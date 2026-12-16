@@ -16,8 +16,9 @@ struct TimelineEvent: Identifiable {
     let device=DeviceMonitor()
     let care=CareStore()
     let space=SpaceStore()
-    let clamshell=ClamshellModeModel(defaults:CommandLine.arguments.contains("--ui-check") ? nil:.standard)
-    lazy var wake=WakeSession(lid:clamshell,battery:{[weak self] in self?.telemetry?.batteryPercent})
+    let clamshell:ClamshellModeModel=CommandLine.arguments.contains("--ui-check")
+        ? ClamshellModeModel(readEnvironment:{ClamshellEnvironment(portable:true,acPower:true,sleepDisabled:false)})
+        : ClamshellModeModel(defaults:.standard)
     let diagnostics=DiagnosisStore()
     let updates=AppUpdateController()
     let loginItem=LoginItemController(preview:CommandLine.arguments.contains("--ui-check"))
@@ -544,5 +545,5 @@ struct TimelineEvent: Identifiable {
         do { try Export.csv(history).write(to:url,atomically:true,encoding:.utf8); report(String(format:L("已导出 %d 条采样。"),history.count),error:false) }
         catch { report(error.localizedDescription,error:true) }
     }
-    func shutdown() { device.setActive(false);care.cancel();space.cancel();wake.stop();clamshell.shutdown();fanSuspending=true;fanRestorePending=false;fanStopWork?.cancel();fanAutomationWork?.cancel();electricity.shutdown();tokens.shutdown();updates.shutdown();widgetPublisher.shutdown();controller.shutdown(); processes.shutdown();optimization.shutdown();timer?.cancel() }
+    func shutdown() { device.setActive(false);care.cancel();space.cancel();clamshell.shutdown();fanSuspending=true;fanRestorePending=false;fanStopWork?.cancel();fanAutomationWork?.cancel();electricity.shutdown();tokens.shutdown();updates.shutdown();widgetPublisher.shutdown();controller.shutdown(); processes.shutdown();optimization.shutdown();timer?.cancel() }
 }

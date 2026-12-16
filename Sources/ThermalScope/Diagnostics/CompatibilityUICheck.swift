@@ -174,9 +174,9 @@ import ThermalCore
                     }
                 }
                 let lid=ClamshellModeModel(readEnvironment:{ClamshellEnvironment(portable:true,acPower:true,sleepDisabled:false)})
-                let wake=WakeSession(lid:lid,battery:{87},acquire:{_ in {}})
-                let options=WakeOptions(session:wake,lid:lid,observer:model.processes)
-                _=try render(options.preferredColorScheme(model.colorScheme),name:theme+"-awake-popover",size:CGSize(width:370,height:210));count+=1
+                lid.setTimer(minutes:60)
+                let options=ClamshellModeSettings(mode:lid,busy:false)
+                _=try render(options.preferredColorScheme(model.colorScheme),name:theme+"-mac-mini-mode-popover",size:CGSize(width:540,height:110));count+=1
                 model.navigation.page = .device
                 model.device.previewMetrics(at:model.metricHistory.end)
                 for (index,tab) in DeviceTab.allCases.enumerated() {
@@ -643,9 +643,9 @@ import ThermalCore
             selected=color(row.convert(CGPoint(x:row.bounds.minX+(collapsed ? 22:16),y:row.bounds.midY),to:host))
             background=color(sidebar.convert(CGPoint(x:sidebar.bounds.maxX-5,y:sidebar.bounds.height*0.4),to:host))
             contentTop=color(CGPoint(x:sidebar.bounds.width+28,y:host.isFlipped ? 6:size.height-6))
-            let expected=name.hasPrefix("dark") ? [57,57,64,255]:[231,231,235,255]
+            let expected=name.hasPrefix("dark") ? [57,57,64,255]:[232,239,248,255]
             guard let selected,zip(selected,expected).allSatisfy({abs($0-$1)<=3}) else {throw ScopeError.message("Selection color drift: "+name+" "+String(describing:selected))}
-            let expectedTop=name.hasPrefix("dark") ? [25,25,31,255]:[240,241,244,255]
+            let expectedTop=name.hasPrefix("dark") ? [25,25,31,255]:[242,246,251,255]
             guard let contentTop,zip(contentTop,expectedTop).allSatisfy({abs($0-$1)<=3}) else {throw ScopeError.message("Content background does not reach titlebar: "+name+" "+String(describing:contentTop))}
             // Sample the clear space inside the middle tile, away from its
             // number, title and thermometer. A bare label on the canvas fails.

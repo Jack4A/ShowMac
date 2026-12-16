@@ -52,7 +52,7 @@
   function setTheme(value){
     theme=value;
     root.dataset.theme=value;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',value==='dark'?'#19191f':'#f5f6f9');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',value==='dark'?'#19191f':'#f7faff');
     updateThemeLabel();
     setScreen(screen);
   }

@@ -7,59 +7,84 @@ import ThermalCore
     static func run() {
         guard CommandLine.arguments.contains("--ui-check") else {exit(2)}
         _=NSApplication.shared
-        do {try wakeCheck();try check();try simpleDefaultCheck();try automaticCheck();try interruptionCheck();print("PASS: timed idle/display/lid sessions, battery, thermal, task exit and rule isolation, single-switch AC default and legacy migration, explicit secondary mode, saved rules, waiting/active/error states, one attempt per power interval, retry, busy deferral, unknown power, in-flight cancellation, partial activation rollback, stop failure and interrupted-session handling, shutdown isolation, desktop/battery gating, localized light/dark layouts. Fixtures only; no hardware writes.");exit(0)}
+        do {try timerCheck();try check();try simpleDefaultCheck();try automaticCheck();try interruptionCheck();print("PASS: Mac mini mode timer, verified start, expiry, cancellation, live duration changes, battery, thermal and rule isolation, single-switch AC default and legacy migration, explicit secondary mode, saved rules, waiting/active/error states, one attempt per power interval, retry, busy deferral, unknown power, in-flight cancellation, partial activation rollback, stop failure and interrupted-session handling, shutdown isolation, desktop/battery gating, localized light/dark layouts. Fixtures only; no hardware writes.");exit(0)}
         catch {print("FAIL: \(error.localizedDescription)");exit(1)}
     }
     private static func require(_ value:Bool,_ message:String)throws {if !value {throw ScopeError.message(message)}}
-    private static func wakeCheck() throws {
-        let suite="showmac-timed-"+UUID().uuidString
+    private static func timerCheck() throws {
+        let suite="showmac-mini-"+UUID().uuidString
         let defaults=UserDefaults(suiteName:suite)!
         defer {defaults.removePersistentDomain(forName:suite)}
-        var ac=true,disabled=false,hot=false,alive=true
-        var battery=90.0
-        var acquired=[WakeMode](),released=0,requests=[String]()
-        let lid=ClamshellModeModel(defaults:defaults,readEnvironment:{
+        // Simulate the wait before capture so the UI clock and test clock agree at activation.
+        let waitForPower:TimeInterval=4000
+        var clock=Date().addingTimeInterval(-waitForPower),ac=false,disabled=false,hot=false,denied=false
+        var commands=[String]()
+        let lid=ClamshellModeModel(defaults:defaults,now:{clock},readEnvironment:{
             ClamshellEnvironment(portable:true,acPower:ac,sleepDisabled:disabled,thermalCritical:hot)
         })
         lid.perform={command,done in
-            requests.append(command.command);disabled=command.command=="clamshell-start"
+            commands.append(command.command)
+            if denied {done(.failure(ScopeError.message("fixture denied")));return}
+            disabled=command.command=="clamshell-start"
             var reply=ControlReply(ok:true,message:"fixture")
             reply.clamshell=ClamshellStatus(active:disabled)
             done(.success(reply))
         }
-        let session=WakeSession(lid:lid,battery:{battery},alive:{_ in alive},acquire:{mode in
-            acquired.append(mode);return {released+=1}
-        })
-        let now=Date()
-        session.start(.system,hours:1,now:now);session.start(.display,hours:2)
-        session.check(now:now.addingTimeInterval(3599))
-        try require(session.active && acquired == [.system] && released==0,"Timer started twice or ended too soon")
-        session.check(now:now.addingTimeInterval(3600));session.stop()
-        try require(!session.active && released==1 && requests.isEmpty,"Timed idle activity was not balanced")
-        session.start(.display,hours:0);ac=false;session.check()
-        try require(!session.active && released==2,"Display lease survived unplug")
-        session.start(.system,hours:2);battery=20;session.check()
-        session.start(.system,hours:2)
-        try require(!session.active && released==3 && acquired.count==3,"Low battery did not end and prevent idle activity")
-        battery=85;ac=true
-        session.start(.system,hours:1,target:WakeTarget(name:"xcodebuild",pid:2,start:77))
-        alive=false;session.check()
-        try require(!session.active && released==4,"Exited task did not end the correct activity")
-        session.start(.system,hours:4);hot=true;session.check()
-        try require(!session.active && released==5,"Thermal stop did not release idle activity")
-        hot=false
-        session.start(.lid,hours:1,now:now)
-        try require(lid.timed && lid.status.active && !defaults.bool(forKey:"clamshellAutomaticEnabled"),"Timer saved a permanent AC rule")
-        session.check(now:now.addingTimeInterval(3601))
-        try require(!session.active && !lid.isEnabled && !disabled && requests==["clamshell-start","clamshell-stop"],"Lid activation did not end cleanly")
-        session.start(.lid,hours:2);ac=false;session.check();ac=true;lid.refresh()
-        try require(!session.active && !lid.isEnabled && !disabled && requests.count==4,"Timed lid rule resumed on reconnect")
-        lid.setEnabled(true);session.start(.lid,hours:1);session.stop()
-        try require(!session.active && lid.status.active && defaults.bool(forKey:"clamshellAutomaticEnabled"),"A timer overwrote the saved rule")
-        lid.setEnabled(false)
-        lid.perform={_,done in done(.failure(ScopeError.message("fixture denied")))}
-        session.start(.lid,hours:1)
-        try require(!session.active && !lid.isEnabled && !lid.timed,"Rejected authorization left a timer armed")
+        lid.setTimer(minutes:17)
+        try require(lid.timerMinutes==0,"Unsupported duration accepted")
+        lid.setTimer(minutes:30)
+        try require(!lid.isEnabled && commands.isEmpty,"Changing duration alone started hardware")
+        lid.setEnabled(true)
+        clock.addTimeInterval(waitForPower);lid.refresh()
+        try require(lid.timed && lid.deadline==nil && commands.isEmpty,"Time spent waiting for power counted down")
+        ac=true;lid.refresh()
+        try require(lid.status.active && lid.deadline==clock.addingTimeInterval(1800) && !defaults.bool(forKey:"clamshellAutomaticEnabled"),"Verified session deadline or persistence mismatch")
+        for language in ["zh-Hans","en"] {
+            AppLocalization.shared.set(language)
+            for dark in [false,true] {try capture(lid,dark:dark,language:language,name:"timed")}
+        }
+        clock.addTimeInterval(1799);lid.refresh()
+        try require(disabled && commands.count==1,"Timer ended too soon")
+        clock.addTimeInterval(1);lid.refresh();lid.refresh()
+        try require(!lid.isEnabled && !disabled && lid.deadline==nil && commands==["clamshell-start","clamshell-stop"],"Expiry did not release exactly once")
+        lid.setEnabled(true);ac=false;lid.refresh();ac=true;lid.refresh()
+        try require(!lid.isEnabled && !disabled && commands.count==4,"Timed lid rule resumed on reconnect")
+        lid.setEnabled(true);hot=true;lid.refresh();hot=false;lid.refresh()
+        try require(!lid.isEnabled && !disabled && lid.deadline==nil,"Thermal stop left a timer running")
+        denied=true;lid.setEnabled(true)
+        try require(!lid.isEnabled && lid.deadline==nil && !disabled,"Rejected authorization left a timer armed")
+        denied=false;lid.setEnabled(true)
+        try require(lid.status.active && lid.timed && lid.deadline != nil,"Stale rejection blocked a new timed session")
+        lid.setEnabled(false);lid.setTimer(minutes:0);lid.setEnabled(true)
+        try require(lid.status.active && defaults.bool(forKey:"clamshellAutomaticEnabled"),"Unlimited mode lost the AC rule")
+        let count=commands.count
+        lid.setTimer(minutes:60)
+        try require(!defaults.bool(forKey:"clamshellAutomaticEnabled") && lid.deadline != nil,"Timed mode could restart indefinitely")
+        clock.addTimeInterval(1200);lid.setTimer(minutes:240)
+        try require(lid.deadline==clock.addingTimeInterval(14400) && commands.count==count,"Changing duration restarted hardware")
+        lid.setTimer(minutes:0);clock.addTimeInterval(20000);lid.refresh()
+        try require(lid.deadline==nil && lid.status.active && commands.count==count,"Cancelling the timer stopped active mode")
+        lid.setTimer(minutes:480);lid.setEnabled(false)
+        try require(!lid.isEnabled && lid.deadline==nil && !disabled,"Manual stop left a timer running")
+        lid.setActivation(.manual);lid.setEnabled(true);clock.addTimeInterval(28801);lid.refresh()
+        try require(!lid.isEnabled && !disabled && !defaults.bool(forKey:"clamshellAutomaticEnabled"),"Manual timed session did not expire")
+        var pending:((Result<ControlReply,Error>)->Void)?
+        let execute=lid.perform
+        lid.perform={_,callback in pending=callback}
+        lid.setTimer(minutes:60);lid.setEnabled(true)
+        clock.addTimeInterval(200);lid.refresh()
+        try require(lid.changing && lid.deadline==nil,"Timer started before authorization")
+        lid.perform=execute
+        disabled=true
+        var reply=ControlReply(ok:true,message:"fixture")
+        reply.clamshell=ClamshellStatus(active:true)
+        pending?(.success(reply))
+        try require(lid.deadline==clock.addingTimeInterval(3600),"Authorization time reduced the session")
+        lid.canPerform={false}
+        clock.addTimeInterval(3601);lid.refresh();lid.receive(reply.clamshell)
+        try require(!lid.enabled && lid.deadline==nil,"A stale status restarted the expired session")
+        lid.canPerform={true};lid.refresh()
+        try require(!disabled && !lid.isEnabled,"Busy control failed to release after expiry")
         lid.shutdown()
     }
     private static func check() throws {

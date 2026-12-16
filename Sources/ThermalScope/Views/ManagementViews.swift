@@ -26,17 +26,10 @@ struct PreferencesPage:View {
             ConsoleColumns(threshold:ConsoleLayout.settingsThreshold) {
                 monitoring
                 settingsGroup("关于与更新") {
-                    AppUpdateSettings(updates:model.updates,extraRows:(showLid ? 1:0)+(showTurbo ? 1:0))
+                    AppUpdateSettings(updates:model.updates,extraRows:showTurbo ? 1:0)
                 }
             }
         }.appControlSize(.small)
-    }
-
-    // A desktop has no lid. Keep the control available for an active rule or
-    // an unreadable power state so it can still be stopped or diagnosed.
-    private var showLid:Bool {
-        !AppDistribution.isAppStore && (lid.environment?.portable != false || lid.isEnabled ||
-            lid.changing || lid.status.failed || lid.automaticIssue != nil)
     }
 
     private var showTurbo:Bool {!AppDistribution.isAppStore && !ControlAvailability.isAppleSilicon}
@@ -53,9 +46,7 @@ struct PreferencesPage:View {
                 AppIconButton(title:L("刷新读数"),symbol:"arrow.clockwise"){model.refresh()}
                     .disabled(model.busy)
             }
-            SettingsDivider()
-            WakeButton(session:model.wake,observer:model.processes,embedded:true).modifier(SettingsRowSize())
-            if showLid {
+            if !AppDistribution.isAppStore {
                 SettingsDivider()
                 ClamshellModeSettings(mode:lid,busy:model.busy,embedded:true).modifier(SettingsRowSize())
             }
@@ -169,7 +160,7 @@ private struct ThemeThumbnail:View {
             let inset=height*0.08
             let surface=Color(Palette.native(dark ? 0x34343F:0xFFFFFF))
             let ink=Color(Palette.native(dark ? 0xD0D0DB:0x62626C))
-            let accent=Color(Palette.native(dark ? 0xB4CBE6:0x435B78))
+            let accent=Color(Palette.native(dark ? 0xB4CBE6:0x416CC4))
             HStack(spacing:0) {
                 VStack(alignment:.leading,spacing:height*0.075) {
                     HStack(spacing:height*0.025) {

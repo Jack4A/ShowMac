@@ -26,11 +26,11 @@ public struct WidgetStatusContent:View {
     var language:String {snapshot?.language ?? "system"}
     @Environment(\.colorScheme) private var scheme
     var accent:Color {
-        scheme == .dark ? Color(red:0.706,green:0.796,blue:0.902):Color(red:0.263,green:0.357,blue:0.471)
+        scheme == .dark ? Color(red:0.706,green:0.796,blue:0.902):Color(red:0.255,green:0.424,blue:0.769)
     }
     private func tint(_ kind:WidgetMetric)->Color {
         if kind == .cpuUsage {return accent}
-        return scheme == .dark ? Color(red:0.478,green:0.796,blue:1):Color(red:0.098,green:0.404,blue:0.725)
+        return scheme == .dark ? Color(red:0.478,green:0.796,blue:1):Color(red:0.020,green:0.467,blue:0.667)
     }
     func t(_ key:String)->String {WidgetStrings.text(key,language:language)}
     var badge:String {switch state {case .recent:return "最近状态";case .previous:return "上次状态";case .paused:return "监测已暂停";case .unavailable:return "等待状态数据"}}

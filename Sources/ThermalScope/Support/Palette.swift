@@ -8,31 +8,31 @@ enum Palette {
         }))
     }
     // Surfaces are neutral. Reserve color for actions, series and warning levels.
-    static let accent=adaptive(0x435B78,0xB4CBE6)
+    static let accent=adaptive(0x416CC4,0xB4CBE6)
     // Existing controls refer to the historical name of the accent.
     static let violet=accent
-    static let primaryAction=adaptive(0x275FA2,0x2D62A6)
+    static let primaryAction=adaptive(0x246CD4,0x2D62A6)
     static let action=Color.accentColor
     static let windowBackground=NSColor(name:nil,dynamicProvider:{appearance in
-        appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ? native(0x19191F):native(0xF0F1F4)
+        appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ? native(0x19191F):native(0xF2F6FB)
     })
     static let canvas=Color(windowBackground)
-    static let primaryText=adaptive(0x212127,0xF6F6F8)
-    static let secondaryText=adaptive(0x595A65,0xBDBDC8)
-    static let sidebarEdge=adaptive(0xDCDCE1,0x41414B)
+    static let primaryText=adaptive(0x263445,0xF6F6F8)
+    static let secondaryText=adaptive(0x56657A,0xBDBDC8)
+    static let sidebarEdge=adaptive(0xE0E7EF,0x41414B)
     static let surface=adaptive(0xFFFFFF,0x26262E)
-    static let inset=adaptive(0xECECF0,0x1F1F26)
+    static let inset=adaptive(0xEFF3F8,0x1F1F26)
     static let segment=adaptive(0xFFFFFF,0x484851)
-    static let selection=adaptive(0xE6E9EE,0x38404A)
+    static let selection=adaptive(0xE6EFFD,0x38404A)
     static let controlBackground=inset
-    static let controlHover=adaptive(0xE5E5EB,0x3B3B46)
+    static let controlHover=adaptive(0xE8EEF6,0x3B3B46)
     static let controlBorder=border
-    static let border=adaptive(0xD7D7DE,0x484852)
+    static let border=adaptive(0xD9E2ED,0x484852)
     static let highlight=adaptive(0xFFFFFF,0x393940)
     static let warmReading=adaptive(0xA24900,0xFFC280)
     static let criticalReading=adaptive(0xB42338,0xFF98A1)
-    static let teal=adaptive(0x00776C,0x60E0CB)
-    static let cool=adaptive(0x1967B9,0x7ACBFF)
+    static let teal=adaptive(0x007F70,0x60E0CB)
+    static let cool=adaptive(0x0577AA,0x7ACBFF)
     static let base=Color(.windowBackgroundColor)
     // Mode series keep distinct, related colors and their existing text labels.
     static func mode(_ name:String)->Color {
@@ -52,10 +52,10 @@ enum Palette {
         NSColor(srgbRed:Double((hex>>16)&255)/255,green:Double((hex>>8)&255)/255,blue:Double(hex&255)/255,alpha:1)
     }
     static func navigationIcon(dark:Bool,selected:Bool)->NSColor {
-        selected ? navigationText(dark:dark,selected:true):native(dark ? 0xBDBDC9:0x61616D)
+        selected ? navigationText(dark:dark,selected:true):native(dark ? 0xBDBDC9:0x607087)
     }
     static func navigationText(dark:Bool,selected:Bool)->NSColor {
-        native(selected ? (dark ? 0xF9F9FC:0x202027):(dark ? 0xDFDFE5:0x3E3E48))
+        native(selected ? (dark ? 0xF9F9FC:0x223955):(dark ? 0xDFDFE5:0x40516B))
     }
-    static func navigationSelection(dark:Bool)->NSColor {native(dark ? 0x393940:0xE7E7EB)}
+    static func navigationSelection(dark:Bool)->NSColor {native(dark ? 0x393940:0xE8EFF8)}
 }

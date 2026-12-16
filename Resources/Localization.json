@@ -7517,6 +7517,12 @@
   "点击筛选该 Agent，再次点击显示全部": {
     "en": "Click to filter this agent; click again to show all"
   },
+  "Mac mini 模式": {
+    "en": "Mac mini mode", "ja": "Mac mini モード", "ko": "Mac mini 모드", "de": "Mac mini-Modus", "es": "Modo Mac mini", "fr": "Mode Mac mini"
+  },
+  "接通电源后，合盖也能继续运行。": {
+    "en": "Keep running with the lid closed on AC power.", "ja": "電源接続中は蓋を閉じても動作します。", "ko": "전원 연결 시 덮개를 닫아도 계속 실행됩니다.", "de": "Im Netzbetrieb auch zugeklappt weiterarbeiten.", "es": "Sigue funcionando con la tapa cerrada al conectar la corriente.", "fr": "Sur secteur, le Mac reste actif une fois fermé."
+  },
   "合盖运行": {
     "en": "Closed-lid mode"
   },
@@ -8036,9 +8042,6 @@
   "上一级": {
     "en": "Back"
   },
-  "不跟随": {
-    "en": "None"
-  },
   "不限时": {
     "en": "No limit"
   },
@@ -8057,12 +8060,6 @@
   "任务运行中，已保护": {
     "en": "Protected while a task is running"
   },
-  "保持系统和屏幕唤醒，适合演示。": {
-    "en": "Keep the screen and Mac awake for presentations."
-  },
-  "保持运行": {
-    "en": "Keep awake"
-  },
   "保留": {
     "en": "Keep"
   },
@@ -8078,20 +8075,11 @@
   "只清理磁盘读写缓存，不删除文件，也不会释放应用正在使用的内存。后续读取可能变慢，系统可能要求授权。": {
     "en": "Clears the disk cache. Files and memory in use by apps are unaffected. Subsequent reads may be slower. macOS may ask for authorization."
   },
-  "合盖运行已开启，请先关闭原有开关。": {
-    "en": "Closed-lid mode is already enabled. Turn it off before setting a timer."
-  },
   "在访达中显示": {
     "en": "Show in Finder"
   },
   "大文件": {
     "en": "Large files"
-  },
-  "定时防休眠": {
-    "en": "Keep awake"
-  },
-  "屏幕常亮": {
-    "en": "Display on"
   },
   "已压缩": {
     "en": "Compressed"
@@ -8135,17 +8123,11 @@
   "当前目录": {
     "en": "Folder"
   },
-  "所选进程已结束": {
-    "en": "The selected process has ended"
-  },
   "扫描": {
     "en": "Scan"
   },
   "扫描个人文件夹": {
     "en": "Scan home folder"
-  },
-  "拔电、低电量或热压力过高时自动结束。": {
-    "en": "Stops on unplug, low battery or critical thermal pressure."
   },
   "按占用从大到小": {
     "en": "Largest first"
@@ -8228,9 +8210,6 @@
   "清理缓存": {
     "en": "Clear cache"
   },
-  "电量过低或热压力过高，无法启动。": {
-    "en": "Cannot start due to low battery or critical thermal pressure."
-  },
   "磁盘占用": {
     "en": "Size on disk"
   },
@@ -8248,23 +8227,11 @@
   "管理": {
     "en": "Manage"
   },
-  "结束防休眠": {
-    "en": "Stop keeping awake"
-  },
-  "设置时长…": {
-    "en": "Set timer…"
-  },
   "超过 180 天未修改": {
     "en": "Unchanged for over 180 days"
   },
-  "跟随进程": {
-    "en": "Follow process"
-  },
   "近 %d 秒均值": {
     "en": "%d s average"
-  },
-  "进程退出时结束": {
-    "en": "Stop when process exits"
   },
   "选择一个文件夹，按占用大小查看文件。扫描在这台 Mac 上完成。": {
     "en": "Choose a folder to see which files use the most space. Scans run locally on this Mac."
@@ -8277,9 +8244,6 @@
   },
   "重新扫描": {
     "en": "Rescan"
-  },
-  "阻止闲置休眠，屏幕可以自动熄灭。": {
-    "en": "Keep your Mac awake while allowing the display to sleep."
   },
   "项目、应用包和开发数据仅供查看。": {
     "en": "Projects, app bundles and developer data are read-only."
