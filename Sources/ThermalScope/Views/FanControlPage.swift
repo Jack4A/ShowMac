@@ -142,12 +142,12 @@ private struct FanLiveReadings:View {
         let end=history.end.timeIntervalSince1970
         let reading=MetricValue(value:valueText(value),unit:component == .fan ? "RPM":"°C",size:24,
                                 foreground:level.readingColor())
-        let chart=MetricPlotView(series:MetricPlotView.metricSeries(runs,normal:MonitorAppearance.accent,filled:true),
+        let chart=MetricPlotView(series:MetricPlotView.metricSeries(runs,normal:MonitorAppearance.color(kind),filled:true),
                                  xRange:(end-120)...end,yRange:sensorTrendScale(points,kind:component == .fan ? .fan:.temperature))
             .frame(height:34).accessibilityHidden(true)
         return VStack(alignment:.leading,spacing:stacked ? 6:10) {
             HStack(spacing:8) {
-                AppGlyph(component.symbol,size:22)
+                AppGlyph(component.symbol,tint:MonitorAppearance.color(kind),size:22)
                 Text(title).lineLimit(1).minimumScaleFactor(0.8)
             }.font(AppTypography.body).foregroundColor(Palette.secondaryText)
             if stacked {

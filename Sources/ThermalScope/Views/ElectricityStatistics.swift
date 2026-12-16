@@ -60,11 +60,11 @@ extension ElectricityFormat {
 }
 
 struct ElectricityUsageChart:View {
+    @Environment(\.usagePlotHeight) private var height
     let report:ElectricityBreakdown
     let selected:DateInterval?
     let onSelect:(ElectricityBreakdown.Row)->Void
     @State private var hovered:Date?
-    private let height:CGFloat=136
 
     var body:some View {
         let peak=report.rows.map{$0.totals.kilowattHours}.max() ?? 0

@@ -85,17 +85,16 @@ struct TokenDashboard:View {
                     }.padding(.horizontal,4)
                     if showCalendar {activity}
                 } else {
-                    VStack(alignment:.leading,spacing:16) {
-                        controls
-                        TokenSummary(report:report,period:selection.period)
-                            .id(navigation.tokenProvider+selection.period.rawValue+String(range.start.timeIntervalSince1970))
-                    }.padding(18).modifier(NeutralPanelSurface())
                     let distribution=TokenModelDistribution(report.models)
-                    if showCalendar || distribution.modelCount>0 {
-                        HStack(spacing:14) {
-                            if showCalendar {activity}
-                            if distribution.modelCount>0 {TokenModelShare(distribution:distribution)}
-                        }
+                    UsagePanels(paired:showCalendar && distribution.modelCount>0) {
+                        VStack(alignment:.leading,spacing:16) {
+                            controls
+                            TokenSummary(report:report,period:selection.period)
+                                .id(navigation.tokenProvider+selection.period.rawValue+String(range.start.timeIntervalSince1970))
+                        }.padding(18).modifier(NeutralPanelSurface())
+                    } insights:{
+                        if showCalendar {activity}
+                        if distribution.modelCount>0 {TokenModelShare(distribution:distribution)}
                     }
                     TokenBreakdown(report:report,provider:$navigation.tokenProvider)
                 }

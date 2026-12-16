@@ -119,7 +119,7 @@ extension AppModel {
 enum StatusCardLayout {
     // Header, toolbar, space between sections and outer insets.
     static let chromeHeight:CGFloat=114
-    static let tileHeight:CGFloat=78
+    static let tileHeight:CGFloat=96
     static let wideHeight:CGFloat=58
     static let spacing:CGFloat=8
     static func height(count:Int)->CGFloat {
@@ -133,7 +133,7 @@ struct StatusCardSurface:ViewModifier {
     var hovered=false
     var tint:Color=Palette.violet
     func body(content:Content)->some View {
-        content.modifier(NeutralPanelSurface(radius:12,hovered:hovered,glassTint:tint))
+        content.modifier(NeutralPanelSurface(radius:16,hovered:hovered,glassTint:tint))
     }
 }
 
@@ -177,9 +177,26 @@ struct StatusMetricCard:View {
                         graph.frame(width:106,height:26)
                     }
                 } else {
-                    VStack(alignment:.leading,spacing:8) {
-                        reading
-                        graph.frame(height:24)
+                    let display=source.display(source.value(readings))
+                    VStack(alignment:.leading,spacing:4) {
+                        HStack(spacing:5) {
+                            AppGlyph(source.symbol,tint:accent,size:16)
+                            Text(source.compactTitle(model)).font(AppTypography.caption.weight(.medium))
+                                .foregroundColor(Palette.secondaryText).lineLimit(1).minimumScaleFactor(0.85)
+                            Spacer(minLength:1)
+                            OverviewChevron()
+                        }
+                        HStack(spacing:6) {
+                            MetricValue(value:display.value,unit:display.unit,size:source.isNetwork ? 21:24,unitSize:11,
+                                        foreground:level.readingColor())
+                            Spacer(minLength:0)
+                            if case .metric(let kind)=source,[MetricKind.cpuUsage,.memory,.battery].contains(kind),
+                               let percent=source.value(readings) {
+                                ResourceRing(symbol:source.symbol,percent:percent,tint:level.readingColor(normal:accent),size:23)
+                                    .padding(.trailing,2)
+                            }
+                        }
+                        graph.frame(height:20)
                     }
                 }
             }.padding(.horizontal,12).padding(.vertical,10)

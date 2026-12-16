@@ -80,6 +80,14 @@ enum MenuBarLayout {
     }
 }
 enum MenuBarAppearanceRenderer {
+    /// Use the same tiles, padding and typography for the status item and its live preview.
+    @MainActor static func currentImage(model:AppModel,appearance:NSAppearance?)->NSImage {
+        image(tiles:tiles(model:model),ending:model.metricHistory.end,spacing:model.menuSpacing,
+              graphWidth:model.menuGraphWidth,background:model.menuGraphBackground,appearance:appearance,
+              warningsEnabled:model.menuCPUWarnings,typography:model.menuTypography,dividers:model.menuDividers,
+              outerPadding:model.menuOuterPadding,innerPadding:model.menuInnerPadding)
+    }
+
     static func color(hex:String?)->NSColor? {
         guard let hex,hex.count==6,let n=UInt32(hex,radix:16) else{return nil}
         return NSColor(srgbRed:Double((n>>16)&255)/255,green:Double((n>>8)&255)/255,blue:Double(n&255)/255,alpha:1)

@@ -2,6 +2,7 @@ import SwiftUI
 import ThermalCore
 
 struct ElectricityOverviewCard:View {
+    @Environment(\.consoleLayout) private var layout
     let store:ElectricityHistoryStore
     let watts:Double?
     let today:ElectricityTotals
@@ -18,8 +19,12 @@ struct ElectricityOverviewCard:View {
         if today.observedSeconds>0 {
             if watts != nil {Divider().frame(height:52).opacity(0.5)}
             let cost=today.cost(rate:store.rate).map{ElectricityFormat.money($0,currency:store.currency)}
-            reading(title:"今日用电",symbol:ConsolePage.electricity.symbol,value:ElectricityFormat.energy(today.kilowattHours),
-                    unit:L("度"),caption:cost ?? ElectricityFormat.duration(today.observedSeconds),live:false)
+            // Early in a recording, six decimals of kWh can hide the significant digits.
+            let small=today.wattHours>0 && today.wattHours<10
+            let energy=small ? ElectricityFormat.number(today.wattHours,maximum:3):ElectricityFormat.energy(today.kilowattHours)
+            reading(title:"今日用电",symbol:ConsolePage.electricity.symbol,value:energy,
+                    unit:small ? "Wh":L("度"),caption:cost ?? ElectricityFormat.duration(today.observedSeconds),live:false)
+                .help(ElectricityFormat.energyLabel(today.kilowattHours))
                 .accessibilityIdentifier("electricityOverviewCard")
         }
     }
@@ -37,10 +42,10 @@ struct ElectricityOverviewCard:View {
                     OverviewChevron()
                 }
                 HStack(spacing:5) {
-                    MetricValue(value:value,unit:unit,size:live ? 30:26,weight:live ? .semibold:.medium,
+                MetricValue(value:value,unit:unit,size:live ? 30:26,weight:live ? .semibold:.medium,minimumScale:0.72,
                                 foreground:Palette.primaryText).layoutPriority(1)
                     Spacer(minLength:0)
-                    if !live {hourlyBars.frame(minWidth:24,maxWidth:68).frame(height:26)}
+                    if !live {hourlyBars.frame(minWidth:24,maxWidth:layout.wide ? 125:68).frame(height:26)}
                 }.frame(minHeight:34)
                 if let caption {
                     Text(caption).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
@@ -56,7 +61,7 @@ struct ElectricityOverviewCard:View {
         let peak=hours.map(\.wattHours).max() ?? 0
         return GeometryReader {proxy in
             if let start=hours.firstIndex(where:{$0.observedSeconds>0}),let end=hours.lastIndex(where:{$0.observedSeconds>0}) {
-                let step=min(8,proxy.size.width/CGFloat(end-start+1))
+                let step=min(layout.wide ? 13:8,proxy.size.width/CGFloat(end-start+1))
                 ForEach(start...end,id:\.self) {index in
                     let hour=hours[index]
                     if hour.observedSeconds>0 {

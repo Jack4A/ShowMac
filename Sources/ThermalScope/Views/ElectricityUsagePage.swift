@@ -34,36 +34,35 @@ struct ElectricityUsagePage:View {
         VStack(alignment:.leading,spacing:14) {
             let controls=UsagePeriodControls(selection:$navigation.energySelection,firstDate:store.firstDate(for:store.source),
                                              identifier:"electricityPeriod",hasDrillDown:selected != nil || fullDay,onChange:resetPowerRange)
-            if report.recorded.isEmpty {
-                controls.padding(.horizontal,4)
-                HStack {
-                    Text(L("当前时段没有用量记录")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-                    Spacer()
-                    rateButton
-                }.padding(.horizontal,4)
-            } else {
-                VStack(alignment:.leading,spacing:16) {
-                    controls
-                    StatisticsSplit {
-                        summary(report.total)
-                    } chart:{
-                        ElectricityUsageChart(report:report,selected:selected,onSelect:select)
-                            .id(report.range.start)
-                    }
-                }.padding(18).modifier(NeutralPanelSurface()).id("electricitySummary")
-            }
-            if loggedDays>0 || !records.isEmpty {
-                HStack(spacing:14) {
-                    if loggedDays>0 {
-                        UsageCalendar(days:days,title:L("用电记录"),
-                                      count:String(format:L("已记录 %d 天"),loggedDays),
-                                      color:MonitorAppearance.energy,magnitude:{$0},formatted:ElectricityFormat.energyLabel,
-                                      selection:Binding(get:{navigation.energySelection},set:{navigation.energySelection=$0;resetPowerRange()}))
-                            .accessibilityIdentifier("electricityActivity")
-                    }
-                    if !records.isEmpty {
-                        powerPanel(range:range,records:records,hours:hours,selected:selected)
-                    }
+            UsagePanels(paired:!report.recorded.isEmpty && loggedDays>0 && !records.isEmpty) {
+                if report.recorded.isEmpty {
+                    controls.padding(.horizontal,4)
+                    HStack {
+                        Text(L("当前时段没有用量记录")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                        Spacer()
+                        rateButton
+                    }.padding(.horizontal,4)
+                } else {
+                    VStack(alignment:.leading,spacing:16) {
+                        controls
+                        StatisticsSplit {
+                            summary(report.total)
+                        } chart:{
+                            ElectricityUsageChart(report:report,selected:selected,onSelect:select)
+                                .id(report.range.start)
+                        }
+                    }.padding(18).modifier(NeutralPanelSurface()).id("electricitySummary")
+                }
+            } insights:{
+                if loggedDays>0 {
+                    UsageCalendar(days:days,title:L("用电记录"),
+                                  count:String(format:L("已记录 %d 天"),loggedDays),
+                                  color:MonitorAppearance.energy,magnitude:{$0},formatted:ElectricityFormat.energyLabel,
+                                  selection:Binding(get:{navigation.energySelection},set:{navigation.energySelection=$0;resetPowerRange()}))
+                        .accessibilityIdentifier("electricityActivity")
+                }
+                if !records.isEmpty {
+                    powerPanel(range:range,records:records,hours:hours,selected:selected)
                 }
             }
             if !report.recorded.isEmpty {

@@ -16,6 +16,10 @@ import ThermalCore
             font.size=11.5;font.family = .monospaced;font.weight = .semibold
             guard try JSONDecoder().decode(MenuTypography.self,from:JSONEncoder().encode(font))==font else{throw ScopeError.message("Typography roundtrip failed")}
             guard MenuIconStore.label(" A\nB ",fallback:"CPU")=="AB",MenuIconStore.label("",fallback:"CPU")=="CPU",MenuIconStore.label("123456789",fallback:"CPU")=="12345678" else{throw ScopeError.message("Label normalization failed")}
+            guard MenuMetric.tokens.symbol==ConsolePage.tokens.symbol,
+                  case .symbol("number.circle")=MenuIconStore.icon("sf:number.circle",metric:.tokens,preview:true) else {
+                throw ScopeError.message("Token default or saved menu icon changed unexpectedly")
+            }
             for metric in MenuMetric.allCases {for option in MenuIconOption.options(metric) {
                 guard NSImage(systemSymbolName:AppSymbols.resolve(option.symbol),accessibilityDescription:nil) != nil else{throw ScopeError.message("Unavailable built-in symbol: "+option.symbol)}
             }}

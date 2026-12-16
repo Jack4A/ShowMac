@@ -4,8 +4,7 @@ import ThermalCore
 
 /// Reuse each metric’s symbol and data color across summaries, trends and the menu.
 enum MonitorAppearance {
-    static let canvas=Palette.canvas
-    static let accent=Palette.violet
+    static let accent=Palette.accent
     static let groupFill=Palette.surface
 
     static let graphicsSymbol="square.3.layers.3d"
@@ -15,7 +14,8 @@ enum MonitorAppearance {
         switch kind {
         case .cpuTemperature,.gpuTemperature,.storageTemperature,.fan,.download:return Palette.cool
         case .battery:return energy
-        case .cpuUsage,.memory,.upload:return accent
+        case .cpuUsage,.upload:return accent
+        case .memory:return Palette.teal
         }
     }
 
@@ -41,9 +41,9 @@ enum MonitorAppearance {
     }
 }
 
-/// Every destination uses the same quiet canvas, including detail and settings pages.
+/// Shared by the console and the live dashboard. State is shown on the readings.
 struct MonitorCanvas:View {
-    var body:some View {MonitorAppearance.canvas.ignoresSafeArea()}
+    var body:some View {Palette.canvas.ignoresSafeArea()}
 }
 
 /// A separate background keeps glass away from text, focus rings and drag targets.
@@ -62,10 +62,10 @@ struct GlassPanelBackdrop:View {
         let shape=RoundedRectangle(cornerRadius:radius,style:.continuous)
         if #available(macOS 26,*),glass.enabled {
             let light=scheme == .light
-            shape.fill(MonitorAppearance.groupFill.opacity(light ? 0.58:0.42))
+            shape.fill(MonitorAppearance.groupFill.opacity(light ? 0.72:0.69))
                 .glassEffect(.regular,in:shape)
                 .overlay(shape.fill(LinearGradient(gradient:Gradient(colors:[
-                    tint.opacity(light ? 0.075:0.105),tint.opacity(0.015),Color.clear
+                    tint.opacity(light ? 0.026:0.038),tint.opacity(0.008),Color.clear
                 ]),startPoint:.topLeading,endPoint:.bottomTrailing)))
         } else {
             shape.fill(MonitorAppearance.groupFill)
@@ -73,9 +73,9 @@ struct GlassPanelBackdrop:View {
     }
 }
 
-/// Data plots use solid panels. Navigation and compact summaries may opt in to glass.
+/// Keep a stable fill under plots. Interactive summaries can use native glass.
 struct NeutralPanelSurface:ViewModifier {
-    var radius:CGFloat=14
+    var radius:CGFloat=18
     var hovered=false
     var glassTint:Color?=nil
     @Environment(\.colorSchemeContrast) private var contrast
@@ -83,11 +83,13 @@ struct NeutralPanelSurface:ViewModifier {
     func body(content:Content)->some View {
         let shape=RoundedRectangle(cornerRadius:radius,style:.continuous)
         let strong=contrast == .increased
-        let edge=hovered ? Palette.violet:Color.primary.opacity(strong ? 0.55:0.075)
+        let edge=hovered ? Palette.accent.opacity(strong ? 1:0.55):(strong ? Palette.secondaryText:Palette.border.opacity(0.53))
         return content.appBackground {
             if let glassTint {
                 GlassPanelBackdrop(radius:radius,tint:glassTint).allowsHitTesting(false).accessibilityHidden(true)
-            } else {shape.fill(MonitorAppearance.groupFill)}
+            } else {
+                shape.fill(MonitorAppearance.groupFill)
+            }
         }
             .appOverlay {
                 shape.strokeBorder(edge,lineWidth:strong || hovered ? 1:0.65)

@@ -43,10 +43,15 @@ struct ConsoleShell:View {
                 ScrollViewReader { proxy in
                 ScrollView(showsIndicators:false) {
                     VStack(alignment:.leading,spacing:monitorSample ? 12:14) {
-                        if monitorSample {
+                        if monitorSample && model.snapshot == nil {
                             TokenOverviewCard(model:model)
                         }
-                        if model.tab==1 { PreferencesPage(model:model) }
+                        if model.tab==1 {
+                            switch navigation.preferencesSection {
+                            case .general:PreferencesPage(model:model)
+                            case .display:DisplaySettingsPage(model:model)
+                            }
+                        }
                         else if navigation.page == .electricity {ElectricityUsagePage(model:model)}
                         else if navigation.page == .tokens {TokenDashboard(model:model)}
                         else if navigation.page == .care {CarePage(care:care,model:model)}
@@ -60,13 +65,7 @@ struct ConsoleShell:View {
                                 if let metric=navigation.metric {
                                     MetricDetailView(model:model,kind:metric)
                                 } else {
-                                    MetricsDashboard(model:model,onOpen:showMetric)
-                                    OverviewTrends(model:model,expanded:navigation.showTemperatureTrend,onOpen:showMetric)
-                                    ThermalOverview(model:model,readings:model.readings,showTrend:$navigation.showTemperatureTrend,onOpen:showMetric)
-                                        .id(ConsoleSection.temperature)
-                                    OverviewRecommendations(store:model.diagnostics,readings:model.readings,onAction:model.follow,onReview:{navigation.go(.findings)})
-                                    LiveThermalDetails(readings:model.readings)
-                                    NetworkOverview(readings:model.readings,history:model.metricHistory,onOpen:showMetric)
+                                    MonitorOverview(model:model,navigation:navigation,onOpen:showMetric)
                                 }
                             case .optimization:
                                 PerformanceDiagnosisPage(model:model)
@@ -103,13 +102,6 @@ struct ConsoleShell:View {
                     guard model.tab==0,let section else{return}
                     DispatchQueue.main.async {proxy.scrollTo(section,anchor:.top)}
                 }
-                .onReceive(navigation.$preferencesSection) {section in
-                    guard model.tab==1 else{return}
-                    DispatchQueue.main.async {proxy.scrollTo(section,anchor:.top)}
-                }
-                .onAppear {
-                    if model.tab==1 {DispatchQueue.main.async {proxy.scrollTo(navigation.preferencesSection,anchor:.top)}}
-                }
                 }
                 }
                 if model.tab==0,navigation.page == .space {
@@ -131,14 +123,14 @@ struct ConsoleShell:View {
 
     }
     private var scrollID:String {
-        if model.tab==1 {return "settings"}
+        if model.tab==1 {return "settings-"+navigation.preferencesSection.rawValue}
         // Switching network direction keeps the selected chart range.
         if navigation.page == .care {return "care-"+care.screen.title}
         if navigation.metric?.isNetwork==true {return "network"}
         return navigation.metric?.rawValue ?? navigation.page.rawValue
     }
     private var pageTitle:String {
-        if model.tab==1 {return "设置"}
+        if model.tab==1 {return navigation.preferencesSection.title}
         if navigation.page == .care {return care.screen.title}
         if navigation.page.isDiagnostic {return "诊断与记录"}
         if navigation.metric?.isNetwork==true {return "网速"}
@@ -155,13 +147,26 @@ struct ConsoleShell:View {
                 AppIconButton(title:L("系统维护"),symbol:"chevron.left"){care.screen = .home}.keyboardShortcut("[",modifiers:.command)
             }
             Text(L(pageTitle))
-                .font(.system(size:20,weight:.semibold)).accessibilityAddTraits(.isHeader)
+                .modifier(ConsoleHeading())
                 .fixedSize(horizontal:true,vertical:false)
-            if monitorSample {
+            if model.tab==1 {
+                Spacer(minLength:4)
+                switch navigation.preferencesSection {
+                case .general:
+                    Button {navigation.preferencesSection = .display} label:{
+                        Label(L(PreferencesSection.display.title),systemImage:AppSymbols.resolve(PreferencesSection.display.symbol))
+                    }.buttonStyle(AppChoiceButtonStyle()).accessibilityIdentifier("openDisplaySettings")
+                case .display:
+                    Button {model.statusMenuRequested?()} label:{
+                        Label(L("查看状态面板"),systemImage:"arrow.up.right")
+                    }.buttonStyle(AppChoiceButtonStyle()).accessibilityIdentifier("previewStatusPanel")
+                }
+            } else if monitorSample {
                 Spacer(minLength:0)
                 MonitorStatus(readings:model.readings,warningsEnabled:model.menuCPUWarnings) {
                     navigation.page = .thermal
                 }
+                MonitorThermalControls(model:model,readings:model.readings,expanded:$navigation.showTemperatureTrend)
             } else if model.tab==0,navigation.metric?.isNetwork==true {
                 Spacer(minLength:4)
                 NetworkPinMenu(model:model)
@@ -198,14 +203,6 @@ struct ConsoleShell:View {
     }
 }
 
-extension View {
-    /// Shared reading width and leading edge for all main pages; wide windows stay readable.
-    func consolePageContent()->some View {
-        self.frame(maxWidth:1120,alignment:.leading).padding(.horizontal,24)
-            .frame(maxWidth:.infinity,alignment:.leading)
-    }
-}
-
 private struct ConsoleNavigation<Sidebar:View,Detail:View>:View {
     let sidebar:Sidebar
     let detail:Detail
@@ -213,7 +210,9 @@ private struct ConsoleNavigation<Sidebar:View,Detail:View>:View {
     var body:some View {
         HStack(spacing:0) {
             sidebar
-            detail.frame(minWidth:620,maxWidth:.infinity,maxHeight:.infinity)
+            GeometryReader {pane in
+                detail.environment(\.consoleLayout,ConsoleLayout(size:pane.size))
+            }.frame(minWidth:620,maxWidth:.infinity,maxHeight:.infinity)
         }
     }
 }

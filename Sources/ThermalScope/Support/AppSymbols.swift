@@ -23,7 +23,7 @@ enum AppSymbols {
         case "gearshape.fill","gearshape":fallback="gear"
         case "wrench.and.screwdriver":fallback="wrench"
         case "bolt.badge.clock":fallback="bolt"
-        case "text.bubble":fallback="bubble.left"
+        case "chart.bar.fill":fallback="chart.bar"
         case "powerplug":fallback="bolt.fill"
         case "square.3.layers.3d":fallback="display"
         case "arrow.down.to.line":fallback="arrow.down"

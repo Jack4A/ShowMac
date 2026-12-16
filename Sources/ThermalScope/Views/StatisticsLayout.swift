@@ -1,6 +1,40 @@
 import SwiftUI
 import ThermalCore
 
+/// A stacked pair of 192 pt insight cards sits next to the chart when there
+/// is room for both. A lone insight keeps the full reading width below it.
+struct UsagePanels<Summary:View,Insights:View>:View {
+    @Environment(\.consoleLayout) private var layout
+    let paired:Bool
+    @ViewBuilder let summary:()->Summary
+    @ViewBuilder let insights:()->Insights
+
+    var body:some View {
+        if #available(macOS 13,*) {
+            let split=layout.wide && paired
+            let outer=split ? AnyLayout(HStackLayout(alignment:.top,spacing:layout.gap))
+                            : AnyLayout(VStackLayout(alignment:.leading,spacing:14))
+            let cards=split ? AnyLayout(VStackLayout(spacing:layout.gap))
+                            : AnyLayout(HStackLayout(spacing:14))
+            outer {
+                summary().environment(\.usagePlotHeight,split ? 302:layout.usageHeight)
+                cards {insights()}.frame(width:split ? (layout.width-layout.gap)*0.36:nil)
+            }
+        } else {
+            summary().environment(\.usagePlotHeight,layout.usageHeight)
+            HStack(spacing:14) {insights()}
+        }
+    }
+}
+
+private enum UsagePlotHeight:EnvironmentKey {static let defaultValue:CGFloat=136}
+extension EnvironmentValues {
+    var usagePlotHeight:CGFloat {
+        get {self[UsagePlotHeight.self]}
+        set {self[UsagePlotHeight.self]=newValue}
+    }
+}
+
 /// A stable value column keeps plots aligned across usage and live metric pages.
 struct StatisticsSplit<Summary:View,Chart:View>:View {
     let width:CGFloat
@@ -132,7 +166,7 @@ extension ElectricityPeriod {
             let value=Calendar.current.component(self == .day ? .hour:.day,from:date)
             let last=count-1
             if compact {
-                let step=count<=7 ? 2:4
+                let step=count<=7 ? 2:(count>17 ? 6:4)
                 let gap=count<=12 ? 2:4
                 guard index==last || (index%step==0 && index<=last-gap) else{return ""}
                 return String(format:"%02d:00",value)

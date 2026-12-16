@@ -11,6 +11,13 @@ extension CareModule {
         case .clutter:return "folder"
         }
     }
+    var tint:Color {
+        switch self {
+        case .cleanup,.clutter:return Palette.cool
+        case .protection:return Palette.teal
+        case .applications,.startup:return Palette.accent
+        }
+    }
     var summary:String {
         switch self {
         case .cleanup:return "缓存、日志与构建产物"
@@ -75,6 +82,7 @@ struct CareToolbar:View {
 }
 
 struct CarePage:View {
+    @Environment(\.consoleLayout) private var layout
     @ObservedObject var care:CareStore
     let model:AppModel
     var body:some View {
@@ -96,17 +104,17 @@ struct CarePage:View {
                 switch care.screen {
                 case .home:
                     hero
-                    LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:12),count:3),spacing:12) {
+                    LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:layout.gap),count:3),spacing:layout.gap) {
                         ForEach(CareModule.allCases) {m in
                             ToolTile(title:L(m.rawValue),detail:detail(m),symbol:m.symbol,vertical:true,
-                                     checked:care.report.finished.contains(m),attention:care.report.rows(m).contains(where:\.attention)) {
+                                     checked:care.report.finished.contains(m),attention:care.report.rows(m).contains(where:\.attention),tint:m.tint) {
                                 care.open(m)
                             }
                         }
                         ToolTile(title:L("空间透视"),detail:L("目录占用与重复文件"),symbol:ConsolePage.space.symbol,vertical:true) {
                             model.navigation.page = .space
                         }
-                    }.disabled(care.busy)
+                    }.frame(maxWidth:.infinity).disabled(care.busy)
                     HStack(spacing:18) {
                         ToolLink(title:"本机概览",symbol:"desktopcomputer"){model.navigation.page = .device}
                         Divider().frame(height:20)
@@ -125,8 +133,8 @@ struct CarePage:View {
         let scanned = !care.report.finished.isEmpty
         let total=care.candidates.reduce(Int64(0)){$0+($1.bytes ?? 0)}
         let actionable = !care.candidates.isEmpty || care.report.entries.contains(where:\.attention)
-        return ScanHeader(.maintenance) {
-            VStack(alignment:.leading,spacing:13) {
+        return ScanHeader(.maintenance,report:scanned) {
+            VStack(alignment:scanned ? .leading:.center,spacing:layout.short ? 7:11) {
                 if care.applying {
                     HStack(spacing:10) {
                         ProgressView().appControlSize(.small)
@@ -146,7 +154,7 @@ struct CarePage:View {
                             Text("·");Text(care.report.date,style:.time)
                         }.font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                     } else {
-                        Text(L("检查这台 Mac")).font(.system(size:29,weight:.semibold))
+                        Text(L("检查这台 Mac")).font(.system(size:layout.wide ? 32:25,weight:.semibold))
                         Text(L("检查缓存、启动项与安全设置，确认后再处理。"))
                             .font(AppTypography.body).foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true)
                     }
@@ -159,18 +167,21 @@ struct CarePage:View {
                             Button {care.scan(care.enabled)} label:{
                                 Label(L(scanned ? "重新检查":"开始检查"),systemImage:AppSymbols.resolve("viewfinder"))
                             }.buttonStyle(ScanButtonStyle())
-                            Button {care.screen = .options} label:{
-                                HStack(spacing:5) {
-                                    Text(care.enabled.count==1 ? L("1 个模块"):String(format:L("%d 个模块"),care.enabled.count)).font(AppTypography.caption)
-                                        .foregroundColor(Palette.secondaryText)
-                                    OverviewChevron()
-                                }
-                            }.buttonStyle(OverviewButtonStyle()).help(L("检查选项"))
+                            if scanned {moduleOptions}
                         }
-                    }.padding(.top,6)
+                    }.padding(.top,4)
+                    if !scanned {moduleOptions}
                 }
-            }.frame(maxWidth:.infinity,alignment:.leading)
+            }.frame(maxWidth:.infinity,alignment:scanned ? .leading:.center)
         }
+    }
+    private var moduleOptions:some View {
+        Button {care.screen = .options} label:{
+            HStack(spacing:5) {
+                Text(care.enabled.count==1 ? L("1 个模块"):String(format:L("%d 个模块"),care.enabled.count))
+                OverviewChevron()
+            }.font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+        }.buttonStyle(.plain).help(L("检查选项"))
     }
     private func detail(_ module:CareModule)->String {
         guard care.report.finished.contains(module) else{return L(module.summary)}

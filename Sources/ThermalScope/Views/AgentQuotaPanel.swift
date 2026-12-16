@@ -174,7 +174,7 @@ struct StatusTokenSummary:View {
         return Button(action:onOpen) {
             HStack(spacing:12) {
                 if let count=content.usage {
-                    AppGlyph(ConsolePage.tokens.symbol,tint:MonitorAppearance.accent,size:22)
+                    ToolEmblem(symbol:ConsolePage.tokens.symbol,tint:MonitorAppearance.accent,size:32)
                     VStack(alignment:.leading,spacing:4) {
                         Text(content.period == .day ? L("今日 Token"):L(content.period.currentTitle)+" Token")
                             .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
@@ -192,6 +192,7 @@ struct StatusTokenSummary:View {
                         HStack(alignment:.firstTextBaseline,spacing:5) {
                             Text(L(window.origin == .budget ? "本机预算":"余量")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                             Text(remaining.text).font(AppTypography.number(18,weight:.semibold))
+                                .foregroundColor(QuotaFormat.color(remaining.number))
                         }
                     }
                     if content.usage==nil {Spacer(minLength:4)}

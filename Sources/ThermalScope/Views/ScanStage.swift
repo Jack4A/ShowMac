@@ -4,6 +4,7 @@ import SwiftUI
 /// Shared by folder scans, file comparisons and maintenance checks. Counters are
 /// snapshots from the scanner. A rotating highlight does not imply an ETA.
 struct ScanStage:View {
+    @Environment(\.consoleLayout) private var layout
     let title:String
     let symbol:String
     let detail:String
@@ -23,7 +24,7 @@ struct ScanStage:View {
                         .shadow(color:Color.black.opacity(0.22),radius:6,y:3)
                 }
             }
-            .frame(maxWidth:.infinity).frame(height:300)
+            .frame(maxWidth:.infinity).frame(height:300+layout.extra*0.58)
             .allowsHitTesting(false).accessibilityHidden(true)
             VStack(spacing:10) {
                 Text(title).font(AppTypography.title).lineLimit(1).minimumScaleFactor(0.78)
@@ -104,7 +105,7 @@ private final class ScanMotionView:NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         stage.position=CGPoint(x:bounds.midX,y:bounds.midY)
-        let scale=min(1,bounds.width/540,bounds.height/300)
+        let scale=min(1.45,bounds.width/540,bounds.height/300)
         stage.setAffineTransform(CGAffineTransform(scaleX:scale,y:scale))
         CATransaction.commit()
     }
@@ -121,10 +122,10 @@ struct ScanCompletion:View {
         ZStack {
             if !busy,presented==event {
                 Label(L("扫描完成"),systemImage:"checkmark.circle.fill")
-                    .font(.system(size:12,weight:.semibold)).foregroundColor(Palette.surface)
+                    .font(.system(size:12,weight:.semibold)).foregroundColor(.white)
                     .lineLimit(1).minimumScaleFactor(0.8)
                     .padding(.horizontal,12).frame(height:27)
-                    .background(Capsule().fill(Palette.violet))
+                    .background(Capsule().fill(Palette.primaryAction))
                     .shadow(color:Palette.violet.opacity(0.2),radius:8,y:3)
                     .transition(.opacity.combined(with:.scale(scale:0.78,anchor:.trailing)))
             }

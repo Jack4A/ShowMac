@@ -3,6 +3,7 @@ import ThermalCore
 
 /// The two charts share a time window and pointer. Their vertical scales and sampling rates differ.
 struct OverviewTrends:View {
+    @Environment(\.consoleLayout) private var layout
     let model:AppModel
     let expanded:Bool
     let onOpen:(MetricKind)->Void
@@ -25,7 +26,7 @@ struct OverviewTrends:View {
         let showPower=electricity.watts[source] != nil && !power.isEmpty
         let showTemperature = !expanded && !temperature.isEmpty
         if showPower || showTemperature {
-            HStack(spacing:12) {
+            HStack(spacing:layout.gap) {
                 if showPower {
                     LiveTrend(title:"功率趋势",kind:nil,points:power,range:range,hoverOffset:$hoverOffset) {
                         model.navigation.page = .electricity
@@ -42,6 +43,7 @@ struct OverviewTrends:View {
 }
 
 private struct LiveTrend:View {
+    @Environment(\.consoleLayout) private var layout
     let title:String
     let kind:MetricKind?
     let points:[MetricPoint]
@@ -58,6 +60,11 @@ private struct LiveTrend:View {
         guard let low=values.min(),let high=values.max() else{return nil}
         let lo=ElectricityFormat.number(low,maximum:1),hi=ElectricityFormat.number(high,maximum:1)
         return (lo == hi ? lo:lo+"–"+hi)+" W"
+    }
+    private var temperatureAverage:String? {
+        let values=points.compactMap(\.value)
+        guard !values.isEmpty else{return nil}
+        return ElectricityFormat.number(values.reduce(0,+)/Double(values.count),maximum:1)+" °C"
     }
     private var selected:MetricPoint? {
         guard let hoverOffset else{return nil}
@@ -82,7 +89,10 @@ private struct LiveTrend:View {
                     if kind == nil,hoverOffset == nil,let powerRange {
                         Text(powerRange).font(AppTypography.number(14,weight:.semibold)).foregroundColor(tone)
                             .lineLimit(1).minimumScaleFactor(0.8)
-                    } else if let value=(hoverOffset == nil ? points.last:sample)?.value {
+                    } else if kind != nil,hoverOffset == nil,let average=temperatureAverage {
+                        Text(String(format:L("平均 %@"),average)).font(AppTypography.number(14,weight:.semibold))
+                            .foregroundColor(tone).lineLimit(1).minimumScaleFactor(0.8)
+                    } else if let value=sample?.value {
                         let level=warningsEnabled ? MetricWarningBands.level(value,kind:kind):.normal
                         Text(ElectricityFormat.number(value,maximum:1)+" "+unit)
                             .font(AppTypography.number(16,weight:.semibold)).foregroundColor(level.readingColor(normal:tone))
@@ -95,10 +105,11 @@ private struct LiveTrend:View {
                            xLabel:{MetricPlotView.clock(Date(timeIntervalSince1970:$0))},
                            selection:sample.flatMap{point in point.value.map{.init(x:point.date.timeIntervalSince1970,y:$0)}},
                            selectionColor:tone,onInspect:{hoverOffset=$0.map{$0-end}})
-                .frame(height:90).onDisappear{hoverOffset=nil}
+                .frame(minHeight:layout.short ? 75:90,idealHeight:layout.short ? 75:layout.trendHeight,
+                       maxHeight:min(400,layout.size.height*0.39)).onDisappear{hoverOffset=nil}
                 .accessibilityElement(children:.ignore)
                 .accessibilityLabel(L(title)+" · "+L("最近 2 分钟"))
-        }.subtlePanel(padding:14)
+        }.subtlePanel(padding:layout.wide ? 18:(layout.short ? 11:14))
             .accessibilityIdentifier("overviewTrend."+(kind?.rawValue ?? "power"))
     }
 }

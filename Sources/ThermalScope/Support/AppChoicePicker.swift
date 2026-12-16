@@ -154,6 +154,29 @@ private struct ChoiceMenuSurface:ViewModifier {
 }
 
 /// Small sets stay visible with the same palette, selection and focus states as menus.
+/// The current choice uses the same neutral surface in every control,
+/// including the hardware-confirmed fan mode. Reserve color for actions.
+struct SegmentSurface:ViewModifier {
+    let selected:Bool
+    let hovered:Bool
+    @Environment(\.colorSchemeContrast) private var contrast
+    func body(content:Content)->some View {
+        let strong=contrast == .increased
+        return content.foregroundColor(selected ? Palette.primaryText:Palette.secondaryText)
+            .appBackground {
+                Capsule()
+                    .fill(selected ? Palette.segment:(hovered ? Palette.segment.opacity(0.62):.clear))
+                    .shadow(color:.black.opacity(selected ? 0.1:0),radius:2,y:1)
+            }
+            .appOverlay {
+                if selected {
+                    Capsule().strokeBorder(strong ? Palette.primaryText:Palette.controlBorder.opacity(0.65),
+                                           lineWidth:strong ? 1.2:0.6).allowsHitTesting(false)
+                }
+            }.contentShape(Capsule())
+    }
+}
+
 struct AppSegmentedPicker<Value:Hashable>:View {
     let title:String
     let selection:Value?
@@ -164,7 +187,6 @@ struct AppSegmentedPicker<Value:Hashable>:View {
     let onSelect:(Value)->Void
     @State private var hovered:Int?
     @Environment(\.isEnabled) private var enabled
-    @Environment(\.colorSchemeContrast) private var contrast
     @ViewBuilder var body:some View {
         if #available(macOS 26,*),!PlatformUI.classic,!expands,let selection,
            choices.allSatisfy({isEnabled($0.value) && $0.help==nil}) {
@@ -191,18 +213,7 @@ struct AppSegmentedPicker<Value:Hashable>:View {
                             .lineLimit(1).minimumScaleFactor(0.8)
                     }.padding(.horizontal,compact ? 6:10)
                         .frame(maxWidth:expands ? .infinity:nil,minHeight:compact && !expands ? 24:28)
-                        .foregroundColor(selected ? Palette.violet:Palette.secondaryText)
-                        .appBackground {
-                            Capsule()
-                                .fill(selected ? Palette.surface:(hovered==index ? Palette.surface.opacity(0.62):.clear))
-                                .shadow(color:.black.opacity(selected ? 0.11:0),radius:2,y:1)
-                        }
-                        .appOverlay {
-                            if selected {
-                                Capsule().strokeBorder(contrast == .increased ? Palette.violet:Palette.controlBorder.opacity(0.6),
-                                                       lineWidth:contrast == .increased ? 1:0.55).allowsHitTesting(false)
-                            }
-                        }.contentShape(Capsule())
+                        .modifier(SegmentSurface(selected:selected,hovered:hovered==index))
                 }.buttonStyle(.plain).disabled(!isEnabled(choice.value))
                     .opacity(isEnabled(choice.value) ? 1:0.45)
                     .onHover{inside in hovered=inside ? index:nil}

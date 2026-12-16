@@ -18,10 +18,11 @@ extension SensorComponent {
     }
     var tint:Color {
         switch self {
-        case .cpu,.unknown:return Palette.violet
+        case .cpu,.unknown:return MonitorAppearance.color(.cpuTemperature)
         case .gpu,.power,.battery:return Palette.teal
-        case .storage,.fan,.wireless:return Palette.cool
-        case .memory:return Palette.rose
+        case .storage,.wireless:return Palette.accent
+        case .fan:return MonitorAppearance.color(.fan)
+        case .memory:return Palette.secondaryText
         }
     }
 }
@@ -55,6 +56,7 @@ struct SensorPin:View {
 /// Compare real temperature samples on one scale. Keep each component's color stable
 /// even as it gets hot, and use the usual warning colors on its numeric reading.
 struct SensorTemperatureChart:View {
+    @Environment(\.consoleLayout) private var layout
     struct Trace:Identifiable {
         let reading:CommonSensorReading
         let points:[MetricPoint]
@@ -114,7 +116,7 @@ struct SensorTemperatureChart:View {
                                axes:true,xTicks:[lower,(lower+upper)/2,upper],
                                xLabel:{MetricPlotView.clock(Date(timeIntervalSince1970:$0))},
                                onInspect:{inspected=$0.map(Date.init(timeIntervalSince1970:))})
-                    .frame(height:traces.count>3 ? 224:194)
+                    .frame(height:(traces.count>3 ? 224:194)+layout.extra*0.54)
                     .accessibilityLabel(L("温度趋势"))
             }
         }.padding(18).modifier(NeutralPanelSurface())

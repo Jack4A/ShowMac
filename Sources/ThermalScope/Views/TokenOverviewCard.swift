@@ -3,6 +3,7 @@ import ThermalCore
 
 /// The overview always reports today's total across tools, independently of filters in Token usage.
 struct TokenOverviewCard:View {
+    @Environment(\.consoleLayout) private var layout
     let model:AppModel
     @ObservedObject private var store:TokenUsageStore
     init(model:AppModel) {self.model=model;store=model.tokens}
@@ -13,21 +14,28 @@ struct TokenOverviewCard:View {
         let groups=store.quotaGroups(preferred:pinned,at:now)
         let report=store.recordedUsage(at:now)
         if report != nil || !groups.isEmpty {
-            HStack(spacing:20) {
+            let split=layout.width>=900 && report != nil && !groups.isEmpty
+            let height:CGFloat=layout.wide ? 126:108
+            HStack(spacing:split ? layout.gap:(layout.width<720 ? 12:20)) {
                 if let report {
-                    usage(report.counts)
-                    TokenUsageChart(buckets:report.buckets,period:.day,now:now,compact:true)
-                        .id(ElectricityPeriod.day.interval(containing:now).start).frame(maxWidth:.infinity)
+                    HStack(spacing:layout.width<720 ? 12:20) {
+                        usage(report.counts)
+                        TokenUsageChart(buckets:report.buckets,period:.day,now:now,compact:true)
+                            .id(ElectricityPeriod.day.interval(containing:now).start).frame(maxWidth:.infinity)
+                    }.frame(minHeight:split ? height:nil).modifier(TokenSurface(active:split))
                 }
                 if let first=groups.first {
-                    if report != nil {Divider().frame(height:92).opacity(0.55)}
-                    if groups.count==1 {
-                        allowance(first.first,windows:first.rows,now:now,standalone:report==nil)
-                    } else {
-                        multiple(groups,now:now,standalone:report==nil)
-                    }
+                    if report != nil && !split {Divider().frame(height:92).opacity(0.55)}
+                    Group {
+                        if groups.count==1 {
+                            allowance(first.first,windows:first.rows,now:now,standalone:report==nil)
+                        } else {
+                            multiple(groups,now:now,standalone:report==nil)
+                        }
+                    }.frame(width:split ? layout.width*0.32-36:nil)
+                        .frame(minHeight:split ? height:nil).modifier(TokenSurface(active:split))
                 }
-            }.padding(18).modifier(NeutralPanelSurface(radius:18,glassTint:Palette.violet))
+            }.modifier(TokenSurface(active:!split))
                 .accessibilityElement(children:.contain).accessibilityIdentifier("tokenOverview")
         }
     }
@@ -93,7 +101,7 @@ struct TokenOverviewCard:View {
                         }
                     }
                 }
-            }.frame(width:standalone ? nil:208,alignment:.leading).contentShape(Rectangle())
+            }.frame(width:standalone || layout.width>=900 ? nil:208,alignment:.leading).contentShape(Rectangle())
         }.buttonStyle(OverviewButtonStyle()).help(L("额度余量")).accessibilityIdentifier("openTokenAllowance")
     }
     private func allowance(_ first:AgentQuotaWindow,windows:[AgentQuotaWindow],now:Date,standalone:Bool)->some View {
@@ -116,7 +124,7 @@ struct TokenOverviewCard:View {
                 }.font(AppTypography.caption)
                 if standalone {HStack(spacing:24) {bars}}
                 else {bars}
-            }.frame(width:standalone ? nil:172,alignment:.leading).contentShape(Rectangle())
+            }.frame(width:standalone || layout.width>=900 ? nil:172,alignment:.leading).contentShape(Rectangle())
         }.buttonStyle(OverviewButtonStyle())
             .help(([name]+windows.map{QuotaFormat.window($0)+" · "+QuotaFormat.reset($0)}).joined(separator:"\n"))
             .accessibilityIdentifier("openTokenAllowance")
@@ -135,5 +143,16 @@ struct TokenOverviewCard:View {
                 Capsule().fill(color).frame(width:geometry.size.width*CGFloat(remaining/100))
             }.frame(height:compact ? 3:5)
         }.accessibilityElement(children:.combine)
+    }
+}
+
+private struct TokenSurface:ViewModifier {
+    @Environment(\.consoleLayout) private var layout
+    let active:Bool
+    @ViewBuilder func body(content:Content)->some View {
+        if active {
+            content.padding(.horizontal,18).padding(.vertical,layout.short ? 11:16)
+                .modifier(NeutralPanelSurface(glassTint:Palette.accent))
+        } else {content}
     }
 }

@@ -161,6 +161,7 @@ struct SensorExplanation:View {
 }
 
 private struct CommonSensorCell:View {
+    @Environment(\.consoleLayout) private var layout
     let model:AppModel
     let reading:CommonSensorReading
     let points:[MetricPoint]
@@ -184,7 +185,7 @@ private struct CommonSensorCell:View {
                         Spacer(minLength:4)
                         OverviewChevron()
                     }
-                    SensorSparkline(points:points,end:end,range:range,kind:reading.kind).frame(height:76)
+                    SensorSparkline(points:points,end:end,range:range,kind:reading.kind).frame(height:76+layout.extra*0.32)
                     if let low=values.min(),let high=values.max() {
                         HStack {
                             bound("最低",low)

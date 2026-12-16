@@ -28,8 +28,12 @@ case "$ARCH" in x86_64|arm64) ;; *) echo "Unsupported architecture: $ARCH" >&2; 
 DEFAULT_BUILD_DIR="$ROOT/.build"
 if [[ "$ARCH" != "$(uname -m)" ]]; then DEFAULT_BUILD_DIR="$ROOT/.build/cross/$ARCH"; fi
 BUILD_DIR="${THERMALSCOPE_BUILD_DIR:-$DEFAULT_BUILD_DIR}"
+# A newer SwiftPM can silently bump the compiler target even with the 26.5 SDK.
+# Keep the binary checks below as the authority for the packaged deployment target.
+TARGET="$ARCH-apple-macosx$MINIMUM_OS"
 BUILD_ARGS=(--build-system native --package-path "$ROOT" --scratch-path "$BUILD_DIR" -c release --jobs 2 --sdk "$SDK"
-    --triple "$ARCH-apple-macosx$MINIMUM_OS" -Xlinker -rpath -Xlinker '@executable_path/../Frameworks')
+    --triple "$TARGET" -Xswiftc -target -Xswiftc "$TARGET" -Xcc -target -Xcc "$TARGET"
+    -Xlinker -rpath -Xlinker '@executable_path/../Frameworks')
 APP="${1:-$(dirname "$ROOT")/showmac.app}"
 xcrun swift build "${BUILD_ARGS[@]}"
 BIN="$(xcrun swift build "${BUILD_ARGS[@]}" --show-bin-path)"

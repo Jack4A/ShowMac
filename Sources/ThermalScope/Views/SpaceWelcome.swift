@@ -2,6 +2,7 @@ import SwiftUI
 import ThermalCore
 
 struct SpaceWelcome:View {
+    @Environment(\.consoleLayout) private var layout
     @ObservedObject var store:SpaceStore
     private let home=FileManager.default.homeDirectoryForCurrentUser
     private let places=[("Downloads","下载项","arrow.down"),("Documents","文稿","doc.text"),("Desktop","桌面","desktopcomputer"),
@@ -13,9 +14,9 @@ struct SpaceWelcome:View {
     }
 
     var body:some View {
-        VStack(alignment:.leading,spacing:14) {
+        VStack(alignment:.leading,spacing:layout.gap) {
             ScanHeader(.storage) {
-                VStack(alignment:.leading,spacing:17) {
+                VStack(alignment:layout.short ? .leading:.center,spacing:17) {
                     if let disk=capacity {capacityReadout(disk)}
                     HStack(spacing:12) {
                         AppChoicePicker(title:L("扫描范围"),selection:$scope,choices:targets)
@@ -33,7 +34,7 @@ struct SpaceWelcome:View {
                     Label(L("仅在这台 Mac 上扫描"),systemImage:"lock").font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                 }
                 Divider().opacity(0.65)
-                LazyVGrid(columns:[GridItem(.flexible(),spacing:32),GridItem(.flexible())],spacing:10) {
+                LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:32),count:layout.wide ? 3:2),spacing:layout.gap) {
                     ForEach(places.indices,id:\.self) {i in
                         let place=places[i]
                         Button {store.scan(home.appendingPathComponent(place.0))} label:{
@@ -45,12 +46,12 @@ struct SpaceWelcome:View {
                                 }
                                 Spacer()
                                 OverviewChevron()
-                            }.frame(minHeight:43).contentShape(Rectangle())
+                            }.frame(minHeight:43+layout.extra*0.11).contentShape(Rectangle())
                         }.buttonStyle(OverviewButtonStyle())
                     }
                 }
             }.subtlePanel(padding:16)
-            LazyVGrid(columns:[GridItem(.flexible(),spacing:12),GridItem(.flexible())],spacing:10) {
+            LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:layout.gap),count:2),spacing:layout.gap) {
                 ToolTile(title:L("大文件"),detail:L("按占用空间排序"),symbol:"doc.text.magnifyingglass") {
                     _=store.choose(initial:.large)
                 }
@@ -63,7 +64,7 @@ struct SpaceWelcome:View {
                 ToolTile(title:L("查找相似图片"),detail:L("按画面相似度分组"),symbol:"photo.on.rectangle") {
                     _=store.choose(initial:.similar)
                 }
-            }
+            }.frame(maxWidth:.infinity)
         }.onAppear {
             if CommandLine.arguments.contains("--ui-check") {capacity=DiskCapacity(total:1_000_000_000_000,free:348_600_000_000)}
             else {capacity=DiskCapacity.read(home)}
@@ -72,7 +73,7 @@ struct SpaceWelcome:View {
     private func capacityReadout(_ disk:DiskCapacity)->some View {
         let available=spaceSize(disk.free).split(separator:" ",maxSplits:1)
         let fraction=CGFloat(disk.total-disk.free)/CGFloat(disk.total)
-        return VStack(alignment:.leading,spacing:9) {
+        return VStack(alignment:layout.short ? .leading:.center,spacing:9) {
             HStack(spacing:7) {
                 AppGlyph("internaldrive.fill",size:22)
                 Text(L("本机磁盘")).font(AppTypography.section)

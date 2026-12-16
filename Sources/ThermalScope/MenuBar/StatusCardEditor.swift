@@ -6,6 +6,7 @@ struct StatusCardEditor:View {
     @ObservedObject var model:AppModel
     var embedded=false
     var showsHeading=true
+    var usesCardTitle=false
     @State private var choosing=false
     @State private var search=""
     private var query:String {search.trimmingCharacters(in:.whitespacesAndNewlines)}
@@ -19,7 +20,7 @@ struct StatusCardEditor:View {
         VStack(alignment:.leading,spacing:12) {
             HStack(spacing:8) {
                 if showsHeading {
-                    Text(L("弹窗卡片")).font(AppTypography.section)
+                    Text(L(model.menuStyle=="custom" && !usesCardTitle ? "显示内容":"弹窗卡片")).font(AppTypography.section)
                     count
                 }
                 Spacer()

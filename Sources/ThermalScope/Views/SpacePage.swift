@@ -6,6 +6,7 @@ private func storageFileCount(_ count:Int)->String {
 }
 
 struct SpacePage:View {
+    @Environment(\.consoleLayout) private var layout
     @ObservedObject var store:SpaceStore
     @State private var highlighted:String?
     var body:some View {
@@ -28,9 +29,12 @@ struct SpacePage:View {
                     Spacer()
                 }.frame(minHeight:60).padding(20).modifier(NeutralPanelSurface())
             } else if let report=store.report {
-                SpaceOverview(store:store,report:report,highlighted:$highlighted)
-                SpaceResults(store:store,report:report,highlighted:$highlighted)
-                    .id(report.root).onDisappear{highlighted=nil}
+                ConsoleColumns {
+                    SpaceOverview(store:store,report:report,highlighted:$highlighted)
+                        .frame(width:layout.supportsColumns ? (layout.width-layout.gap)*0.39:nil)
+                    SpaceResults(store:store,report:report,highlighted:$highlighted)
+                        .id(report.root).onDisappear{highlighted=nil}
+                }
             } else {
                 SpaceWelcome(store:store)
             }
@@ -39,6 +43,7 @@ struct SpacePage:View {
 }
 
 private struct SpaceOverview:View {
+    @Environment(\.consoleLayout) private var layout
     @ObservedObject var store:SpaceStore
     let report:StorageSurvey
     @Binding var highlighted:String?
@@ -46,9 +51,15 @@ private struct SpaceOverview:View {
         VStack(alignment:.leading,spacing:12) {
             pathBar
             if report.bytes>0 {
-                HStack(spacing:22) {
-                    summary.frame(width:164,alignment:.leading)
-                    SpaceMap(store:store,report:report,highlighted:$highlighted).frame(height:174)
+                let map=SpaceMap(store:store,report:report,highlighted:$highlighted)
+                if layout.supportsColumns {
+                    summary
+                    map.frame(height:256+layout.extra*0.44)
+                } else {
+                    HStack(spacing:22) {
+                        summary.frame(width:164,alignment:.leading)
+                        map.frame(height:174+layout.extra*0.16)
+                    }
                 }
             } else {
                 HStack {

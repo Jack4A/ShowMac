@@ -4,9 +4,10 @@ import ThermalCore
 
 enum ConsoleSection:String,Hashable {case findings,optimization,temperature,processes,quota}
 enum PreferencesSection:String,CaseIterable,Identifiable {
-    case general,menubar,widgets
+    case general,display
     var id:String {rawValue}
-    var title:String {switch self {case .general:return "通用";case .menubar:return "状态栏";case .widgets:return "小组件"}}
+    var title:String {switch self {case .general:return "设置";case .display:return "状态栏与小组件"}}
+    var symbol:String {switch self {case .general:return "gearshape";case .display:return "menubar.rectangle"}}
 }
 enum ConsolePage:String,CaseIterable,Identifiable {
     case metrics,thermal,optimization,processes,history,sensors,electricity,tokens,space,care,device
@@ -18,7 +19,7 @@ enum ConsolePage:String,CaseIterable,Identifiable {
     var symbol:String {
         switch self {
         case .metrics:return "gauge.with.dots.needle.50percent"
-        case .tokens:return "text.bubble"
+        case .tokens:return "chart.bar.fill"
         case .electricity:return "bolt.badge.clock"
         case .device:return "desktopcomputer"
         case .care:return "wrench.and.screwdriver"

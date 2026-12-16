@@ -34,7 +34,7 @@ import WidgetUI
             guard let self else { return }
             if self.model.menuStyle == "custom" {
                 self.statusItem.button?.attributedTitle=NSAttributedString(string:"")
-                let image=MenuBarAppearanceRenderer.image(tiles:MenuBarAppearanceRenderer.tiles(model:self.model),ending:self.model.metricHistory.end,spacing:self.model.menuSpacing,graphWidth:self.model.menuGraphWidth,background:self.model.menuGraphBackground,appearance:self.statusItem.button?.effectiveAppearance,warningsEnabled:self.model.menuCPUWarnings,typography:self.model.menuTypography,dividers:self.model.menuDividers,outerPadding:self.model.menuOuterPadding,innerPadding:self.model.menuInnerPadding)
+                let image=MenuBarAppearanceRenderer.currentImage(model:self.model,appearance:self.statusItem.button?.effectiveAppearance)
                 self.statusItem.button?.image=image
                 self.statusItem.button?.imagePosition = .imageOnly
                 // The complete image includes the user's padding on both outer edges.
@@ -101,6 +101,8 @@ import WidgetUI
             let environment=ProcessInfo.processInfo.environment
             if let page=environment["THERMALSCOPE_PREVIEW_PAGE"] {
                 if let tab=Int(page) {model.tab=tab}
+                else if page=="menubar" || page=="widgets" {model.navigation.preferencesSection = .display;model.tab=1}
+                else if let section=PreferencesSection(rawValue:page) {model.navigation.preferencesSection=section;model.tab=1}
                 else if let destination=ConsolePage(rawValue:page) {model.navigation.page=destination}
                 else if let metric=MetricKind(rawValue:page) {model.navigation.showMetric(metric);if let sensor=metric.sensor {model.timeline.sensor=sensor}}
             }
@@ -135,7 +137,7 @@ import WidgetUI
         let view=StatusOverview(model:model,height:height,onNavigate:{[weak self] value in
             self?.statusPopover.performClose(nil);self?.navigateStatusDestination(value)
         },onSettings:{[weak self] in
-            self?.statusPopover.performClose(nil);self?.model.navigation.preferencesSection = .menubar;self?.showPreferences()
+            self?.statusPopover.performClose(nil);self?.model.navigation.preferencesSection = .display;self?.showPreferences()
         },onActions:{[weak self] in self?.showStatusActions()},onResize:{[weak self] height in
             self?.statusPopover.contentSize=NSSize(width:390,height:height)
         })

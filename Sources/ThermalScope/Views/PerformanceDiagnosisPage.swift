@@ -8,7 +8,11 @@ struct PerformanceDiagnosisPage:View {
     @ObservedObject var store:DiagnosisStore
     @ObservedObject var optimizer:PowerOptimizationModel
     @ObservedObject var navigation:DiagnosticNavigation
-    @State private var showDetails=false
+    @Environment(\.consoleLayout) private var layout
+    @State private var showDetails:Bool?
+    private var expanded:Binding<Bool> {
+        Binding(get:{showDetails ?? (layout.wide && !layout.short)},set:{showDetails=$0})
+    }
     @State private var showRules=false
     init(model:AppModel) {
         self.model=model;self.store=model.diagnostics;self.optimizer=model.optimization;self.navigation=model.navigation
@@ -110,7 +114,7 @@ struct PerformanceDiagnosisPage:View {
         }.buttonStyle(.plain).help(L(hint)).accessibilityHint(L(hint))
     }
     private var details:some View {
-        AppDisclosureGroup(L("诊断详情"),isExpanded:$showDetails,inset:22) {
+        AppDisclosureGroup(L("诊断详情"),isExpanded:expanded,inset:22) {
             VStack(alignment:.leading,spacing:16) {
                 if !missing.isEmpty {
                     Text(L("暂不可用：")+missing.joined(separator:AppLocalization.shared.resolvedLanguage.hasPrefix("zh") ? "、":", "))

@@ -2,6 +2,7 @@ import SwiftUI
 import ThermalCore
 
 struct FanCurveEditor:View {
+    @Environment(\.consoleLayout) private var layout
     let savedCurve:FanCurve
     @Binding var draft:FanCurve?
     let sample:Snapshot?
@@ -67,7 +68,7 @@ struct FanCurveEditor:View {
                 pointTable.frame(width:148)
                 Divider().opacity(0.45)
                 curveChart
-            }.frame(height:max(198,CGFloat(curve.points.count+1)*25))
+            }.frame(height:max(198+layout.extra*0.74,CGFloat(curve.points.count+1)*25))
             if editing {
                 HStack {
                     Text(L("连续拖动调节，末端点设置最高转速")).foregroundColor(Palette.secondaryText)
@@ -163,7 +164,7 @@ struct FanCurveEditor:View {
         return .init(x:point.temperature,y:rpm(point.percent))
     }
     @ViewBuilder var curveChart:some View {
-        MetricPlotView(series:[.init(id:"fan",points:curve.points.map{.init(x:$0.temperature,y:rpm($0.percent))},color:Palette.violet,filled:true,markers:true)],xRange:30...100,yRange:minimum...(maximum+(maximum-minimum)*0.12),rules:sample.flatMap{curve.sensor.temperature(in:$0)}.map{[.init(id:"current",x:$0)]} ?? [],axes:true,xTicks:[30,40,50,60,70,80,90,100],xLabel:{String(format:"%.0f°C",$0)},selection:selectedMarker,selectionColor:Palette.violet,onDrag:{location,coordinates in
+        MetricPlotView(series:[.init(id:"fan",points:curve.points.map{.init(x:$0.temperature,y:rpm($0.percent))},color:MonitorAppearance.color(.fan),filled:true,markers:true)],xRange:30...100,yRange:minimum...(maximum+(maximum-minimum)*0.12),rules:sample.flatMap{curve.sensor.temperature(in:$0)}.map{[.init(id:"current",x:$0)]} ?? [],axes:true,xTicks:[30,40,50,60,70,80,90,100],xLabel:{String(format:"%.0f°C",$0)},selection:selectedMarker,selectionColor:Palette.violet,onDrag:{location,coordinates in
             guard editable else{return}
             if dragging==nil {
                 let distances=curve.points.enumerated().map {index,point in

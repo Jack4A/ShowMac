@@ -1,4 +1,108 @@
 {
+  "收起侧边栏": {
+    "de": "Seitenleiste einklappen",
+    "en": "Collapse sidebar",
+    "es": "Contraer barra lateral",
+    "fr": "Réduire la barre latérale",
+    "ja": "サイドバーを折りたたむ",
+    "ko": "사이드바 접기"
+  },
+  "展开侧边栏": {
+    "de": "Seitenleiste ausklappen",
+    "en": "Expand sidebar",
+    "es": "Ampliar barra lateral",
+    "fr": "Développer la barre latérale",
+    "ja": "サイドバーを展開",
+    "ko": "사이드바 펼치기"
+  },
+  "外观与语言": {
+    "de": "Darstellung & Sprache",
+    "en": "Appearance & language",
+    "es": "Apariencia e idioma",
+    "fr": "Apparence et langue",
+    "ja": "外観と言語",
+    "ko": "모양 및 언어"
+  },
+  "运行与监测": {
+    "de": "Betrieb & Überwachung",
+    "en": "Monitoring & power",
+    "es": "Actividad y monitorización",
+    "fr": "Fonctionnement et suivi",
+    "ja": "動作とモニタリング",
+    "ko": "실행 및 모니터링"
+  },
+  "关于与更新": {
+    "de": "Info & Updates",
+    "en": "About & updates",
+    "es": "Información y actualizaciones",
+    "fr": "À propos et mises à jour",
+    "ja": "情報とアップデート",
+    "ko": "정보 및 업데이트"
+  },
+  "系统工具": {
+    "de": "Systemwerkzeuge",
+    "en": "System tools",
+    "es": "Herramientas",
+    "fr": "Outils système",
+    "ja": "システムツール",
+    "ko": "시스템 도구"
+  },
+  "用量": {
+    "de": "Verbrauch",
+    "en": "Usage",
+    "es": "Consumo",
+    "fr": "Utilisation",
+    "ja": "使用量",
+    "ko": "사용량"
+  },
+  "状态栏与小组件": {
+    "de": "Leiste & Widgets",
+    "en": "Menu & Widgets",
+    "es": "Barra y widgets",
+    "fr": "Barre et widgets",
+    "ja": "バーとウィジェット",
+    "ko": "메뉴 막대 및 위젯"
+  },
+  "如何添加": {
+    "de": "Hinzufügen",
+    "en": "How to add",
+    "es": "Cómo añadir",
+    "fr": "Comment ajouter",
+    "ja": "追加方法",
+    "ko": "추가 방법"
+  },
+  "状态栏设置": {
+    "de": "Menüleiste",
+    "en": "Menu Bar Settings",
+    "es": "Barra de menús",
+    "fr": "Barre des menus",
+    "ja": "メニューバー設定",
+    "ko": "메뉴 막대 설정"
+  },
+  "桌面小组件": {
+    "de": "Desktop-Widgets",
+    "en": "Desktop Widgets",
+    "es": "Widgets de escritorio",
+    "fr": "Widgets du bureau",
+    "ja": "デスクトップウィジェット",
+    "ko": "데스크탑 위젯"
+  },
+  "通知中心": {
+    "de": "Mitteilungszentrale",
+    "en": "Notification Center",
+    "es": "Centro de notificaciones",
+    "fr": "Centre de notifications",
+    "ja": "通知センター",
+    "ko": "알림 센터"
+  },
+  "在通知中心底部点击“编辑小组件”，搜索“ShowMac”并添加。": {
+    "de": "Klicke unten in der Mitteilungszentrale auf „Widgets bearbeiten“, suche nach „ShowMac“ und füge das Widget hinzu.",
+    "en": "Click “Edit Widgets” at the bottom of Notification Center, search for “ShowMac” and add the widget.",
+    "es": "Haz clic en «Editar widgets» al pie del centro de notificaciones, busca «ShowMac» y añade el widget.",
+    "fr": "En bas du centre de notifications, cliquez sur « Modifier les widgets », recherchez « ShowMac » et ajoutez le widget.",
+    "ja": "通知センターの下部で「ウィジェットを編集」をクリックし、「ShowMac」を検索して追加します。",
+    "ko": "알림 센터 하단에서 ‘위젯 편집’을 클릭하고 ‘ShowMac’을 검색한 다음 위젯을 추가하세요."
+  },
   "1 项": {
     "en": "1 item"
   },
@@ -4299,7 +4403,7 @@
     "ko": "고온 지속"
   },
   "温度控制": {
-    "de": "Temperatursteuerung",
+    "de": "Lüftersteuerung",
     "en": "Thermal control",
     "es": "Control térmico",
     "fr": "Contrôle thermique",
@@ -5361,7 +5465,7 @@
     "ja": "メニューバーの構成",
     "ko": "메뉴 막대 구성"
   },
-  "菜单栏预览": {
+  "状态栏预览": {
     "de": "Menüleistenvorschau",
     "en": "Menu bar preview",
     "es": "Vista previa de la barra de menús",
@@ -6837,7 +6941,12 @@
     "en": "View latest activity"
   },
   "Token 统计": {
-    "en": "Token usage"
+    "de": "Token-Verbrauch",
+    "en": "Token usage",
+    "es": "Uso de tokens",
+    "fr": "Tokens utilisés",
+    "ja": "トークン使用量",
+    "ko": "토큰 사용량"
   },
   "其他模型": {
     "en": "Other models"
@@ -6873,7 +6982,12 @@
     "en": "Sort models"
   },
   "用电统计": {
-    "en": "Electricity usage"
+    "de": "Stromverbrauch",
+    "en": "Electricity usage",
+    "es": "Consumo eléctrico",
+    "fr": "Électricité",
+    "ja": "電力使用量",
+    "ko": "전력 사용량"
   },
   "查看已记录的用电量与电费估算。": {
     "en": "View recorded electricity use and estimated cost."
@@ -7553,7 +7667,7 @@
   "更多选项": {
     "en": "More options"
   },
-  "菜单栏组件": {
+  "状态栏组件": {
     "en": "Menu bar items"
   },
   "字体与间距": {
@@ -8124,7 +8238,12 @@
     "en": "Move to Trash"
   },
   "空间透视": {
-    "en": "Storage"
+    "de": "Speicherplatz",
+    "en": "Storage",
+    "es": "Almacenamiento",
+    "fr": "Stockage",
+    "ja": "ストレージ",
+    "ko": "저장 공간"
   },
   "管理": {
     "en": "Manage"
@@ -8472,7 +8591,12 @@
     "en": "Local addresses"
   },
   "本机概览": {
-    "en": "This Mac"
+    "de": "Dieser Mac",
+    "en": "This Mac",
+    "es": "Este Mac",
+    "fr": "Ce Mac",
+    "ja": "このMacについて",
+    "ko": "이 Mac"
   },
   "本次检查没有待复核项目": {
     "en": "No items to review from this scan"
@@ -8583,7 +8707,12 @@
     "en": "Target"
   },
   "硬件": {
-    "en": "Hardware"
+    "de": "Hardware",
+    "en": "Hardware",
+    "es": "Hardware",
+    "fr": "Matériel",
+    "ja": "ハードウェア",
+    "ko": "하드웨어"
   },
   "确认": {
     "en": "Confirm"
@@ -8613,7 +8742,12 @@
     "en": "System and signature checks do not scan file contents for malware."
   },
   "系统维护": {
-    "en": "Maintenance"
+    "de": "Systempflege",
+    "en": "Maintenance",
+    "es": "Mantenimiento",
+    "fr": "Maintenance",
+    "ja": "メンテナンス",
+    "ko": "시스템 관리"
   },
   "系统防护": {
     "en": "System protection"

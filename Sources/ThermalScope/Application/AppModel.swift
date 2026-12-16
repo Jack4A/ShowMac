@@ -22,6 +22,11 @@ struct TimelineEvent: Identifiable {
     let updates=AppUpdateController()
     let loginItem=LoginItemController(preview:CommandLine.arguments.contains("--ui-check"))
     let navigation=DiagnosticNavigation()
+    @Published var sidebarCollapsed = !CommandLine.arguments.contains("--ui-check") && UserDefaults.standard.bool(forKey:"sidebarCollapsed") {
+        didSet {
+            if !isFanControlPreview {UserDefaults.standard.set(sidebarCollapsed,forKey:"sidebarCollapsed")}
+        }
+    }
     @Published var language=UserDefaults.standard.string(forKey:"appLanguage") ?? "system" {
         didSet {UserDefaults.standard.set(language,forKey:"appLanguage");AppLocalization.shared.set(language);languageChanged?()}
     }

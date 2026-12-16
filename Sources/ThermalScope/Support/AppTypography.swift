@@ -10,3 +10,11 @@ enum AppTypography {
         .system(size:size,weight:weight).monospacedDigit()
     }
 }
+
+struct ConsoleHeading:ViewModifier {
+    @Environment(\.consoleLayout) private var layout
+    func body(content:Content)->some View {
+        content.font(.system(size:layout.wide ? 23:20,weight:.semibold))
+            .accessibilityAddTraits(.isHeader)
+    }
+}

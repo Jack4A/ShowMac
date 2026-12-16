@@ -23,6 +23,7 @@ struct DeviceTabs:View {
 }
 
 struct DevicePage:View {
+    @Environment(\.consoleLayout) private var layout
     let model:AppModel
     let scrollToTop:()->Void
     @ObservedObject var monitor:DeviceMonitor
@@ -52,7 +53,7 @@ struct DevicePage:View {
         if sample.system.isEmpty {ProgressView().frame(maxWidth:.infinity)}
         else {
             HStack(spacing:14) {
-                MacIllustration(size:92)
+                MacIllustration(size:layout.wide ? 122:92)
                 VStack(alignment:.leading,spacing:5) {
                     Text(sample.chip.isEmpty ? sample.machine:sample.chip).font(.system(size:21,weight:.semibold))
                     Text([sample.chip.isEmpty ? "":sample.machine,sample.system].filter{!$0.isEmpty}.joined(separator:"  ·  "))
@@ -78,14 +79,14 @@ struct DevicePage:View {
                             }
                         }
                     }.font(AppTypography.caption).lineLimit(1)
-                    DeviceCores(values:sample.cores,height:sample.cores.count>12 ? 38:60)
+                    DeviceCores(values:sample.cores,height:(sample.cores.count>12 ? 38:60)+layout.extra*0.14)
                 }.subtlePanel(padding:16)
             }
             HStack(spacing:12) {
-                if let cpu=readings.value(.cpuUsage) {trace(.cpuUsage,value:cpu,minutes:2,height:82)}
+                if let cpu=readings.value(.cpuUsage) {trace(.cpuUsage,value:cpu,minutes:2,height:layout.trendHeight)}
                 if let gpu=sample.gpu {
                     DeviceTrace(title:"GPU 使用率",symbol:MonitorAppearance.graphicsSymbol,
-                                points:devicePoints(monitor.history,\.gpu),end:sample.date,current:gpu,height:82)
+                                points:devicePoints(monitor.history,\.gpu),end:sample.date,current:gpu,height:layout.trendHeight)
                 }
             }
             if let used=readings.value(.memory) {
@@ -95,9 +96,9 @@ struct DevicePage:View {
                             HStack(spacing:6) {ToolSection(title:"内存",symbol:"memorychip");OverviewChevron()}
                         }.buttonStyle(OverviewButtonStyle())
                         Spacer()
-                        Text(String(format:"%.1f%%",used)).font(AppTypography.number(16,weight:.semibold)).foregroundColor(Palette.violet)
+                        Text(String(format:"%.1f%%",used)).font(AppTypography.number(16,weight:.semibold)).foregroundColor(MonitorAppearance.color(.memory))
                     }
-                    LevelTrack(fraction:used/100,color:Palette.violet,height:8)
+                    LevelTrack(fraction:used/100,color:MonitorAppearance.color(.memory),height:8)
                     HStack(spacing:14) {
                         if let t=readings.telemetry,let amount=t.memoryUsed {
                             mini("可用内存",ByteCountFormatter.string(fromByteCount:Int64(max(0,t.memoryTotal-amount)),countStyle:.memory))
@@ -159,7 +160,7 @@ struct DevicePage:View {
     }
     private func diskPlot(_ label:String,value:Double,key:KeyPath<DeviceMetrics,Double?>)->some View {
         DeviceTrace(title:label,symbol:"internaldrive",points:devicePoints(monitor.history,key),
-                    end:sample.date,current:value,rate:true,height:112)
+                    end:sample.date,current:value,rate:true,height:112+layout.extra*0.32)
     }
     @ViewBuilder private var power:some View {
         let source:ElectricitySource=electricity.watts[.system] != nil ? .system:electricity.source
@@ -182,10 +183,10 @@ struct DevicePage:View {
                 } chart:{
                     if !records.isEmpty {
                         let to=end.timeIntervalSince1970
-                        MetricPlotView(series:MetricPlotView.metricSeries(MetricWarningBands.runs(records,kind:nil),normal:Palette.violet,filled:true),
+                        MetricPlotView(series:MetricPlotView.metricSeries(MetricWarningBands.runs(records,kind:nil),normal:MonitorAppearance.energy,filled:true),
                                        xRange:(to-120)...to,yRange:MetricPlot.scale(records.compactMap(\.value),automatic:true),
                                        axes:true,xTicks:[to-120,to-60,to],xLabel:{MetricPlotView.clock(Date(timeIntervalSince1970:$0))})
-                            .frame(height:96)
+                            .frame(height:layout.trendHeight)
                     }
                 }
             }.padding(16).modifier(NeutralPanelSurface())
@@ -216,12 +217,12 @@ struct DevicePage:View {
                         }
                         Text("–");Text(sample.date,style:.date);Text(sample.date,style:.time)
                     }.font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-                    DevicePlot(points:monitor.charge.samples.map{($0.date,$0.percent)},end:sample.date,seconds:86400,color:Palette.violet,ceiling:100).frame(height:62)
+                    DevicePlot(points:monitor.charge.samples.map{($0.date,$0.percent)},end:sample.date,seconds:86400,color:MonitorAppearance.energy,ceiling:100).frame(height:62+layout.extra*0.32)
                 } else {
                     let recent=model.metricHistory.points(.battery,minutes:30)
                     if recent.count>1 {
                         DevicePlot(points:recent.map{($0.date,$0.value)},end:model.metricHistory.end,
-                                   seconds:1800,color:Palette.violet,ceiling:100).frame(height:56)
+                                   seconds:1800,color:MonitorAppearance.energy,ceiling:100).frame(height:56+layout.extra*0.32)
                     }
                 }
             }.subtlePanel(padding:18)
@@ -236,7 +237,7 @@ struct DevicePage:View {
                         Image(systemName:AppSymbols.resolve(name.contains("mouse") ? "computermouse":(name.contains("keyboard") ? "keyboard":"battery.75percent")))
                             .foregroundColor(Palette.secondaryText).frame(width:18)
                         Text(key);Spacer()
-                        LevelTrack(fraction:Double(percent)/100,color:Palette.violet).frame(width:128)
+                        LevelTrack(fraction:Double(percent)/100,color:MonitorAppearance.energy).frame(width:128)
                         Text("\(percent)%").frame(width:44,alignment:.trailing)
                     }
                 }

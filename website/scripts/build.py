@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[2];SITE=ROOT/'website'
 site_commit=subprocess.check_output(['git','-C',str(ROOT),'rev-parse','HEAD'],text=True).strip()
 asset_version=site_commit[:12]
 def version_assets(text):
- return re.sub(r'((?:href|src)="[^"]*?)(style\.css|app\.js|stats\.js)(")',lambda m:m[1]+m[2]+'?v='+asset_version+m[3],text)
+ return re.sub(r'((?:href|src)="[^"]*?)(style\.css|app\.js|stats\.js|app-icon\.png|assets/(?:zh|en)/[\w-]+\.png)(")',lambda m:m[1]+m[2]+'?v='+asset_version+m[3],text)
 p=argparse.ArgumentParser();p.add_argument('--hosting',choices=['cloudflare','nginx'],default='cloudflare');p.add_argument('--releases',type=Path,required=True);p.add_argument('--screenshots',type=Path,default=ROOT/'docs/screenshots/v1.18.1');p.add_argument('--preview-screenshots',type=Path,help='Explicitly labeled development-preview captures; never changes download metadata');args=p.parse_args()
 release=args.releases.resolve()
 arm=json.loads((release/'release-manifest-arm64.json').read_text());intel=json.loads((release/'release-manifest.json').read_text())
@@ -27,6 +27,8 @@ capture_roots=[directory for _,directory in sorted(capture_roots,reverse=True)]
 capture_root=preview or (capture_roots[0] if capture_roots else args.screenshots)
 screenshot_version=capture_root.name[1:] if re.fullmatch(r'v\d+\.\d+\.\d+',capture_root.name) else arm['version']
 has_allowances=tuple(map(int,screenshot_version.split('.')))>=(1,18,31)
+dashboard_views=['display','device']
+has_dashboard_views=tuple(map(int,screenshot_version.split('.'))) >= (1,18,33)
 storage_views=['care','space','care-selection','space-start']
 has_storage=tuple(map(int,screenshot_version.split('.'))) >= (1,18,32)
 subprocess.run(['python3',str(ROOT/'scripts/verify-release-assets.py'),str(release),'--version',arm['version'],'--commit',arm['source_commit']],check=True)
@@ -39,6 +41,8 @@ translation=re.compile(r'<([a-z0-9]+)([^>]*\bdata-en="([^"]*)"[^>]*\bdata-zh="([
 for lang in ['en','zh']:
  for page in ['', 'support', 'privacy']:
   source=SITE/(page+'/index.html' if page else 'index.html');text=source.read_text()
+  if not has_dashboard_views:
+   text=re.sub(r'<button [^>]*data-screen="(?:display|device)"[^>]*>.*?</button>', '', text)
   if not has_storage:
    text=re.sub(r'<section id="cleanup-guide">.*?</section>', '', text, flags=re.S)
    text=re.sub(r'<button [^>]*data-screen="(?:space|care)"[^>]*>.*?</button>', '', text)
@@ -72,7 +76,7 @@ for lang in ['en','zh']:
    text=text.replace('Skip to content','跳至正文').replace('ShowMac — Mac monitoring, network speed and token usage','ShowMac — Mac 实时监测、网速与 Token 统计').replace('Support — ShowMac','支持 — ShowMac').replace('Privacy policy — ShowMac','隐私政策 — ShowMac')
    text=text.replace('Customizable menu bar monitoring, fan scenes, electricity and local AI token statistics. Free and open source for Intel and Apple Silicon Macs.','用 ShowMac 在 Mac 状态栏监测网速、温度、风扇和用电，按天或模型查看本机 AI Token 用量。免费开源，支持 Intel 和 Apple Silicon。')
    text=text.replace('aria-label="Main navigation"','aria-label="主导航"').replace('aria-label="At a glance"','aria-label="功能概览"').replace('aria-label="ShowMac home"','aria-label="ShowMac 首页"')
-   text=text.replace('aria-label="Illustration of customizable menu bar components"','aria-label="带双向网速的状态栏示例"').replace('alt="ShowMac Token usage"','alt="ShowMac Token 统计"')
+   text=text.replace('aria-label="Illustration of customizable menu bar components"','aria-label="带双向网速的状态栏示例"').replace('alt="ShowMac live dashboard"','alt="ShowMac 实时监测"')
    text=text.replace('aria-label="Menu bar example with CPU usage, temperature, upload and download speeds"','aria-label="显示 CPU 使用率、温度和双向网速的菜单栏示例"')
    text=text.replace('aria-label="切换到中文">中文','aria-label="Switch to English">EN').replace('aria-label="Explore the app"','aria-label="切换界面预览"').replace('aria-label="Enlarge screenshot"','aria-label="放大截图"')
   canonical='https://show-mac.cc/'+lang+'/'+(page+'/' if page else '')
@@ -93,6 +97,7 @@ for lang in ['en','zh']:
  names=['overview-dark','overview-light','thermal-control','sensors','status-panel-dark','status-panel-light']
  if release_version>=(1,18,11):names+=['electricity-dark','electricity-light']
  if release_version>=(1,18,14):names+=['token-usage-dark','token-usage-light']
+ if has_dashboard_views:names+=[name+'-'+theme for name in dashboard_views for theme in ['light','dark']]
  if has_storage:names+=[name+'-'+theme for name in storage_views for theme in ['light','dark']]
  if has_allowances:names+=['allowance-settings-dark','allowance-settings-light']
  for name in names:
@@ -113,6 +118,9 @@ if tuple(map(int,screenshot_version.split('.')))>=(1,18,29):
  assert manifest['version']==screenshot_version and manifest['sampleData'] and not manifest['hardwareWrites']
  if screenshot_version==arm['version']:assert str(manifest['build'])==str(arm['build']), 'Capture and download build numbers differ'
  gallery=['token-usage','network','overview','thermal-control','sensors','electricity','settings','status-panel']
+ if has_dashboard_views:
+  gallery.extend(dashboard_views)
+  assert hashlib.sha256((assets/'app-icon.png').read_bytes()).hexdigest()==manifest['iconSha256'], 'App icon mismatch'
  if has_storage:gallery.extend(storage_views)
  if has_allowances:gallery.append('allowance-settings')
  for lang in ['en','zh']:

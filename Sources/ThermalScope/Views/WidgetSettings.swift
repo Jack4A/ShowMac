@@ -2,44 +2,127 @@ import SwiftUI
 import WidgetShared
 import WidgetUI
 
-struct WidgetSettings:View {
-    @ObservedObject var model:AppModel
-    @ObservedObject var publisher:WidgetPublisher
-    init(model:AppModel){self.model=model;self.publisher=model.widgetPublisher}
-    @State private var showPreview=false
-    var body:some View {
-        HStack(spacing:12) {
-            Text(L("系统小组件")).font(AppTypography.body)
-                .help(L("刷新由 macOS 调度，卡片显示采样时间。"))
-            Spacer()
-            if publisher.error != nil {Image(systemName:AppSymbols.resolve("exclamationmark.circle")).foregroundColor(.orange).help(L("暂时无法提供组件数据")).accessibilityLabel(L("暂时无法提供组件数据"))}
-            Button(L("预览与添加")){showPreview=true}.buttonStyle(AppNativeButtonStyle()).appControlSize(.small)
-                .accessibilityIdentifier("settingsWidgetPreview")
-        }.sheet(isPresented:$showPreview){WidgetPreviewSheet(model:model,onClose:{showPreview=false}).preferredColorScheme(model.colorScheme)}
-            .onReceive(model.navigation.$preferencesSection){if $0 == .widgets {showPreview=true}}
+private extension WidgetCardSize {
+    var previewTitle:String {
+        switch self {case .small:return L("小");case .medium:return L("中");case .large:return L("大")}
     }
 }
-struct WidgetPreviewSheet:View {
-    @ObservedObject var model:AppModel
-    @ObservedObject var readings:LiveReadings
+
+/// Uses the extension's own content and point sizes without publishing a snapshot.
+struct WidgetSettings:View {
+    @ObservedObject private var model:AppModel
+    @ObservedObject private var publisher:WidgetPublisher
+    @ObservedObject private var readings:LiveReadings
     @State private var size:WidgetCardSize = .medium
-    let onClose:()->Void
-    init(model:AppModel,onClose:@escaping()->Void){self.model=model;self.readings=model.readings;self.onClose=onClose}
-    var snapshot:WidgetSnapshot? {readings.snapshot.map{WidgetPublisher.snapshot($0,mode:model.coolingStatus,language:AppLocalization.shared.resolvedLanguage,history:model.metricHistory)}}
-    var dimensions:CGSize {switch size {case .small:return CGSize(width:170,height:170);case .medium:return CGSize(width:364,height:170);case .large:return CGSize(width:364,height:382)}}
+    @State private var adding=false
+    let width:CGFloat
+    let showsGuide:Bool
+
+    init(model:AppModel,width:CGFloat,showsGuide:Bool) {
+        self.model=model;publisher=model.widgetPublisher;readings=model.readings
+        self.width=width;self.showsGuide=showsGuide
+    }
+    private var snapshot:WidgetSnapshot? {
+        readings.snapshot.map{WidgetPublisher.snapshot($0,mode:model.coolingStatus,
+            language:AppLocalization.shared.resolvedLanguage,history:model.metricHistory)}
+    }
+    private var sizes:[AppChoice<WidgetCardSize>] {
+        WidgetCardSize.allCases.map{AppChoice($0,$0.previewTitle)}
+    }
+    private var title:some View {
+        if #available(macOS 14,*) {
+            return Label(L("桌面小组件"),systemImage:"square.grid.2x2").font(AppTypography.section)
+        }
+        return Label(L("通知中心"),systemImage:"square.grid.2x2").font(AppTypography.section)
+    }
+    private var sizePicker:some View {
+        AppSegmentedPicker(title:L("尺寸"),selection:size,choices:sizes,expands:true,onSelect:{size=$0})
+            .frame(width:192).accessibilityIdentifier("widgetSize")
+    }
+
     var body:some View {
+        let sample=snapshot
         VStack(alignment:.leading,spacing:18) {
-            HStack {Text(L("系统小组件")).font(.title2.bold());Spacer();Button(L("完成"),action:onClose).keyboardShortcut(.cancelAction)}
-            AppSegmentedPicker(title:L("尺寸"),selection:size,
-                               choices:[AppChoice(WidgetCardSize.small,L("小")),AppChoice(.medium,L("中")),AppChoice(.large,L("大"))],expands:true,onSelect:{size=$0})
-            ScrollView(showsIndicators:false) {
-                VStack(alignment:.leading,spacing:18) {
-                    HStack {Spacer();WidgetStatusContent(snapshot:snapshot,size:size,linksEnabled:false).padding(16).frame(width:dimensions.width,height:dimensions.height).appBackground(Palette.surface,in:RoundedRectangle(cornerRadius:24)).overlay(RoundedRectangle(cornerRadius:24).stroke(Palette.border.opacity(0.7),lineWidth:1));Spacer()}
-                    Text(L("在桌面空白处右键，选择“编辑小组件”，搜索“ShowMac”，选择尺寸后添加。")).font(.callout).fixedSize(horizontal:false,vertical:true)
-                    Text(L("也可从通知中心底部的“编辑小组件”添加。主程序运行时会提供最近状态；采样时间始终显示。")).font(.system(size:12)).foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true)
-                    Text(L("此处为卡片布局预览；实际更新频率由系统决定。")).font(.system(size:12)).foregroundColor(Palette.secondaryText)
+            if showsGuide {
+                // Two columns of full-size widgets need 364 + 20 + 364, plus panel insets.
+                let gallery=width>=788
+                HStack {
+                    title
+                    Spacer()
+                    if !gallery {sizePicker}
+                }
+                if gallery {
+                    HStack(spacing:20) {
+                        VStack(spacing:16) {
+                            labeledPreview(.small,sample:sample)
+                            labeledPreview(.medium,sample:sample)
+                        }
+                        labeledPreview(.large,sample:sample)
+                    }.frame(maxWidth:.infinity)
+                } else {
+                    preview(size,sample:sample).frame(maxWidth:.infinity).padding(.vertical,14)
+                }
+                Divider().opacity(0.5)
+                guide
+            } else {
+                HStack(alignment:.top,spacing:20) {
+                    VStack(alignment:.leading,spacing:16) {
+                        title
+                        sizePicker
+                        Button {adding.toggle()} label:{
+                            Label(L("如何添加"),systemImage:"questionmark.circle")
+                        }.buttonStyle(AppChoiceButtonStyle(expanded:adding))
+                            .accessibilityIdentifier("widgetAddHelp")
+                            .popover(isPresented:$adding,arrowEdge:.bottom) {
+                                guide.padding(20).frame(width:420).preferredColorScheme(model.colorScheme)
+                            }
+                    }.frame(height:170) // Keep the size control still as the preview grows.
+                    preview(size,sample:sample).frame(maxWidth:.infinity)
                 }
             }
-        }.padding(24).frame(width:510,height:620)
+            if publisher.error != nil {
+                Label(L("暂时无法提供组件数据"),systemImage:AppSymbols.resolve("exclamationmark.circle"))
+                    .font(AppTypography.body).foregroundColor(Palette.warmReading)
+            }
+        }.padding(20).frame(maxWidth:.infinity,alignment:.leading)
+            .accessibilityIdentifier("settingsWidgetPreview")
+    }
+
+    private var guide:some View {
+        VStack(alignment:.leading,spacing:16) {
+            if #available(macOS 14,*) {
+                location("桌面",symbol:"desktopcomputer",text:"在桌面空白处右键，选择“编辑小组件”，搜索“ShowMac”，选择尺寸后添加。")
+            }
+            location("通知中心",symbol:"bell",text:"在通知中心底部点击“编辑小组件”，搜索“ShowMac”并添加。")
+            Label(L("刷新由 macOS 调度，卡片显示采样时间。"),systemImage:"clock")
+                .foregroundColor(Palette.secondaryText).font(AppTypography.caption)
+                .fixedSize(horizontal:false,vertical:true)
+        }
+    }
+
+    private func labeledPreview(_ card:WidgetCardSize,sample:WidgetSnapshot?)->some View {
+        VStack(spacing:7) {
+            preview(card,sample:sample)
+            Text(card.previewTitle)
+                .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+        }
+    }
+
+    private func preview(_ card:WidgetCardSize,sample:WidgetSnapshot?)->some View {
+        // The preview fixture uses a fixed clock. Live widgets still age in real time.
+        let now=model.isFanControlPreview ? (sample?.date ?? Date()):Date()
+        return WidgetStatusContent(snapshot:sample,date:now,size:card,linksEnabled:false)
+            .padding(16).frame(width:card == .small ? 170:364,height:card == .large ? 382:170)
+            .modifier(NeutralPanelSurface(radius:24))
+            .shadow(color:Color.black.opacity(0.08),radius:8,y:4)
+            .accessibilityIdentifier("widgetPreview."+card.rawValue)
+    }
+
+    private func location(_ title:String,symbol:String,text:String)->some View {
+        VStack(alignment:.leading,spacing:6) {
+            Label(L(title),systemImage:symbol).font(AppTypography.body.weight(.semibold))
+            Text(L(text)).font(AppTypography.body).lineSpacing(3)
+                .foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true)
+        }.frame(maxWidth:.infinity,alignment:.leading)
     }
 }

@@ -21,6 +21,7 @@ enum ScanSubject:CaseIterable {
 
 struct ScanPanel:ViewModifier {
     let subject:ScanSubject
+    var centered=true
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     func body(content:Content)->some View {
@@ -31,10 +32,10 @@ struct ScanPanel:ViewModifier {
             ZStack {
                 Palette.surface
                 if contrast != .increased {
-                    LinearGradient(gradient:Gradient(colors:[tint.opacity(dark ? 0.06:0.025),Palette.violet.opacity(0.06)]),
+                    LinearGradient(gradient:Gradient(colors:[tint.opacity(dark ? 0.05:0.02),Color.clear]),
                                    startPoint:.topLeading,endPoint:.bottomTrailing)
-                    RadialGradient(gradient:Gradient(colors:[tint.opacity(dark ? 0.21:0.23),tint.opacity(0)]),
-                                   center:UnitPoint(x:0.78,y:0.24),startRadius:0,endRadius:290)
+                    RadialGradient(gradient:Gradient(colors:[tint.opacity(dark ? 0.15:0.13),tint.opacity(0)]),
+                                   center:UnitPoint(x:centered ? 0.5:0.78,y:0.25),startRadius:0,endRadius:258)
                 }
             }.clipShape(shape).allowsHitTesting(false)
         }.appOverlay {
@@ -45,22 +46,37 @@ struct ScanPanel:ViewModifier {
 }
 
 struct ScanHeader<Content:View>:View {
+    @Environment(\.consoleLayout) private var layout
     let subject:ScanSubject
     let content:Content
+    let report:Bool
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var lifted=false
 
-    init(_ subject:ScanSubject,@ViewBuilder content:()->Content) {
+    init(_ subject:ScanSubject,report:Bool=false,@ViewBuilder content:()->Content) {
         self.subject=subject
+        self.report=report
         self.content=content()
     }
     var body:some View {
-        HStack(spacing:0) {
-            content.frame(minWidth:304,maxWidth:.infinity,alignment:.leading).padding(.vertical,22)
-            illustration.frame(minWidth:232,maxWidth:368).frame(height:222)
-                .allowsHitTesting(false).accessibilityHidden(true)
-        }.padding(.leading,25).padding(.trailing,5)
-            .modifier(ScanPanel(subject:subject))
+        let centered = !report && (subject == .maintenance || !layout.short)
+        let artHeight:CGFloat=(layout.short ? 135:162)+min(108,layout.extra*0.26)
+        Group {
+            if centered {
+                VStack(spacing:0) {
+                    illustration.frame(width:artHeight*1.6,height:artHeight)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                    content.frame(maxWidth:500).multilineTextAlignment(.center)
+                        .padding(.bottom,layout.short ? 18:26)
+                }.frame(maxWidth:.infinity)
+            } else {
+                HStack(spacing:8) {
+                    content.frame(minWidth:304,maxWidth:.infinity,alignment:.leading).padding(.vertical,20)
+                    illustration.frame(minWidth:220,maxWidth:380).frame(height:report ? 182:218)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }.padding(.leading,layout.wide ? 40:24).padding(.trailing,12)
+            }
+        }.modifier(ScanPanel(subject:subject,centered:centered))
             .onHover {inside in
                 guard !reduced else{return}
                 withAnimation(.easeInOut(duration:0.34)){lifted=inside}
@@ -94,17 +110,16 @@ private struct FitScanArtwork:ViewModifier {
 
 struct ScanButtonStyle:ButtonStyle {
     @Environment(\.isEnabled) private var enabled
-    @Environment(\.colorScheme) private var scheme
     @State private var hovered=false
     func makeBody(configuration:Configuration)->some View {
-        let dark=scheme == .dark
-        let tint=Color(Palette.native(dark ? 0x91DFFF:0x225CD6))
+        let tint=Palette.primaryAction
         return configuration.label.font(.system(size:14,weight:.semibold))
             .lineLimit(1).minimumScaleFactor(0.85)
-            .padding(.horizontal,22).frame(minHeight:40)
-            .foregroundColor(dark ? Color(Palette.native(0x10294B)):.white)
+            .padding(.horizontal,28).frame(minWidth:144,minHeight:42)
+            .foregroundColor(.white)
             .modifier(GlassCapsule(tint:tint))
-            .shadow(color:tint.opacity(hovered ? 0.32:0.18),radius:9,y:4)
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.25),lineWidth:1).allowsHitTesting(false))
+            .shadow(color:tint.opacity(hovered ? 0.38:0.24),radius:8,y:4)
             .opacity(!enabled ? 0.45:(configuration.isPressed ? 0.74:1))
             .onHover{hovered=$0}
     }

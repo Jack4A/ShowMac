@@ -8,14 +8,15 @@ struct MenuCompositionCanvas:View {
     @ObservedObject var history:MetricHistoryStore
     @ObservedObject var tokens:TokenUsageStore
     @Environment(\.colorScheme) private var scheme
-    @State private var source:MenuComponentSource = .metric(.cpu)
+    @Environment(\.consoleLayout) private var layout
+    @Binding private var source:MenuComponentSource
     @State private var targetedID:String?
     @State private var targetedEnd=false
     @State private var targetedRemoval=false
-    let embedded:Bool
     let onEdit:(MenuBarComponent)->Void
-    init(model:AppModel,embedded:Bool=false,onEdit:@escaping(MenuBarComponent)->Void) {
-        self.model=model;self.readings=model.readings;self.history=model.metricHistory;self.tokens=model.tokens;self.embedded=embedded;self.onEdit=onEdit
+    init(model:AppModel,source:Binding<MenuComponentSource>,onEdit:@escaping(MenuBarComponent)->Void) {
+        _source=source
+        self.model=model;self.readings=model.readings;self.history=model.metricHistory;self.tokens=model.tokens;self.onEdit=onEdit
     }
     private static let dragType="public.utf8-plain-text"
     private var components:[MenuBarComponent] {model.effectiveMenuComponents}
@@ -26,28 +27,25 @@ struct MenuCompositionCanvas:View {
         default:return [.icon,.value,.history]
         }
     }
+    // In a split layout the editor is narrower than the compact window.
+    private var compactItems:Bool {layout.supportsColumns && components.count>=6}
     private var dark:Bool {scheme == .dark}
-    @ViewBuilder var body:some View {
-        if embedded {contents}
-        else {contents.subtlePanel(padding:18)}
-    }
-    private var contents:some View {
+    var body:some View {
         VStack(alignment:.leading,spacing:14) {
-            HStack {
-                if !embedded {Text(L("状态栏")).font(AppTypography.section)}
+            HStack(spacing:10) {
+                Text(L("状态栏组件")).font(AppTypography.section)
+                Text(String(format:L("%d 项"),components.count)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                 Spacer()
                 MenuPresetGallery(model:model)
-                Button {model.statusMenuRequested?()} label:{Image(systemName:AppSymbols.resolve("macwindow"))}
-                    .help(L("查看状态面板")).accessibilityLabel(L("查看状态面板"))
-            }.buttonStyle(.borderless)
-            ScrollView(.horizontal,showsIndicators:false) {
-                HStack(spacing:6) {
-                    ForEach(components) {component in activeComponent(component)}
-                    Image(systemName:AppSymbols.resolve("plus")).foregroundColor(.secondary).frame(width:64,height:44)
-                        .appBackground(targetedEnd ? Palette.selection.opacity(0.5):.clear,in:RoundedRectangle(cornerRadius:6))
-                        .contentShape(Rectangle()).accessibilityLabel(L("拖到此处"))
-                        .onDrop(of:[Self.dragType],isTargeted:$targetedEnd) {providers in receive(providers){model.applyMenuDrop([$0],before:nil)}}
-                }.padding(8)
+            }
+            HStack(spacing:0) {
+                ScrollView(.horizontal,showsIndicators:true) {
+                    HStack(spacing:compactItems ? 4:6) {
+                        ForEach(components) {component in activeComponent(component)}
+                    }.padding(8)
+                }
+                Divider().frame(height:30).opacity(0.55)
+                addMenu
             }.frame(height:66)
                 .appBackground(Palette.inset,in:RoundedRectangle(cornerRadius:8))
                 .help(L("拖动添加或排序，点按编辑。"))
@@ -65,7 +63,28 @@ struct MenuCompositionCanvas:View {
                     }}
                     .help(L("拖到这里移除"))
             }
-        }
+            Text(L("拖动添加或排序，点按编辑。")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+        }.subtlePanel(padding:18)
+    }
+    // Always reachable, even when the last item is offscreen. Dropping here appends.
+    private var addMenu:some View {
+        Menu {
+            Text(source.title(in:model))
+            ForEach(templateStyles) {style in
+                Button(L(style.title)) {_ = model.insertMenuComponent(source:source,style:style)}
+            }
+        } label:{
+            Image(systemName:AppSymbols.resolve("plus"))
+        }.menuStyle(BorderlessButtonMenuStyle()).fixedSize()
+            .disabled(components.count>=MenuBarComponent.limit)
+            .accessibilityLabel(L("添加组件")+" · "+source.title(in:model))
+            .help(L("添加组件")+" · "+source.title(in:model))
+            .frame(width:48,height:44)
+            .appBackground(targetedEnd ? Palette.selection.opacity(0.5):.clear,in:RoundedRectangle(cornerRadius:6))
+            .contentShape(Rectangle()).accessibilityHint(L("拖到此处"))
+            .onDrop(of:[Self.dragType],isTargeted:$targetedEnd) {providers in
+                receive(providers){model.applyMenuDrop([$0],before:nil)}
+            }
     }
     private func provider(_ token:String)->NSItemProvider {
         NSItemProvider(object:token as NSString)
@@ -84,7 +103,7 @@ struct MenuCompositionCanvas:View {
     private func activeComponent(_ component:MenuBarComponent)->some View {
         Button {onEdit(component)} label:{
             Image(nsImage:image(component)).fixedSize()
-                .frame(minWidth:28,minHeight:22).padding(10)
+                .frame(minWidth:28,minHeight:22).padding(.vertical,10).padding(.horizontal,compactItems ? 5:10)
                 .modifier(MenuActionSurface(fallbackOpacity:0.045))
                 .contentShape(Rectangle())
                 .onDrag {provider(MenuComponentDrag.existing(component.id).token)}

@@ -28,8 +28,8 @@ private struct CleanupBar:View {
             Button(action:review) {
                 Label(actionTitle,systemImage:"trash").font(.system(size:13,weight:.semibold))
                     .padding(.horizontal,17).frame(height:36).fixedSize()
-                    .foregroundColor(count==0 ? Palette.secondaryText:Palette.surface)
-                    .modifier(GlassCapsule(tint:count==0 ? Palette.inset:Palette.violet))
+                    .foregroundColor(count==0 ? Palette.secondaryText:Color.white)
+                    .modifier(GlassCapsule(tint:count==0 ? Palette.inset:Palette.primaryAction))
             }.buttonStyle(.plain).disabled(count==0)
                 .keyboardShortcut(.delete,modifiers:.command)
                 .accessibilityIdentifier("reviewCleanup")

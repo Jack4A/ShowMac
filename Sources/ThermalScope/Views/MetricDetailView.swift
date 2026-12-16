@@ -201,7 +201,7 @@ struct NetworkPinMenu:View {
                 }
             }
             Divider()
-            Button(L("菜单栏组件")+"…") {model.navigation.preferencesSection = .menubar;model.tab=1}
+            Button(L("状态栏组件")+"…") {model.navigation.preferencesSection = .display;model.tab=1}
         } label:{
             Label(label,systemImage:pins.isEmpty ? "pin":"pin.fill")
         }.menuStyle(BorderlessButtonMenuStyle()).fixedSize().padding(.horizontal,12).frame(height:28)
@@ -210,6 +210,7 @@ struct NetworkPinMenu:View {
 }
 
 private struct MetricTrendChart<Directions:View>:View {
+    @Environment(\.consoleLayout) private var layout
     @ObservedObject var history:MetricHistoryStore
     let reading:LiveMetricReading
     let warningsEnabled:Bool
@@ -320,7 +321,7 @@ private struct MetricTrendChart<Directions:View>:View {
                        selection:hovered.flatMap{point in point.value.map{.init(x:point.date.timeIntervalSince1970,y:$0/divisor)}},
                        selectionColor:tone,onInspect:{value in
             hovered=value.flatMap{MetricPlot.nearest(full,to:Date(timeIntervalSince1970:$0),maximumDistance:kind == .memory || kind == .battery ? 30:15)}
-        }).frame(height:172).accessibilityElement(children:.ignore).accessibilityLabel(L(kind.title)+" · "+L("趋势图"))
+        }).frame(height:172+layout.extra*0.55).accessibilityElement(children:.ignore).accessibilityLabel(L(kind.title)+" · "+L("趋势图"))
 
     }
 

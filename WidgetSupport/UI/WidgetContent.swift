@@ -24,7 +24,14 @@ public struct WidgetStatusContent:View {
     var state:WidgetFreshness {snapshot?.freshness(at:date) ?? .unavailable}
     var data:WidgetSnapshot? {state == .unavailable ? nil:snapshot}
     var language:String {snapshot?.language ?? "system"}
-    var accent:Color {Color(red:0.53,green:0.43,blue:0.82)}
+    @Environment(\.colorScheme) private var scheme
+    var accent:Color {
+        scheme == .dark ? Color(red:1,green:0.608,blue:0.835):Color(red:0.647,green:0.165,blue:0.471)
+    }
+    private func tint(_ kind:WidgetMetric)->Color {
+        if kind == .cpuUsage {return accent}
+        return scheme == .dark ? Color(red:0.478,green:0.796,blue:1):Color(red:0.098,green:0.404,blue:0.725)
+    }
     func t(_ key:String)->String {WidgetStrings.text(key,language:language)}
     var badge:String {switch state {case .recent:return "最近状态";case .previous:return "上次状态";case .paused:return "监测已暂停";case .unavailable:return "等待状态数据"}}
     public var body:some View {
@@ -38,9 +45,9 @@ public struct WidgetStatusContent:View {
             footer
         }.foregroundColor(.primary)
     }
-    private func symbol(_ name:String,size:CGFloat)->some View {
+    private func symbol(_ name:String,size:CGFloat,metric:WidgetMetric?=nil)->some View {
         Image(systemName:widgetSymbol(name)).font(.system(size:size,weight:.semibold))
-            .foregroundColor(accent).frame(width:size+2).accessibilityHidden(true)
+            .foregroundColor(metric.map(tint) ?? accent).frame(width:size+2).accessibilityHidden(true)
     }
     var small:some View {
         VStack(alignment:.leading,spacing:4) {
@@ -62,9 +69,9 @@ public struct WidgetStatusContent:View {
             ForEach([WidgetMetric.cpuTemperature,.cpuUsage,.fan],id:\.rawValue) {kind in
                 VStack(alignment:.leading,spacing:4) {
                     HStack {
-                        symbol(kind == .fan ? "fanblades":(kind == .cpuUsage ? "cpu":"thermometer.medium"),size:12)
+                        symbol(kind == .fan ? "fanblades":(kind == .cpuUsage ? "cpu":"thermometer.medium"),size:12,metric:kind)
                         Text(t(title(kind))).font(.system(size:11));Spacer();metricLink(kind){Text(number(kind)+unit(kind)).font(.system(size:21,weight:.medium,design:.rounded)).appMonospacedDigit()}}
-                    WidgetTrend(points:data?.trends[kind.rawValue] ?? [],end:data?.date ?? date,upper:kind == .fan ? max(6000,data?.value(kind) ?? 0):(kind == .cpuUsage ? 100:130),color:accent).frame(height:29)
+                    WidgetTrend(points:data?.trends[kind.rawValue] ?? [],end:data?.date ?? date,upper:kind == .fan ? max(6000,data?.value(kind) ?? 0):(kind == .cpuUsage ? 100:130),color:tint(kind)).frame(height:29)
                 }
             }
             if let data {
@@ -83,11 +90,11 @@ public struct WidgetStatusContent:View {
         metricLink(kind) {
             VStack(alignment:.leading,spacing:5) {
                 HStack(spacing:4) {
-                    self.symbol(symbol,size:11)
+                    self.symbol(symbol,size:11,metric:kind)
                     Text(t(title)).font(.system(size:10,weight:.medium)).lineLimit(1).minimumScaleFactor(0.75)
                 }
                 Text(number(kind)+unit(kind)).font(.system(size:kind == .fan ? 19:23,weight:.medium,design:.rounded)).appMonospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
-                WidgetTrend(points:data?.trends[kind.rawValue] ?? [],end:data?.date ?? date,upper:kind == .fan ? max(6000,data?.value(kind) ?? 0):(kind == .cpuUsage ? 100:130),color:accent).frame(height:27)
+                WidgetTrend(points:data?.trends[kind.rawValue] ?? [],end:data?.date ?? date,upper:kind == .fan ? max(6000,data?.value(kind) ?? 0):(kind == .cpuUsage ? 100:130),color:tint(kind)).frame(height:27)
             }.frame(maxWidth:.infinity,alignment:.leading)
         }
     }
@@ -96,7 +103,10 @@ public struct WidgetStatusContent:View {
             if size != .small,let data {HStack {Text(t(data.mode)).lineLimit(1);Spacer(minLength:0);Text(t("睿频")+" · "+t(data.turbo)).lineLimit(1)}.font(.system(size:9))}
             HStack(spacing:3) {
                 Text(t(size == .small ? badge:"采样时间"))
-                if let snapshot {Text(snapshot.date,style:.relative).appMonospacedDigit()}
+                if let snapshot {
+                    if linksEnabled {Text(snapshot.date,style:.relative).appMonospacedDigit()}
+                    else {Text(snapshot.date,style:.time).appMonospacedDigit()}
+                }
             }.font(.system(size:8)).foregroundColor(.secondary).lineLimit(1)
             if state == .unavailable {Text(t("打开ShowMac开始监测")).font(.system(size:9)).foregroundColor(.secondary).lineLimit(2)}
         }
@@ -122,10 +132,14 @@ private struct WidgetTrend:View {
     }
     func paths(size:CGSize)->(Path,Path) {
         var line=Path(),area=Path(),previous:Int?,first:CGPoint?,last:CGPoint?
+        // When monitoring has just started, fill the sparkline from the
+        // first recorded point, retaining any gaps between sessions.
+        let duration=max(1,min(300,end.timeIntervalSince(points.first?.date ?? end)))
+        let start=end.addingTimeInterval(-duration)
         func close(){guard let first,let last else{return};area.addLine(to:CGPoint(x:last.x,y:size.height));area.addLine(to:CGPoint(x:first.x,y:size.height));area.closeSubpath()}
         for point in points {
             guard let value=point.value else{close();previous=nil;first=nil;continue}
-            let p=CGPoint(x:min(1,max(0,point.date.timeIntervalSince(end.addingTimeInterval(-300))/300))*size.width,y:size.height-min(1,max(0,value/max(1,upper)))*size.height)
+            let p=CGPoint(x:min(1,max(0,point.date.timeIntervalSince(start)/duration))*size.width,y:size.height-min(1,max(0,value/max(1,upper)))*size.height)
             if previous==point.segment {line.addLine(to:p);area.addLine(to:p)} else {close();line.move(to:p);area.move(to:p);first=p}
             previous=point.segment;last=p
         }

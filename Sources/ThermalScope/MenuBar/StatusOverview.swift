@@ -114,10 +114,11 @@ struct StatusOverview:View {
                 if let sample=readings.snapshot,sample.limited || (0...3).contains(sample.thermalState) {
                     Button {onNavigate("optimization")} label:{
                         HStack(spacing:6) {
-                            Circle().fill(sample.thermalState>=3 ? Color.red:(sample.needsStatusDetails ? Color.orange:Palette.violet.opacity(0.7))).frame(width:6,height:6)
+                            let tone=sample.thermalState>=3 ? Palette.criticalReading:(sample.needsStatusDetails ? Palette.warmReading:Palette.teal)
+                            AppGlyph(sample.needsStatusDetails ? "exclamationmark.triangle.fill":"waveform.path.ecg",tint:tone,size:19)
                             Text(sample.limited ? L("系统正在限制性能"):L("热压力")+" · "+L(sample.thermalTitle))
-                                .font(.system(size:11)).foregroundColor(sample.needsStatusDetails ? Color.orange:Palette.secondaryText).lineLimit(1)
-                        }.contentShape(Rectangle())
+                                .font(.system(size:12,weight:.medium)).foregroundColor(tone).lineLimit(1)
+                        }.padding(.horizontal,10).frame(height:27).appBackground(Palette.surface,in:Capsule()).contentShape(Capsule())
                     }.buttonStyle(.plain).help(L("性能诊断"))
                 }
                 Spacer(minLength:4)
@@ -152,7 +153,7 @@ struct StatusOverview:View {
             let stale=date.map{context.date.timeIntervalSince($0)>max(15,model.interval*3)} ?? false
             let description=date.map{L(stale ? "读数未更新":"采样时间")+" · "+DateFormatter.localizedString(from:$0,dateStyle:.none,timeStyle:.medium)} ?? L("正在读取…")
             Image(systemName:AppSymbols.resolve(stale ? "exclamationmark.circle":"waveform.path"))
-                .font(.system(size:11)).foregroundColor(stale ? Color.orange:Palette.secondaryText)
+                .font(.system(size:11)).foregroundColor(stale ? Palette.warmReading:Palette.secondaryText)
                 .accessibilityElement(children:.ignore).accessibilityLabel(description).help(description)
         }
     }

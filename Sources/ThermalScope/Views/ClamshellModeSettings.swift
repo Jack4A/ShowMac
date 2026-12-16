@@ -36,11 +36,6 @@ struct ClamshellModeSettings:View {
                         .help(L(mode.detail))
                 }
                 if mode.changing {ProgressView().appControlSize(.small)}
-                Toggle(L("合盖运行"),isOn:Binding(get:{mode.isEnabled},set:{mode.setEnabled($0)}))
-                    .labelsHidden().toggleStyle(.switch).accentColor(Palette.violet)
-                    .disabled(busy || mode.changing || !mode.canSetEnabled)
-                    .help(L(mode.explanation)+" "+L("开启期间阻止系统休眠，屏幕仍可熄灭。"))
-                    .accessibilityIdentifier("settingsClamshellMode")
                 Menu {
                     Picker(L("运行方式"),selection:Binding(get:{mode.activation},set:{mode.setActivation($0)})) {
                         ForEach(ClamshellActivation.allCases,id:\.self) {value in Text(L(value.title)).tag(value)}
@@ -56,6 +51,11 @@ struct ClamshellModeSettings:View {
                     .disabled(busy || mode.changing || mode.timed || !mode.canArmAutomatic)
                     .help(L("更多选项")).accessibilityLabel(L("合盖运行")+" · "+L("更多选项"))
                     .accessibilityIdentifier("clamshellMoreOptions")
+                Toggle(L("合盖运行"),isOn:Binding(get:{mode.isEnabled},set:{mode.setEnabled($0)}))
+                    .labelsHidden().toggleStyle(.switch).accentColor(Palette.violet)
+                    .disabled(busy || mode.changing || !mode.canSetEnabled)
+                    .help(L(mode.explanation)+" "+L("开启期间阻止系统休眠，屏幕仍可熄灭。"))
+                    .accessibilityIdentifier("settingsClamshellMode")
         }.help(L(mode.detail)).accessibilityValue(L(mode.detail))
     }
 }

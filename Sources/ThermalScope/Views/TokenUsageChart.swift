@@ -3,15 +3,17 @@ import ThermalCore
 
 /// Inspecting a bucket should only redraw the chart, not the report and agent list.
 struct TokenUsageChart:View {
+    @Environment(\.consoleLayout) private var layout
+    @Environment(\.usagePlotHeight) private var plotHeight
     private let buckets:[TokenUsageBucket]
     let period:ElectricityPeriod
     @State private var hovered:Date?
     @State private var pinned:Date?
     private var selection:Date? {hovered ?? pinned}
     private let compact:Bool
-    private var height:CGFloat {compact ? 82:136}
+    private var height:CGFloat {compact ? (layout.wide ? 106:82):plotHeight}
     static let inputColor=Palette.violet
-    static let outputColor=Palette.secondaryText
+    static let outputColor=Palette.teal
     static let otherColor=Palette.cool
 
     init(buckets:[TokenUsageBucket],period:ElectricityPeriod,now:Date=Date(),compact:Bool=false) {
@@ -61,7 +63,7 @@ struct TokenUsageChart:View {
                             Self.outputColor.frame(height:CGFloat(counts.output)*scale)
                             LinearGradient(gradient:Gradient(colors:[Self.inputColor,Self.inputColor.opacity(0.72)]),startPoint:.top,endPoint:.bottom)
                                 .frame(height:CGFloat(counts.input)*scale)
-                        }.frame(maxWidth:24).clipShape(RoundedRectangle(cornerRadius:4,style:.continuous))
+                        }.frame(maxWidth:layout.wide ? 36:24).clipShape(RoundedRectangle(cornerRadius:4,style:.continuous))
                             .opacity(selection==nil || selected ? 0.95:0.45)
                             .padding(.horizontal,compact ? 1.5:(period == .month ? 2:3))
                     }

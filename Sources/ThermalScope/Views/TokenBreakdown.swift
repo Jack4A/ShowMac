@@ -2,6 +2,8 @@ import SwiftUI
 import ThermalCore
 
 struct TokenBreakdown:View {
+    @Environment(\.consoleLayout) private var layout
+    private var numberWidth:CGFloat {layout.wide ? layout.width*0.15:86}
     let report:TokenUsageReport
     @Binding var provider:String
     @State private var agentSort=TokenAgentSort.total
@@ -27,7 +29,7 @@ struct TokenBreakdown:View {
             HStack(spacing:10) {
                 columnHeader(.name).frame(maxWidth:.infinity,alignment:.leading)
                 ForEach(columns,id:\.self) {sort in
-                    columnHeader(sort).frame(width:86,alignment:.trailing)
+                    columnHeader(sort).frame(width:numberWidth,alignment:.trailing)
                 }
             }.padding(.horizontal,6)
             Divider().opacity(0.5)
@@ -121,6 +123,6 @@ struct TokenBreakdown:View {
     }
     private func agentColumn(_ text:String,emphasis:Bool=false)->some View {
         Text(text).fontWeight(emphasis ? .semibold:.regular).lineLimit(1).minimumScaleFactor(0.8)
-            .frame(width:86,alignment:.trailing).foregroundColor(emphasis ? Palette.primaryText:Palette.secondaryText)
+            .frame(width:numberWidth,alignment:.trailing).foregroundColor(emphasis ? Palette.primaryText:Palette.secondaryText)
     }
 }

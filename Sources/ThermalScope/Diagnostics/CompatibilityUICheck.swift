@@ -78,14 +78,18 @@ import ThermalCore
             model.statusPanel=StatusPanelConfiguration()
             model.applyMenuPreset(0)
             var evidence:[String:RenderEvidence]=[:]
+            // Keep the sustained-load fixture for regression tests. The public
+            // gallery uses a separate, everyday example with the same native views.
+            let gallery=ProcessInfo.processInfo.environment["THERMALSCOPE_GALLERY"]=="1"
+            let load:[Double]=[18,22,21,28,36,31,26,23,27,35,39,32,28,30,26,27,36,47,40,33,29,24,31,34,28]
             for index in 0..<25 {
-                let temperature=Double([56,58,61,60,64,67,64,63,60,59,61,65,72,75,71,69,71,76,81,85,82,79,81,83,84][index])
+                let temperature=Double([56,58,61,60,64,67,64,63,60,59,61,65,72,75,71,69,71,76,81,85,82,79,81,83,84][index])-(gallery ? Double(max(0,index-7))*1.25:0)
                 let watts=Double([18,21,24,30,32,27,26,25,20,22,24,30,43,39,34,36,38,51,52,45,46,51,49,44,47][index])
                 let probes=[HardwareSensorReading(key:"PSTR",label:"PSTR",kind:.power,value:watts),
                             HardwareSensorReading(key:"PG0R",label:"PG0R",kind:.power,value:watts*0.2),
                             HardwareSensorReading(key:"VD0R",label:"VD0R",kind:.voltage,value:20.3),
                             HardwareSensorReading(key:"ID0R",label:"ID0R",kind:.current,value:2.12)]
-                let sample=Snapshot(date:end.addingTimeInterval(Double(index-24)*5),cpuUsage:index>15 ? 95:Double(index*4),sensors:[SensorReading(key:"TC0P",label:"CPU",celsius:temperature),SensorReading(key:"TG0P",label:"GPU",celsius:index==24 ? 50:Double(41+index/3)+2*sin(Double(index)*0.8)),SensorReading(key:"TH0x",label:"Storage",celsius:Double(35+index/8))],fans:[FanReading(id:0,rpm:Double(1100+index*16+index%5*4),minimum:1000,maximum:6000,manual:false,controllable:true)],speedLimit:100,schedulerLimit:100,availableCPUs:8,totalCPUs:8,thermalState:0,thermalWarning:nil,turbo:.unsupported,acPower:true,lowPower:false,smcAvailable:true,memoryPressure:.normal,additionalSensors:probes)
+                let sample=Snapshot(date:end.addingTimeInterval(Double(index-24)*5),cpuUsage:gallery ? load[index]:(index>15 ? 95:Double(index*4)),sensors:[SensorReading(key:"TC0P",label:"CPU",celsius:temperature),SensorReading(key:"TG0P",label:"GPU",celsius:index==24 ? 50:Double(41+index/3)+2*sin(Double(index)*0.8)),SensorReading(key:"TH0x",label:"Storage",celsius:Double(35+index/8))],fans:[FanReading(id:0,rpm:Double(1100+index*16+index%5*4),minimum:1000,maximum:6000,manual:false,controllable:true)],speedLimit:100,schedulerLimit:100,availableCPUs:8,totalCPUs:8,thermalState:0,thermalWarning:nil,turbo:.unsupported,acPower:true,lowPower:false,smcAvailable:true,memoryPressure:.normal,additionalSensors:probes)
                 let network=NetworkSpeed(
                     download:Double([3,5,2,8,6,9,4,7,5,10,6,4,8][index%13])*1_550_000,
                     upload:Double([6,3,4,7,2,5,3,8,7,4,5][index%11])*96_000)
@@ -153,12 +157,18 @@ import ThermalCore
             let downloads=try StorageScanner.scan(workspace,home:workspace)
             guard downloads.items.filter(\.selectable).count==6,downloads.items.first?.directory==true else {throw ScopeError.message("Storage selection fixture failed")}
             var count=0
+            let fullscreen=CGSize(width:1728,height:1060)
             for theme in ["light","dark"] {
                 model.theme=theme
                 for page in [ConsolePage.metrics,.thermal,.sensors,.optimization,.electricity] {
                     model.tab=0;model.navigation.metric=nil;model.navigation.page=page
                     evidence[theme+"-"+page.rawValue]=try render(ConsoleShell(model:model),name:theme+"-"+page.rawValue,size:CGSize(width:1000,height:760))
+                    _=try render(ConsoleShell(model:model),name:theme+"-"+page.rawValue+"-full",size:fullscreen);count+=1
                     count+=1
+                    if page == .metrics {
+                        _=try render(ConsoleShell(model:model),name:theme+"-metrics-laptop",size:CGSize(width:1440,height:900));count+=1
+                        _=try render(ConsoleShell(model:model),name:theme+"-metrics-ultrawide",size:CGSize(width:2560,height:1080));count+=1
+                    }
                     if page == .sensors || page == .thermal {
                         _=try render(ConsoleShell(model:model),name:theme+"-"+page.rawValue+"-compact",size:ConsoleShell.minimumWindowSize);count+=1
                     }
@@ -172,6 +182,7 @@ import ThermalCore
                 for (index,tab) in DeviceTab.allCases.enumerated() {
                     model.device.tab=tab
                     _=try render(ConsoleShell(model:model),name:theme+"-device-"+String(index),size:ConsoleShell.minimumWindowSize);count+=1
+                    if index==0 {_=try render(ConsoleShell(model:model),name:theme+"-device-full",size:fullscreen);count+=1}
                 }
                 _=try render(LiveDashboard(model:model),name:theme+"-dashboard-popover",size:CGSize(width:1120,height:810));count+=1
                 _=try render(LiveDashboard(model:model),name:theme+"-dashboard-compact-popover",size:ConsoleShell.minimumWindowSize);count+=1
@@ -190,6 +201,7 @@ import ThermalCore
                 care.screen = .home;care.previewReport(CareReport())
                 _=try render(ConsoleShell(model:model),name:theme+"-care",size:ConsoleShell.minimumWindowSize);count+=1
                 _=try render(ConsoleShell(model:model),name:theme+"-care-wide",size:CGSize(width:1280,height:860));count+=1
+                _=try render(ConsoleShell(model:model),name:theme+"-care-full",size:fullscreen);count+=1
                 var sampleReport=CareReport()
                 sampleReport.finished=Set(CareModule.allCases)
                 sampleReport.entries=[
@@ -219,6 +231,7 @@ import ThermalCore
                 model.space.reset();model.navigation.page = .space
                 _=try render(ConsoleShell(model:model),name:theme+"-space-start",size:ConsoleShell.minimumWindowSize);count+=1
                 _=try render(ConsoleShell(model:model),name:theme+"-space-wide",size:CGSize(width:1280,height:860));count+=1
+                _=try render(ConsoleShell(model:model),name:theme+"-space-start-full",size:fullscreen);count+=1
                 let scan=ScanStage(title:L("正在扫描"),symbol:"folder",detail:String(format:L("已扫描 %@ 个文件"),"12,824"),
                                    count:12824,cancel:{},subject:.storage)
                 _=try render(scan.preferredColorScheme(model.colorScheme),name:theme+"-scan-popover",size:CGSize(width:656,height:510));count+=1
@@ -234,6 +247,7 @@ import ThermalCore
                 _=try render(ConsoleShell(model:model),name:theme+"-space-folder",size:CGSize(width:1060,height:844));count+=1
                 model.space.selection=Set(downloads.items.prefix(2).map(\.path))
                 _=try render(ConsoleShell(model:model),name:theme+"-space-selection",size:ConsoleShell.minimumWindowSize);count+=1
+                _=try render(ConsoleShell(model:model),name:theme+"-space-selection-full",size:fullscreen);count+=1
                 model.space.requestTrash(downloads.items[1])
                 guard model.space.review?.entries.count==1,model.space.review?.folders==0 else{throw ScopeError.message("Single delete included other selected rows")}
                 model.space.review=nil
@@ -254,6 +268,9 @@ import ThermalCore
                 model.navigation.energySelection=UsageSelection()
                 model.navigation.page = .metrics
                 _=try render(ConsoleShell(model:model),name:theme+"-metrics-compact",size:ConsoleShell.minimumWindowSize);count+=1
+                model.sidebarCollapsed=true
+                _=try render(ConsoleShell(model:model),name:theme+"-metrics-collapsed",size:ConsoleShell.minimumWindowSize);count+=1
+                model.sidebarCollapsed=false
                 model.navigation.go(.temperature)
                 guard model.navigation.showTemperatureTrend else {throw ScopeError.message("Temperature shortcut left the chart collapsed")}
                 _=try render(ConsoleShell(model:model),name:theme+"-metrics-trend",size:CGSize(width:1000,height:960));count+=1
@@ -279,7 +296,8 @@ import ThermalCore
                 model.navigation.showTokens(period:.month)
                 evidence[theme+"-tokens"]=try render(ConsoleShell(model:model),name:theme+"-tokens",size:CGSize(width:1000,height:840));count+=1
                 _=try render(ConsoleShell(model:model),name:theme+"-tokens-compact",size:ConsoleShell.minimumWindowSize);count+=1
-                _=try render(ConsoleShell(model:model),name:theme+"-tokens-detail",size:CGSize(width:1080,height:930));count+=1
+                _=try render(ConsoleShell(model:model),name:theme+"-tokens-detail",size:CGSize(width:1080,height:gallery ? 1040:930));count+=1
+                _=try render(ConsoleShell(model:model),name:theme+"-tokens-full",size:fullscreen);count+=1
                 model.navigation.showTokens(period:.day,provider:"codex")
                 _=try render(ConsoleShell(model:model),name:theme+"-tokens-day",size:ConsoleShell.minimumWindowSize);count+=1
                 model.navigation.showTokens(period:.week)
@@ -307,7 +325,25 @@ import ThermalCore
                 _=try render(ConsoleShell(model:model),name:theme+"-network-upload",size:ConsoleShell.minimumWindowSize);count+=1
                 model.tab=1
                 evidence[theme+"-settings"]=try render(ConsoleShell(model:model),name:theme+"-settings",size:CGSize(width:1000,height:760));count+=1
+                for (suffix,dimensions) in [("-compact",ConsoleShell.minimumWindowSize),("-laptop",CGSize(width:1440,height:900)),("-full",fullscreen)] {
+                    _=try render(ConsoleShell(model:model),name:theme+"-settings"+suffix,size:dimensions);count+=1
+                }
+                model.sidebarCollapsed=true
+                _=try render(ConsoleShell(model:model),name:theme+"-settings-collapsed",size:ConsoleShell.minimumWindowSize);count+=1
+                model.sidebarCollapsed=false
                 let previousComponents=model.menuComposition
+                model.navigation.preferencesSection = .display
+                for (suffix,dimensions) in [("",ConsoleShell.minimumWindowSize),("-regular",CGSize(width:1080,height:820)),
+                                            ("-laptop",CGSize(width:1440,height:900)),("-full",fullscreen)] {
+                    // Exercise the narrowest editor column with a populated menu and stacked rates.
+                    if suffix=="-laptop" || suffix=="-full" {
+                        let metrics:[MenuMetric]=[.cpu,.temperature,.gpu,.fan,.tokens,.tokenQuota,.network]
+                        model.menuComposition=metrics.map{MenuBarComponent.template(metric:$0,style:$0.defaultTileStyle)}
+                    }
+                    _=try render(ConsoleShell(model:model),name:theme+"-display"+suffix,size:dimensions);count+=1
+                    model.menuComposition=previousComponents
+                }
+                model.navigation.preferencesSection = .general
                 model.pinCombinedNetwork()
                 let menuImage=MenuBarAppearanceRenderer.image(tiles:MenuBarAppearanceRenderer.tiles(model:model),ending:end,spacing:18,graphWidth:44,background:false,appearance:NSAppearance(named:theme=="dark" ? .darkAqua:.aqua))
                 _=try render(Image(nsImage:menuImage).fixedSize().padding(.horizontal,16).padding(.vertical,6).background(Palette.surface).preferredColorScheme(model.colorScheme),name:theme+"-network-menu-popover",size:CGSize(width:menuImage.size.width+32,height:34));count+=1
@@ -425,13 +461,31 @@ import ThermalCore
         guard StatusTokenContent(model:model)?.usage==nil,StatusTokenContent(model:model)?.allowance != nil,
               occupied(TokenOverviewCard(model:model)) else{throw ScopeError.message("Allowance-only overview was hidden")}
         model.tokens.setPreviewQuotas([])
+        // The initial CPU load may still be pending, and a GPU sensor must
+        // never replace the missing CPU reading in the middle tile.
+        let gpuOnly=Snapshot(date:end.addingTimeInterval(3),cpuUsage:nil,
+                             sensors:[SensorReading(key:"TG0P",label:"GPU",celsius:48)],fans:[],
+                             speedLimit:100,schedulerLimit:100,availableCPUs:8,totalCPUs:8,
+                             thermalState:0,thermalWarning:nil,turbo:.unsupported,acPower:true,
+                             lowPower:false,smcAvailable:true)
+        model.readings.update(gpuOnly,publish:false)
+        model.metricHistory.record(gpuOnly,telemetry:nil,publish:false)
+        guard model.readings.value(.cpuTemperature)==nil,model.readings.value(.gpuTemperature)==48,
+              occupied(MonitorThermalControls(model:model,readings:model.readings,expanded:.constant(false))) else {
+            throw ScopeError.message("A GPU-only snapshot lost its temperature controls or reported a CPU value")
+        }
+        for theme in ["light","dark"] {
+            model.theme=theme
+            _=try render(ConsoleShell(model:model),name:theme+"-metrics-gpu-only",size:ConsoleShell.minimumWindowSize);count+=1
+        }
         update(1,limit:nil,thermal:0)
         let height=100+StatusCardLayout.height(count:2)
         let popup=StatusOverview(model:model,height:height,onNavigate:{_ in},onSettings:{},onActions:{},onResize:{_ in})
         guard popup.visibleCards == [.metric(.cpuUsage),.metric(.memory)],model.statusPanel.cards==configured,
               StatusTokenContent(model:model)==nil,!occupied(TokenOverviewCard(model:model)),!occupied(AgentQuotaPanel(model:model)),
               !occupied(NetworkOverview(readings:model.readings,history:model.metricHistory,onOpen:{_ in})),
-              !occupied(ThermalOverview(model:model,readings:model.readings,showTrend:.constant(false),onOpen:{_ in})),
+              !occupied(ThermalOverview(model:model,readings:model.readings,onOpen:{_ in})),
+              !occupied(MonitorThermalControls(model:model,readings:model.readings,expanded:.constant(false))),
               !occupied(recommendations()),!occupied(LiveThermalDetails(readings:model.readings)) else {
             throw ScopeError.message("Empty panels took space, a real zero disappeared or card settings changed")
         }
@@ -508,20 +562,50 @@ import ThermalCore
         var sidebarWidth:Double?,sidebarHeight:Double?,sidebarTop:Double?,settingsTop:Double?,selected:[Int]?,background:[Int]?,contentTop:[Int]?
         if let sidebar=descendants(host).compactMap({$0 as? SidebarScrollView}).first,let table=sidebar.documentView as? NSTableView,let row=table.rowView(atRow:table.selectedRow,makeIfNecessary:true) {
             if ConsolePage.diagnosticPages.contains(where:{name.hasSuffix("-"+$0.rawValue)}) {
-                guard table.selectedRow==table.numberOfRows-2,table.numberOfRows==14 else {
-                    throw ScopeError.message("Expected a single selected Diagnostics row above Settings: "+name)
+                guard table.selectedRow==table.numberOfRows-3,
+                      (table.view(atColumn:0,row:table.selectedRow,makeIfNecessary:true) as? NSTableCellView)?.textField?.stringValue==L("诊断与记录") else {
+                    throw ScopeError.message("Expected one Diagnostics destination in System tools: "+name)
                 }
             }
+            if name.contains("-display") {
+                guard table.selectedRow==1,
+                      (table.view(atColumn:0,row:1,makeIfNecessary:true) as? NSTableCellView)?.textField?.stringValue==L(PreferencesSection.display.title) else {
+                    throw ScopeError.message("Expected shared Menu Bar & Widgets destination below monitoring: "+name)
+                }
+            }
+            let collapsed=name.hasSuffix("-collapsed")
+            if collapsed {
+                let cells=(0..<table.numberOfRows).compactMap{table.view(atColumn:0,row:$0,makeIfNecessary:true) as? NSTableCellView}
+                guard cells.count==11,cells.allSatisfy({cell in
+                    guard let label=cell.textField,let icon=cell.imageView else{return false}
+                    return label.isHidden && cell.accessibilityLabel()==label.stringValue &&
+                        cell.toolTip==label.stringValue && abs(icon.convert(icon.bounds,to:sidebar).midX-sidebar.bounds.midX)<=1
+                }) else {throw ScopeError.message("Collapsed navigation lost a label or icon: "+name)}
+            }
             if name.hasSuffix("-metrics") {
+                let headings=(0..<table.numberOfRows).compactMap {index -> String? in
+                    guard let cell=table.view(atColumn:0,row:index,makeIfNecessary:true),!(cell is NSTableCellView) else{return nil}
+                    return descendants(cell).compactMap{($0 as? NSTextField)?.stringValue}.first
+                }
+                guard headings==[L("用量"),L("硬件"),L("系统工具")] else {
+                    throw ScopeError.message("Missing navigation groups: "+name)
+                }
                 let icons=try (0..<table.numberOfRows).compactMap {index -> NSImage? in
                     guard let cell=table.view(atColumn:0,row:index,makeIfNecessary:true) as? NSTableCellView else{return nil}
+                    let fields=descendants(cell).compactMap{$0 as? NSTextField}.filter{!$0.isHidden && !$0.stringValue.isEmpty}
+                    guard fields.count==1,fields.first === cell.textField,
+                          fields.first?.accessibilityRole() == .staticText,
+                          cell.accessibilityChildren()?.count==1 else {
+                        throw ScopeError.message("Expected title only in the sidebar: "+name+" row \(index)")
+                    }
                     let tint=Palette.navigationIcon(dark:name.hasPrefix("dark"),selected:index==table.selectedRow)
-                    guard let view=cell.imageView,view.bounds.size==NSSize(width:26,height:26),view.contentTintColor==tint else {
+                    guard let view=cell.imageView,view.bounds.size==NSSize(width:26,height:26),view.contentTintColor==tint,
+                          (view.layer?.backgroundColor?.alpha ?? 0)==0 else {
                         throw ScopeError.message("Navigation icon size or tint drift: "+name+" row \(index)")
                     }
                     return view.image
                 }
-                guard icons.count==10,icons.allSatisfy({$0.isValid && $0.isTemplate && $0.size.width>0 && $0.size.height>0}),
+                guard icons.count==11,icons.allSatisfy({$0.isValid && $0.isTemplate && $0.size.width>0 && $0.size.height>0}),
                       Set(icons.map{ObjectIdentifier($0)}).count==icons.count else {
                     throw ScopeError.message("Missing or repeated navigation artwork: "+name)
                 }
@@ -529,7 +613,11 @@ import ThermalCore
             sidebarWidth=sidebar.bounds.width
             sidebarHeight=sidebar.bounds.height
             sidebarTop=sidebar.convert(.zero,to:host).y
-            let settings=table.convert(table.rect(ofRow:table.numberOfRows-1),to:host)
+            let footer=table.rect(ofRow:table.numberOfRows-1)
+            guard abs(footer.maxY-sidebar.contentView.bounds.height)<=1 else {
+                throw ScopeError.message("Settings row not pinned: "+name+" \(footer.maxY) vs \(sidebar.contentView.bounds.height)")
+            }
+            let settings=table.convert(footer,to:host)
             guard settings.minY >= host.bounds.minY-1,settings.maxY <= host.bounds.maxY+1 else {
                 throw ScopeError.message("Settings row clipped: "+name)
             }
@@ -551,14 +639,25 @@ import ThermalCore
                     }
                 }
             }
-            selected=color(row.convert(CGPoint(x:row.bounds.maxX-24,y:row.bounds.midY),to:host))
+            // The leading gutter stays clear of both the icon and localized titles.
+            selected=color(row.convert(CGPoint(x:row.bounds.minX+(collapsed ? 22:16),y:row.bounds.midY),to:host))
             background=color(sidebar.convert(CGPoint(x:sidebar.bounds.maxX-5,y:sidebar.bounds.height*0.4),to:host))
             contentTop=color(CGPoint(x:sidebar.bounds.width+28,y:host.isFlipped ? 6:size.height-6))
-            let expected=name.hasPrefix("dark") ? [76,69,80,255]:[255,255,255,255]
+            let expected=name.hasPrefix("dark") ? [57,57,64,255]:[231,231,235,255]
             guard let selected,zip(selected,expected).allSatisfy({abs($0-$1)<=3}) else {throw ScopeError.message("Selection color drift: "+name+" "+String(describing:selected))}
-            let expectedTop=name.hasPrefix("dark") ? [25,24,30,255]:[244,245,247,255]
+            let expectedTop=name.hasPrefix("dark") ? [25,25,31,255]:[240,241,244,255]
             guard let contentTop,zip(contentTop,expectedTop).allSatisfy({abs($0-$1)<=3}) else {throw ScopeError.message("Content background does not reach titlebar: "+name+" "+String(describing:contentTop))}
-            guard abs(sidebar.bounds.width-ConsoleSidebar.width)<=1 else {
+            // Sample the clear space inside the middle tile, away from its
+            // number, title and thermometer. A bare label on the canvas fails.
+            if ["-metrics-compact","-metrics-sparse","-metrics-gpu-only"].contains(where:name.hasSuffix) {
+                let x=(size.width+sidebar.bounds.width)/2
+                let y:CGFloat=124
+                guard let surface=color(CGPoint(x:x,y:host.isFlipped ? y:size.height-y)),
+                      zip(surface,expectedTop).contains(where:{abs($0-$1)>5}) else {
+                    throw ScopeError.message("CPU temperature card lost its surface: "+name)
+                }
+            }
+            guard abs(sidebar.bounds.width-(collapsed ? ConsoleSidebar.collapsedWidth:ConsoleSidebar.width))<=1 else {
                 throw ScopeError.message("Sidebar width drift: "+name+" \(sidebar.bounds.width)")
             }
         }

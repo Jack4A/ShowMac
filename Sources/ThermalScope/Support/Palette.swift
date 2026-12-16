@@ -2,49 +2,49 @@ import AppKit
 import SwiftUI
 
 enum Palette {
-    // Silver surfaces in light mode reserve plum for selection, controls and data.
-    private static func adaptive(_ light:(CGFloat,CGFloat,CGFloat),_ dark:(CGFloat,CGFloat,CGFloat))->Color {
+    private static func adaptive(_ light:UInt32,_ dark:UInt32)->Color {
         Color(NSColor(name:nil,dynamicProvider:{appearance in
-            let rgb=appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ? dark:light
-            return NSColor(srgbRed:rgb.0,green:rgb.1,blue:rgb.2,alpha:1)
+            native(appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ? dark:light)
         }))
     }
-    // Readable strokes and links need a lighter plum than selected control fills in dark mode.
-    static let violet=adaptive((0.416,0.303,0.731),(0.745,0.677,0.984))
+    // Surfaces are neutral. Reserve color for actions, series and warning levels.
+    static let accent=adaptive(0xA52A78,0xFF9BD5)
+    // Existing controls refer to the historical name of the accent.
+    static let violet=accent
+    static let primaryAction=adaptive(0xB32580,0xB32980)
     static let action=Color.accentColor
     static let windowBackground=NSColor(name:nil,dynamicProvider:{appearance in
-        appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ? native(0x19181E):native(0xF4F5F7)
+        appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ? native(0x19191F):native(0xF0F1F4)
     })
     static let canvas=Color(windowBackground)
-    static let primaryText=adaptive((0.141,0.141,0.149),(0.922,0.918,0.941))
-    static let sidebarEdge=adaptive((0.835,0.847,0.886),(0.259,0.251,0.302))
-    static let surface=adaptive((1,1,1),(0.159,0.152,0.188))
-    static let inset=adaptive((0.925,0.937,0.953),(0.110,0.104,0.130))
-    static let selection=adaptive((0.933,0.906,0.969),(0.231,0.200,0.294))
-    static let controlBackground=canvas
-    static let controlHover=adaptive((0.925,0.898,0.957),(0.231,0.192,0.282))
+    static let primaryText=adaptive(0x212127,0xF6F6F8)
+    static let secondaryText=adaptive(0x595A65,0xBDBDC8)
+    static let sidebarEdge=adaptive(0xDCDCE1,0x41414B)
+    static let surface=adaptive(0xFFFFFF,0x26262E)
+    static let inset=adaptive(0xECECF0,0x1F1F26)
+    static let segment=adaptive(0xFFFFFF,0x484851)
+    static let selection=adaptive(0xF7E6F0,0x493044)
+    static let controlBackground=inset
+    static let controlHover=adaptive(0xE5E5EB,0x3B3B46)
     static let controlBorder=border
-    static let border=adaptive((0.851,0.871,0.906),(0.231,0.212,0.271))
-    static let highlight=adaptive((1,1,1),(0.24,0.23,0.32))
-    static let warmReading=adaptive((0.66,0.31,0.025),(1,0.70,0.40))
-    static let criticalReading=adaptive((0.74,0.16,0.22),(1,0.53,0.57))
-    static let teal=adaptive((0.100,0.535,0.536),(0.332,0.806,0.752))
-    static let rose=adaptive((0.674,0.282,0.479),(0.938,0.627,0.755))
-    static let cool=adaptive((0.229,0.457,0.671),(0.532,0.746,0.940))
-    static let secondaryText=Color(NSColor(name:nil,dynamicProvider:{appearance in
-        appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ? native(0xAEAAB9):native(0x5D6470)
-    }))
+    static let border=adaptive(0xD7D7DE,0x484852)
+    static let highlight=adaptive(0xFFFFFF,0x393940)
+    static let warmReading=adaptive(0xA24900,0xFFC280)
+    static let criticalReading=adaptive(0xB42338,0xFF98A1)
+    static let teal=adaptive(0x00776C,0x60E0CB)
+    static let rose=adaptive(0x934567,0xF2B3CC)
+    static let cool=adaptive(0x1967B9,0x7ACBFF)
     static let base=Color(.windowBackgroundColor)
     // Mode series keep distinct, related colors and their existing text labels.
     static func mode(_ name:String)->Color {
         switch name.components(separatedBy:" · ").first ?? name {
-        case "系统自动":return violet
-        case "均衡":return adaptive((0.365,0.388,0.569),(0.654,0.686,0.839))
+        case "系统自动":return accent
+        case "均衡":return adaptive(0x536195,0xA7AFD6)
         case "性能","散热优先":return cool
-        case "节能":return adaptive((0.384,0.502,0.451),(0.635,0.769,0.686))
+        case "节能":return adaptive(0x48745D,0xA2C4AF)
         case "静音","安静优先":return teal
-        case "手动转速","指定转速":return adaptive((0.39,0.43,0.54),(0.64,0.69,0.80))
-        case "自定义曲线","自定义":return adaptive((0.529,0.384,0.616),(0.772,0.659,0.851))
+        case "手动转速","指定转速":return adaptive(0x596881,0xA3B0CC)
+        case "自定义曲线","自定义":return adaptive(0x735498,0xC5A8D9)
         case "独立风扇策略":return cool
         default:return .secondary
         }
@@ -53,12 +53,10 @@ enum Palette {
         NSColor(srgbRed:Double((hex>>16)&255)/255,green:Double((hex>>8)&255)/255,blue:Double(hex&255)/255,alpha:1)
     }
     static func navigationIcon(dark:Bool,selected:Bool)->NSColor {
-        native(selected ? (dark ? 0xBEADFB:0x6A4DBA):(dark ? 0xB4B1C1:0x71788C))
+        selected ? navigationText(dark:dark,selected:true):native(dark ? 0xBDBDC9:0x61616D)
     }
     static func navigationText(dark:Bool,selected:Bool)->NSColor {
-        native(selected ? (dark ? 0xF0EDF7:0x513A97):(dark ? 0xCAC5D1:0x56606E))
+        native(selected ? (dark ? 0xF9F9FC:0x202027):(dark ? 0xDFDFE5:0x3E3E48))
     }
-    static func navigationSelection(dark:Bool)->NSColor {native(dark ? 0x4C4550:0xFFFFFF)}
-    static func navigationSelectionTop(dark:Bool)->NSColor {native(dark ? 0x544D58:0xFFFFFF)}
-    static func navigationSelectionBottom(dark:Bool)->NSColor {native(dark ? 0x443D48:0xFFFFFF)}
+    static func navigationSelection(dark:Bool)->NSColor {native(dark ? 0x393940:0xE7E7EB)}
 }
