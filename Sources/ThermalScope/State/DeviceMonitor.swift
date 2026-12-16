@@ -166,7 +166,10 @@ struct DeviceDisk:Identifiable {
             charge.record(65+20*sin(Double(i)/38),at:date.addingTimeInterval(Double(i-288)*300))
         }
         sample=history.last!;wifi = -60
-        latency=(0..<42).map{$0==16 ? nil:Double($0%5+8)}
+        latency=(0..<42).map { (index:Int) -> Double? in
+            if index==16 {return nil}
+            return Double(index%5+8)
+        }
         disks=[DeviceDisk(url:URL(fileURLWithPath:"/"),name:"Macintosh HD",total:1_000_000_000_000,available:364_000_000_000,removable:false)]
     }
 }

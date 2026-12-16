@@ -49,9 +49,14 @@ struct MonitorCanvas:View {
 /// A separate background keeps glass away from text, focus rings and drag targets.
 struct GlassPanelBackdrop:View {
     let radius:CGFloat
-    var tint:Color = Palette.violet
+    let tint:Color
     private var glass=GlassPreference()
     @Environment(\.colorScheme) private var scheme
+
+    init(radius:CGFloat,tint:Color=Palette.violet) {
+        self.radius=radius
+        self.tint=tint
+    }
 
     @ViewBuilder var body:some View {
         let shape=RoundedRectangle(cornerRadius:radius,style:.continuous)

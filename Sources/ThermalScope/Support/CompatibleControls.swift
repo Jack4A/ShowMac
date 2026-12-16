@@ -24,11 +24,18 @@ struct GlassControls:ViewModifier {
 
 /// Keep standard controls neutral and tint only active or primary actions.
 struct GlassCapsule:ViewModifier {
-    var tint:Color?=nil
-    var interactive=true
-    var active=false
+    let tint:Color?
+    let interactive:Bool
+    let active:Bool
     private var glass=GlassPreference()
     @Environment(\.isEnabled) private var enabled
+
+    init(tint:Color?=nil,interactive:Bool=true,active:Bool=false) {
+        self.tint=tint
+        self.interactive=interactive
+        self.active=active
+    }
+
     @ViewBuilder func body(content:Content)->some View {
         if #available(macOS 26,*),glass.enabled {
             let fill=tint ?? (active ? Palette.violet.opacity(0.12):Color.primary.opacity(0.045))
