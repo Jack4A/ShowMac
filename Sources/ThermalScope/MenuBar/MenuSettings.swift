@@ -35,7 +35,7 @@ struct DisplaySettingsPage:View {
     private var split:Bool {layout.supportsColumns}
     // Leave enough room for both the font picker and the labeled sliders.
     private var expandedEditor:Bool {
-        split && layout.size.height>=900 && layout.width-layout.gap-previewWidth>=620
+        split && layout.size.height>=850 && layout.width-layout.gap-previewWidth>=565
     }
     private var previewWidth:CGFloat {
         guard split else{return layout.width}
@@ -113,7 +113,7 @@ struct DisplaySettingsPage:View {
             if expandedEditor {
                 Text(L("字体与间距")).font(AppTypography.section).accessibilityAddTraits(.isHeader)
                 HStack(alignment:.top,spacing:16) {
-                    MenuFontControls(model:model).frame(width:258)
+                    MenuFontControls(model:model).frame(width:232)
                     Divider().opacity(0.5)
                     MenuAppearanceControls(model:model)
                 }

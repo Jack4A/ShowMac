@@ -44,8 +44,9 @@ struct WidgetSettings:View {
         let sample=snapshot
         VStack(alignment:.leading,spacing:18) {
             if showsGuide {
-                // Two columns of full-size widgets need 364 + 20 + 364, plus panel insets.
-                let gallery=width>=788
+                // Preserve the native widget proportions and keep the captions at reading size.
+                let scale=min(1,(width-40-20)/(364*2))
+                let gallery=scale>=0.70
                 HStack {
                     title
                     Spacer()
@@ -54,10 +55,10 @@ struct WidgetSettings:View {
                 if gallery {
                     HStack(spacing:20) {
                         VStack(spacing:16) {
-                            labeledPreview(.small,sample:sample)
-                            labeledPreview(.medium,sample:sample)
+                            labeledPreview(.small,sample:sample,scale:scale)
+                            labeledPreview(.medium,sample:sample,scale:scale)
                         }
-                        labeledPreview(.large,sample:sample)
+                        labeledPreview(.large,sample:sample,scale:scale)
                     }.frame(maxWidth:.infinity)
                 } else {
                     preview(size,sample:sample).frame(maxWidth:.infinity).padding(.vertical,14)
@@ -100,9 +101,11 @@ struct WidgetSettings:View {
         }
     }
 
-    private func labeledPreview(_ card:WidgetCardSize,sample:WidgetSnapshot?)->some View {
+    private func labeledPreview(_ card:WidgetCardSize,sample:WidgetSnapshot?,scale:CGFloat)->some View {
         VStack(spacing:7) {
             preview(card,sample:sample)
+                .scaleEffect(scale)
+                .frame(width:(card == .small ? 170:364)*scale,height:(card == .large ? 382:170)*scale)
             Text(card.previewTitle)
                 .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
         }

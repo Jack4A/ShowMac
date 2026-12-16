@@ -169,7 +169,7 @@ private struct ThemeThumbnail:View {
             let inset=height*0.08
             let surface=Color(Palette.native(dark ? 0x34343F:0xFFFFFF))
             let ink=Color(Palette.native(dark ? 0xD0D0DB:0x62626C))
-            let accent=Color(Palette.native(dark ? 0xFF9BD5:0xA52A78))
+            let accent=Color(Palette.native(dark ? 0xB4CBE6:0x435B78))
             HStack(spacing:0) {
                 VStack(alignment:.leading,spacing:height*0.075) {
                     HStack(spacing:height*0.025) {

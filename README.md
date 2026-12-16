@@ -192,7 +192,7 @@ On **Intel Macs**, **Settings → Monitoring & power → Turbo Boost** controls 
 
 Under **Settings → Appearance & language**, click the preview for **Follow system**, **Light** or **Dark**. **Interface language** offers English, Simplified/Traditional Chinese, Japanese, Korean, German, French and Spanish. The app defaults to following the system language; some other locales use explicit English fallbacks.
 
-ShowMac uses teal for energy, blue for temperature and fans, and rose for tokens and CPU load on the dashboard and menu bar popover. Warnings appear in orange or red. On macOS 26 and later, the sidebar, dashboard summaries, popover cards and toolbar controls use native Liquid Glass unless Reduce Transparency or Increase Contrast is enabled.
+ShowMac uses teal for energy, blue for temperature and fans, and slate for tokens and CPU load on the dashboard and menu bar popover. Warnings appear in orange or red. On macOS 26 and later, the sidebar, dashboard summaries, popover cards and toolbar controls use native Liquid Glass unless Reduce Transparency or Increase Contrast is enabled.
 
 Selection menus and segmented controls use neutral highlights in both appearances, including fan presets, chart options, font, icon and color choices, and the popover time range. Use arrow keys and Return in an open selection menu; Escape cancels without closing the main popover. Custom colors and image selection still use the system panels.
 

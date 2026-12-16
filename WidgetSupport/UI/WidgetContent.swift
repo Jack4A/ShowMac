@@ -26,7 +26,7 @@ public struct WidgetStatusContent:View {
     var language:String {snapshot?.language ?? "system"}
     @Environment(\.colorScheme) private var scheme
     var accent:Color {
-        scheme == .dark ? Color(red:1,green:0.608,blue:0.835):Color(red:0.647,green:0.165,blue:0.471)
+        scheme == .dark ? Color(red:0.706,green:0.796,blue:0.902):Color(red:0.263,green:0.357,blue:0.471)
     }
     private func tint(_ kind:WidgetMetric)->Color {
         if kind == .cpuUsage {return accent}

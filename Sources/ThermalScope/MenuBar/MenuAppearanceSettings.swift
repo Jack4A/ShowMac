@@ -8,17 +8,17 @@ struct MenuFontControls:View {
             HStack {
             Text(L("数值字体"));Spacer()
             AppChoicePicker(title:L("数值字体"),selection:$model.menuTypography.family,
-                            choices:MenuFontFamily.allCases.map{AppChoice($0,L($0.title))}).frame(width:200,alignment:.trailing)
+                            choices:MenuFontFamily.allCases.map{AppChoice($0,L($0.title))}).frame(maxWidth:160,alignment:.trailing)
             }
             HStack {
             Text(L("字号"));Spacer()
             AppChoicePicker(title:L("字号"),selection:$model.menuTypography.size,
-                            choices:[10.0,11,11.5,12,13].map{AppChoice($0,String(format:"%g pt",$0))}).frame(width:200,alignment:.trailing)
+                            choices:[10.0,11,11.5,12,13].map{AppChoice($0,String(format:"%g pt",$0))}).frame(maxWidth:160,alignment:.trailing)
             }
             HStack {
             Text(L("字重"));Spacer()
             AppChoicePicker(title:L("字重"),selection:$model.menuTypography.weight,
-                            choices:MenuFontWeight.allCases.map{AppChoice($0,L($0.title))}).frame(width:200,alignment:.trailing)
+                            choices:MenuFontWeight.allCases.map{AppChoice($0,L($0.title))}).frame(maxWidth:160,alignment:.trailing)
             }
         }.font(AppTypography.body)
     }

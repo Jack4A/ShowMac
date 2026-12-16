@@ -8,10 +8,10 @@ enum Palette {
         }))
     }
     // Surfaces are neutral. Reserve color for actions, series and warning levels.
-    static let accent=adaptive(0xA52A78,0xFF9BD5)
+    static let accent=adaptive(0x435B78,0xB4CBE6)
     // Existing controls refer to the historical name of the accent.
     static let violet=accent
-    static let primaryAction=adaptive(0xB32580,0xB32980)
+    static let primaryAction=adaptive(0x275FA2,0x2D62A6)
     static let action=Color.accentColor
     static let windowBackground=NSColor(name:nil,dynamicProvider:{appearance in
         appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ? native(0x19191F):native(0xF0F1F4)
@@ -23,7 +23,7 @@ enum Palette {
     static let surface=adaptive(0xFFFFFF,0x26262E)
     static let inset=adaptive(0xECECF0,0x1F1F26)
     static let segment=adaptive(0xFFFFFF,0x484851)
-    static let selection=adaptive(0xF7E6F0,0x493044)
+    static let selection=adaptive(0xE6E9EE,0x38404A)
     static let controlBackground=inset
     static let controlHover=adaptive(0xE5E5EB,0x3B3B46)
     static let controlBorder=border
@@ -32,7 +32,6 @@ enum Palette {
     static let warmReading=adaptive(0xA24900,0xFFC280)
     static let criticalReading=adaptive(0xB42338,0xFF98A1)
     static let teal=adaptive(0x00776C,0x60E0CB)
-    static let rose=adaptive(0x934567,0xF2B3CC)
     static let cool=adaptive(0x1967B9,0x7ACBFF)
     static let base=Color(.windowBackgroundColor)
     // Mode series keep distinct, related colors and their existing text labels.
