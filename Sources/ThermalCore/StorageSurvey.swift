@@ -31,6 +31,8 @@ private struct StorageTree:Equatable {
     let root:StorageIdentity
     private(set) var count=0
     private var fingerprint=0
+    init(root:StorageIdentity) { self.root=root }
+
     mutating func include(_ path:String,_ identity:StorageIdentity,children:StorageTree?=nil) {
         var hash=Hasher()
         hash.combine(path);hash.combine(identity);hash.combine(children?.fingerprint)
