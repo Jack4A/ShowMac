@@ -11,6 +11,10 @@ public struct ProcessReading:Identifiable {
     public let memory:UInt64
     public let diskReadRate:Double?
     public let diskWriteRate:Double?
+    public init(pid:Int32,parentPID:Int32,uid:UInt32,started:UInt64,name:String,cpu:Double,memory:UInt64,diskReadRate:Double?=nil,diskWriteRate:Double?=nil) {
+        self.pid=pid;self.parentPID=parentPID;self.uid=uid;self.started=started;self.name=name
+        self.cpu=cpu;self.memory=memory;self.diskReadRate=diskReadRate;self.diskWriteRate=diskWriteRate
+    }
     public var diskRate:Double? {guard let diskReadRate,let diskWriteRate else{return nil};return diskReadRate+diskWriteRate}
     public var id:Int32 {pid}
 }
@@ -31,7 +35,7 @@ public final class NativeProcessSampler {
     private var previousTime:Double?
     public private(set) var inaccessible=0
     public init(){}
-    public func sample(now:Double=ProcessInfo.processInfo.systemUptime)->[ProcessReading] {
+    public func sample(now:Double=ProcessInfo.processInfo.systemUptime,includeNew:Bool=false)->[ProcessReading] {
         var raw=[TSProcessSnapshot](repeating:TSProcessSnapshot(),count:4096),skipped:Int32=0
         let count=ts_process_snapshot(&raw,Int32(raw.count),&skipped)
         inaccessible=Int(skipped)
@@ -39,12 +43,29 @@ public final class NativeProcessSampler {
         var next:[Int32:(UInt64,UInt64,UInt64,UInt64)]=[:],readings:[ProcessReading]=[]
         for item in raw.prefix(Int(count)) {
             next[item.pid]=(item.started,item.cpu_ns,item.disk_read_bytes,item.disk_write_bytes)
-            guard let old=previous[item.pid],let time=previousTime,
-                  let cpu=ProcessCPU.percent(previous:old.1,current:item.cpu_ns,elapsed:now-time,sameIdentity:old.0==item.started) else {continue}
+            let old=previous[item.pid] ?? (0,0,0,0)
+            let time=previousTime ?? now
+            let cpu=ProcessCPU.percent(previous:old.1,current:item.cpu_ns,elapsed:now-time,sameIdentity:old.0==item.started)
+            guard includeNew || cpu != nil else{continue}
             let name=withUnsafePointer(to:item.name) {$0.withMemoryRebound(to:CChar.self,capacity:96) {String(cString:$0)}}
-            readings.append(ProcessReading(pid:item.pid,parentPID:item.parent_pid,uid:item.uid,started:item.started,name:name,cpu:cpu,memory:item.memory_bytes,diskReadRate:ProcessCPU.rate(previous:old.2,current:item.disk_read_bytes,elapsed:now-time,sameIdentity:true),diskWriteRate:ProcessCPU.rate(previous:old.3,current:item.disk_write_bytes,elapsed:now-time,sameIdentity:true)))
+            readings.append(ProcessReading(pid:item.pid,parentPID:item.parent_pid,uid:item.uid,started:item.started,name:name,cpu:cpu ?? 0,memory:item.memory_bytes,diskReadRate:ProcessCPU.rate(previous:old.2,current:item.disk_read_bytes,elapsed:now-time,sameIdentity:true),diskWriteRate:ProcessCPU.rate(previous:old.3,current:item.disk_write_bytes,elapsed:now-time,sameIdentity:true)))
         }
         previous=next;previousTime=now
         return readings.sorted{$0.cpu>$1.cpu}
+    }
+}
+
+/// A running compiler or agent makes its entire application group read-only.
+public enum ProcessTaskGuard {
+    private static let tasks:Set<String>=["xcodebuild","swift-build","swift-test","swift-frontend","swiftc","clang","clang++","ld","rustc","cargo","make","cmake","ninja","bazel","gradle","npm","pnpm","yarn","codex","claude","gemini","opencode","aider","cursor-agent","copilot","kiro-cli","go","gmake"]
+    public static func isTask(_ name:String)->Bool {tasks.contains(name.lowercased())}
+    public static func protectedPIDs(_ rows:[ProcessReading])->Set<Int32> {
+        let parents=Dictionary(rows.map{($0.pid,$0.parentPID)},uniquingKeysWith:{first,_ in first})
+        var result=Set<Int32>()
+        for task in rows where isTask(task.name) {
+            var pid=task.pid
+            while pid>1,result.insert(pid).inserted,let parent=parents[pid] {pid=parent}
+        }
+        return result
     }
 }

@@ -9,7 +9,7 @@ struct PreferencesPage:View {
     init(model:AppModel){self.model=model}
     var body:some View {
         VStack(alignment:.leading,spacing:16) {
-            settingsGroup("通用") {
+            settingsGroup("通用",symbol:"gearshape.fill") {
                 LoginItemSettings(login:model.loginItem)
                 rowDivider
                 preferenceRow("主题") {
@@ -34,10 +34,12 @@ struct PreferencesPage:View {
                     }.frame(width:160,alignment:.trailing)
                 }
             }.id(PreferencesSection.general)
-            settingsGroup("状态栏") {
+            settingsGroup("状态栏",symbol:"menubar.rectangle") {
                 MenuSettings(model:model)
             }.id(PreferencesSection.menubar)
-            settingsGroup("功能") {
+            settingsGroup("功能",symbol:"slider.horizontal.3") {
+                WakeButton(session:model.wake,observer:model.processes,embedded:true).padding(.horizontal,16).frame(minHeight:38)
+                rowDivider
                 if !AppDistribution.isAppStore && !ControlAvailability.isAppleSilicon {
                     TurboSettings(model:model).padding(.horizontal,16).frame(minHeight:38)
                     rowDivider
@@ -53,9 +55,12 @@ struct PreferencesPage:View {
         }.appControlSize(.small)
     }
     private var rowDivider:some View {Divider().opacity(0.5).padding(.horizontal,16)}
-    private func settingsGroup<Content:View>(_ title:String,@ViewBuilder content:()->Content)->some View {
+    private func settingsGroup<Content:View>(_ title:String,symbol:String,@ViewBuilder content:()->Content)->some View {
         VStack(alignment:.leading,spacing:8) {
-            Text(L(title)).font(AppTypography.section).padding(.leading,2)
+            HStack(spacing:8) {
+                AppGlyph(symbol,size:21)
+                Text(L(title)).font(AppTypography.section)
+            }.padding(.leading,2).accessibilityAddTraits(.isHeader)
             VStack(spacing:0,content:content).subtlePanel(padding:0)
         }
     }
@@ -82,7 +87,7 @@ struct PreferencesPage:View {
             }
             Divider()
             AppUpdateSettings(updates:model.updates)
-        }.padding(16).modifier(NeutralPanelSurface(accent:Palette.violet))
+        }.padding(16).modifier(NeutralPanelSurface())
             .accessibilityElement(children:.contain)
             .accessibilityLabel(L("关于ShowMac"))
             .accessibilityIdentifier("settingsAbout")

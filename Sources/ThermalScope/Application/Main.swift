@@ -46,9 +46,13 @@ import WidgetUI
             let output=NSMutableAttributedString()
             for (index,metric) in self.model.menuItems.enumerated() {
                 if index>0 { output.append(NSAttributedString(string:"  ")) }
-                if self.model.menuStyle != "values",let image=NSImage(systemSymbolName:AppSymbols.resolve(metric.symbol),accessibilityDescription:metric.title) {
-                    let attachment=NSTextAttachment();image.size=NSSize(width:14,height:14);image.isTemplate=true
-                    attachment.image=image;attachment.bounds=NSRect(x:0,y:-2,width:14,height:14)
+                if self.model.menuStyle != "values",let image=AppSymbols.menuImage(metric.symbol,title:metric.title) {
+                    let attachment=NSTextAttachment()
+                    let icon=NSImage(size:NSSize(width:14,height:14),flipped:false) {box in
+                        image.draw(in:AppSymbols.fittedRect(image.size,in:box));return true
+                    }
+                    icon.isTemplate=true;icon.accessibilityDescription=metric.title
+                    attachment.image=icon;attachment.bounds=NSRect(x:0,y:-2,width:14,height:14)
                     output.append(NSAttributedString(attachment:attachment))
                     if self.model.menuStyle != "icons" { output.append(NSAttributedString(string:" ")) }
                 }
@@ -177,6 +181,9 @@ import WidgetUI
         }
         menu.autoenablesItems=false
         info(L("ShowMac"))
+        info(L("本机概览"),"device")
+        info(L("系统维护"),"care")
+        info(L("空间透视"),"space")
         info(L("性能诊断")+"  "+L(model.diagnostics.report.state.title),"optimization")
         if let snapshot=model.snapshot {
             info(L("运行模式")+"  "+L(model.coolingStatus),"thermal")

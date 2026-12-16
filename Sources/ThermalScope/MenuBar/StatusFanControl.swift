@@ -20,7 +20,7 @@ struct StatusFanControl:View {
     var body:some View {
         VStack(alignment:.leading,spacing:10) {
             HStack(spacing:6) {
-                Image(systemName:AppSymbols.resolve("fanblades")).foregroundColor(Palette.violet)
+                AppGlyph(ConsolePage.thermal.symbol,tint:Palette.cool,size:18)
                 Text(L("风扇控制")).font(.system(size:12,weight:.semibold))
                 Spacer()
                 if model.busy {ProgressView().appControlSize(.mini)}
@@ -46,7 +46,7 @@ struct StatusFanControl:View {
                 Label(L(control.status?.protectionActive==true ? "高温保护中":"温度较高，系统风扇仍接近最低转速"),systemImage:AppSymbols.resolve("exclamationmark.triangle"))
                     .font(.system(size:10)).foregroundColor(.orange).fixedSize(horizontal:false,vertical:true)
             }
-        }.padding(12).modifier(StatusCardSurface())
+        }.padding(12).modifier(StatusCardSurface(tint:Palette.cool))
     }
     private func selectMode(_ value:FanModeSelection?) {
         switch value {

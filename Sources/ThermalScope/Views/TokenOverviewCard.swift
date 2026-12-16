@@ -27,14 +27,14 @@ struct TokenOverviewCard:View {
                         multiple(groups,now:now,standalone:report==nil)
                     }
                 }
-            }.padding(18).modifier(NeutralPanelSurface(accent:Palette.violet))
+            }.padding(18).modifier(NeutralPanelSurface(radius:18,glassTint:Palette.violet))
                 .accessibilityElement(children:.contain).accessibilityIdentifier("tokenOverview")
         }
     }
     private func openToday() {model.navigation.showTokens(period:.day)}
     private var title:some View {
         HStack(spacing:7) {
-            Image(systemName:"number.circle.fill").font(.system(size:16)).foregroundColor(Palette.violet)
+            AppGlyph(ConsolePage.tokens.symbol,tint:MonitorAppearance.accent,size:22)
             Text(L("今日 Token")).font(AppTypography.section)
             OverviewChevron()
         }

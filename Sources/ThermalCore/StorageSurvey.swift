@@ -1,0 +1,307 @@
+import Foundation
+import Darwin
+import CryptoKit
+
+public struct StorageEntry:Identifiable {
+    public var id:String {path}
+    public let path:String
+    public let bytes:Int64
+    public let directory:Bool
+    public let browsable:Bool
+    public var name:String {(path as NSString).lastPathComponent}
+    public var selectable:Bool {directory ? tree != nil:identity != nil}
+    public let fileCount:Int?
+    fileprivate let identity:StorageIdentity?
+    fileprivate let tree:StorageTree?
+
+    public init(path:String,bytes:Int64,directory:Bool=true) {
+        self.path=path;self.bytes=bytes;self.directory=directory;browsable=directory
+        identity=nil;tree=nil;fileCount=nil
+    }
+    fileprivate init(_ path:String,_ bytes:Int64,directory:Bool=false,browsable:Bool=false,
+                     identity:StorageIdentity?=nil,tree:StorageTree?=nil,fileCount:Int?=nil) {
+        self.path=path;self.bytes=bytes;self.directory=directory;self.browsable=browsable
+        self.identity=identity;self.tree=tree;self.fileCount=fileCount
+    }
+}
+
+/// Process-local, order-independent metadata check. A single protected or
+/// unaccounted entry invalidates its enclosing folder, but not its siblings.
+private struct StorageTree:Equatable {
+    let root:StorageIdentity
+    private(set) var count=0
+    private var fingerprint=0
+    mutating func include(_ path:String,_ identity:StorageIdentity,children:StorageTree?=nil) {
+        var hash=Hasher()
+        hash.combine(path);hash.combine(identity);hash.combine(children?.fingerprint)
+        fingerprint &+= hash.finalize()
+        count+=1+(children?.count ?? 0)
+    }
+}
+
+private struct StorageIdentity:Hashable {
+    let device:dev_t
+    let inode:ino_t
+    let length:Int64
+    let seconds:Int
+    let nanos:Int
+    let modified:Int
+    let modifiedNanos:Int
+    init(_ s:stat) {
+        device=s.st_dev;inode=s.st_ino;length=s.st_size
+        seconds=s.st_ctimespec.tv_sec;nanos=s.st_ctimespec.tv_nsec
+        modified=s.st_mtimespec.tv_sec;modifiedNanos=s.st_mtimespec.tv_nsec
+    }
+}
+
+public struct StorageSurvey {
+    fileprivate var tree:StorageTree?
+    public let root:String
+    public var rootEntry:StorageEntry {
+        StorageEntry(root,bytes,directory:true,browsable:true,tree:tree,fileCount:count)
+    }
+    public fileprivate(set) var count=0
+    public fileprivate(set) var bytes:Int64=0
+    public fileprivate(set) var items=[StorageEntry]()
+    public fileprivate(set) var largest=[StorageEntry]()
+    public fileprivate(set) var older=[StorageEntry]()
+    public fileprivate(set) var tools=[StorageEntry]()
+    public init(root:String,items:[StorageEntry]=[],largest:[StorageEntry]=[],older:[StorageEntry]=[],tools:[StorageEntry]=[],count:Int=0) {
+        self.root=root;self.items=items;self.largest=largest;self.older=older;self.tools=tools;self.count=count
+        bytes=items.reduce(0){$0+$1.bytes}
+    }
+}
+
+public enum StorageScanner {
+    public static let limit=200
+    private static let packages:Set<String>=["app","bundle","framework","pkg","photoslibrary","photolibrary","xcodeproj","xcworkspace","playground","pages","key","numbers","sparsebundle","vmwarevm","pvm","musiclibrary","imovielibrary","rtfd"]
+    private static let protectedNames:Set<String>=["Library","Applications","System","node_modules","vendor","Pods","DerivedData","Sessions","Secrets","Backups.backupdb"]
+    private static let homeFolders:Set<String>=["desktop","documents","downloads","pictures","movies","music","public","sites"]
+    private static let projectMarkers=[".git",".hg",".svn","package.json","Package.swift","Cargo.toml","pyproject.toml","go.mod","pom.xml","build.gradle"]
+    private static let toolNames:Set<String>=[".codex",".claude",".gemini",".cursor",".ollama",".lmstudio",".opencode",".npm",".pnpm-store","pnpm",".cargo",".rustup",".gradle",".docker","com.docker.docker","huggingface","DerivedData","CoreSimulator","Cursor","Claude","com.openai.codex","com.openai.chat","node_modules","Homebrew","ollama","opencode","Code","Xcode"]
+    private static func protected(_ path:String)->Bool {
+        let name=(path as NSString).lastPathComponent
+        return name.hasPrefix(".") || protectedNames.contains(name) || toolNames.contains(name)
+            || packages.contains((path as NSString).pathExtension.lowercased())
+            || projectMarkers.contains{access(path+"/"+$0,F_OK)==0}
+    }
+    private static func permitted(_ path:String,home:String)->Bool {
+        guard path==home || path.hasPrefix(home+"/") else{return false}
+        var current=path
+        while current != home {
+            if protected(current) {return false}
+            current=(current as NSString).deletingLastPathComponent
+        }
+        return !protected(home)
+    }
+    private static func local(_ s:stat)->Bool {
+        let excluded=UInt32(SF_DATALESS | UF_IMMUTABLE | SF_IMMUTABLE | UF_APPEND | SF_APPEND)
+        return s.st_uid==getuid() && s.st_flags & excluded==0
+    }
+    private static func regular(_ s:stat)->Bool {
+        s.st_mode & S_IFMT == S_IFREG && s.st_nlink==1 && local(s)
+    }
+    private static func eligible(_ path:String,_ s:stat)->Bool {
+        let file=path as NSString
+        return regular(s) && !file.lastPathComponent.hasPrefix(".")
+            && !["key","pem","p12","keychain-db","sqlite","db","jsonl","log","env","swift","js","ts","py","rs","go","sh"].contains(file.pathExtension.lowercased())
+    }
+
+    private struct Folder {
+        let path:String
+        let readOnly:Bool
+        let package:Bool
+        let tool:Bool
+        let inTool:Bool
+        var tree:StorageTree?
+        var count=0
+        var bytes:Int64=0
+    }
+    private static func trim(_ entries:inout [StorageEntry]) {
+        entries.sort{$0.bytes == $1.bytes ? $0.path<$1.path : $0.bytes>$1.bytes}
+        if entries.count>limit {entries.removeLast(entries.count-limit)}
+    }
+    private static func add(_ item:StorageEntry,to list:inout [StorageEntry]) {
+        list.append(item)
+        if list.count>=limit*3 {trim(&list)}
+    }
+
+    /// Physical blocks on the selected volume. Do not follow links, fetch cloud data or enumerate other mounts.
+    public static func scan(_ url:URL,home:URL=FileManager.default.homeDirectoryForCurrentUser,
+                            cancelled:()->Bool={false},progress:(Int)->Void={_ in}) throws ->StorageSurvey {
+        let root=url.standardizedFileURL.resolvingSymlinksInPath().path
+        let base=home.standardizedFileURL.resolvingSymlinksInPath().path
+        var info=stat()
+        guard lstat(root,&info)==0,info.st_mode & S_IFMT == S_IFDIR,let raw=strdup(root) else{throw CocoaError(.fileReadUnknown)}
+        defer {free(raw)}
+        var paths:[UnsafeMutablePointer<CChar>?]=[raw,nil]
+        guard let tree=fts_open(&paths,FTS_PHYSICAL | FTS_XDEV | FTS_NOCHDIR,nil) else{throw CocoaError(.fileReadUnknown)}
+        defer {fts_close(tree)}
+        var report=StorageSurvey(root:root)
+        var folders=[Folder](),links=Set<ino_t>()
+        let cutoff=Int(Date().timeIntervalSince1970)-180*86400
+        var owner=stat()
+        let rootReadOnly = !permitted(root,home:base) || lstat(base,&owner) != 0 || info.st_dev != owner.st_dev
+        var visited=0
+        var largestThreshold:Int64=0,oldThreshold:Int64=0
+        while true {
+            errno=0
+            guard let entry=fts_read(tree) else {
+                if errno != 0 {throw CocoaError(.fileReadUnknown)}
+                break
+            }
+            if cancelled(){throw CancellationError()}
+            visited+=1
+            if visited%8192==0 {progress(report.count)}
+            let e=entry.pointee,level=Int(e.fts_level)
+            switch Int32(e.fts_info) {
+            case FTS_D:
+                let path=String(cString:e.fts_path),name=(path as NSString).lastPathComponent
+                let s=e.fts_statp.pointee
+                let skip=name==".Trash" || name==".Trashes" || s.st_dev != info.st_dev || s.st_flags & UInt32(SF_DATALESS) != 0
+                if skip {
+                    if level==0 {throw CocoaError(.fileReadNoPermission)}
+                    fts_set(tree,entry,FTS_SKIP)
+                }
+                let package=folders.last?.package==true || packages.contains((name as NSString).pathExtension.lowercased())
+                let inherited=folders.last?.inTool==true
+                let tool=level>0 && !inherited && !package && toolNames.contains(name)
+                let readOnly=level==0 ? rootReadOnly : (folders.last?.readOnly==true || protected(path))
+                let fixed=path==base || (homeFolders.contains(name.lowercased()) && (path as NSString).deletingLastPathComponent==base)
+                let canMove = !skip && !readOnly && !package && !fixed && local(s)
+                let proof=canMove ? StorageTree(root:StorageIdentity(s)):nil
+                folders.append(Folder(path:path,readOnly:readOnly,package:package,tool:tool,inTool:tool || inherited,tree:proof))
+            case FTS_DP:
+                guard folders.count==level+1,let folder=folders.popLast() else{throw CocoaError(.fileReadCorruptFile)}
+                if level==0 {report.tree=folder.tree;continue}
+                folders[level-1].bytes+=folder.bytes
+                folders[level-1].count+=folder.count
+                if let proof=folder.tree {
+                    folders[level-1].tree?.include(folder.path,proof.root,children:proof)
+                } else {folders[level-1].tree=nil}
+                if level==1 || folder.tool {
+                    let item=StorageEntry(folder.path,folder.bytes,directory:true,browsable:!folder.package,
+                                          tree:folder.tree,fileCount:folder.count)
+                    if level==1 && (folder.bytes>0 || folder.tree != nil) {report.items.append(item)}
+                    if folder.tool && folder.bytes>0 {add(item,to:&report.tools)}
+                }
+            case FTS_DNR,FTS_ERR,FTS_NS,FTS_DC:
+                if level==0 {throw CocoaError(.fileReadNoPermission)}
+                if folders.count==level+1 {folders.removeLast()}
+                guard folders.count==level else{throw CocoaError(.fileReadCorruptFile)}
+                folders[level-1].tree=nil
+            case FTS_F:
+                let s=e.fts_statp.pointee
+                guard level>0,folders.count==level else{throw CocoaError(.fileReadCorruptFile)}
+                guard s.st_dev==info.st_dev,s.st_flags & UInt32(SF_DATALESS)==0,
+                      s.st_nlink==1 || links.insert(s.st_ino).inserted else{
+                    folders[level-1].tree=nil;continue
+                }
+                let bytes=s.st_blocks*512
+                report.count+=1;report.bytes+=bytes
+                folders[level-1].bytes+=bytes;folders[level-1].count+=1
+                guard !folders[level-1].package else{continue}
+                let old=s.st_mtimespec.tv_sec<cutoff
+                let needed=level==1 || bytes>largestThreshold || (old && bytes>oldThreshold)
+                guard needed || folders[level-1].tree != nil else{continue}
+                let path=String(cString:e.fts_path)
+                let allowed = !folders[level-1].readOnly && eligible(path,s)
+                if folders[level-1].tree != nil {
+                    // Finder writes ordinary .DS_Store metadata into otherwise empty folders.
+                    if allowed || (path.hasSuffix("/.DS_Store") && regular(s)) {
+                        folders[level-1].tree?.include(path,StorageIdentity(s))
+                    } else {folders[level-1].tree=nil}
+                }
+                guard needed else{continue}
+                let item=StorageEntry(path,bytes,identity:allowed ? StorageIdentity(s):nil)
+                if level==1 {report.items.append(item)}
+                if bytes>largestThreshold {
+                    add(item,to:&report.largest)
+                    if report.largest.count==limit {trim(&report.largest);largestThreshold=report.largest.last!.bytes}
+                }
+                if old && bytes>oldThreshold {
+                    add(item,to:&report.older)
+                    if report.older.count==limit {trim(&report.older);oldThreshold=report.older.last!.bytes}
+                }
+            default:
+                // Symlinks, sockets and other special files never become move targets.
+                if !folders.isEmpty {folders[folders.count-1].tree=nil}
+            }
+        }
+        guard folders.isEmpty else{throw CocoaError(.fileReadUnknown)}
+        report.items.sort{$0.bytes == $1.bytes ? $0.path<$1.path : $0.bytes>$1.bytes}
+        trim(&report.largest);trim(&report.older);trim(&report.tools)
+        return report
+    }
+
+    private static func matches(_ item:StorageEntry,home:URL)->Bool {
+        let url=URL(fileURLWithPath:item.path)
+        var s=stat()
+        return item.identity != nil && url.resolvingSymlinksInPath().path==item.path &&
+            permitted(url.deletingLastPathComponent().path,home:home.resolvingSymlinksInPath().path)
+            && lstat(item.path,&s)==0 && eligible(item.path,s) && item.identity==StorageIdentity(s)
+    }
+
+    /// Only explicitly requested comparisons read file contents. A group always keeps its first copy.
+    public static func duplicates(_ items:[StorageEntry],home:URL=FileManager.default.homeDirectoryForCurrentUser,
+                                  cancelled:()->Bool={false}) throws ->[[StorageEntry]] {
+        var hashes=[SHA256.Digest:[StorageEntry]]()
+        let groups=Dictionary(grouping:items.filter{$0.identity != nil}.prefix(limit)){$0.identity!.length}
+        for group in groups.values where group.count>1 {
+            for file in group where matches(file,home:home) {
+                let fd=open(file.path,O_RDONLY|O_NOFOLLOW|O_NONBLOCK)
+                guard fd>=0 else{continue}
+                defer {close(fd)}
+                var s=stat()
+                guard fstat(fd,&s)==0,StorageIdentity(s)==file.identity,regular(s) else{continue}
+                var hash=SHA256(),buffer=[UInt8](repeating:0,count:262144),total:Int64=0
+                while true {
+                    if cancelled(){throw CancellationError()}
+                    let n=read(fd,&buffer,buffer.count)
+                    if n<=0 {break}
+                    total+=Int64(n);hash.update(data:buffer.prefix(n))
+                }
+                if total==s.st_size,matches(file,home:home) {hashes[hash.finalize(),default:[]].append(file)}
+            }
+        }
+        return hashes.values.filter{$0.count>1}.sorted{$0[0].bytes>$1[0].bytes}
+    }
+
+    public static func similarImages(_ items:[StorageEntry],home:URL=FileManager.default.homeDirectoryForCurrentUser,
+                                     cancelled:()->Bool={false})throws->[[StorageEntry]] {
+        var buckets=[(PhotoFingerprint,[StorageEntry])]()
+        for file in items.prefix(limit) {
+            if cancelled(){throw CancellationError()}
+            let url=URL(fileURLWithPath:file.path)
+            guard ["jpg","jpeg","png","heic","tiff","webp"].contains(url.pathExtension.lowercased()),
+                  matches(file,home:home),let value=autoreleasepool(invoking:{PhotoFingerprint(url)}),matches(file,home:home) else{continue}
+            if let index=buckets.firstIndex(where:{$0.0.resembles(value)}) {buckets[index].1.append(file)}
+            else {buckets.append((value,[file]))}
+        }
+        return buckets.compactMap{$0.1.count>1 ? $0.1:nil}
+    }
+
+    public static func trash(_ item:StorageEntry,keeping:StorageEntry?=nil,home:URL=FileManager.default.homeDirectoryForCurrentUser,
+                             move:(URL)throws->Void={try FileManager.default.trashItem(at:$0,resultingItemURL:nil)}) throws {
+        if item.directory {
+            let url=URL(fileURLWithPath:item.path,isDirectory:true)
+            var s=stat()
+            guard keeping==nil,let proof=item.tree,
+                  url.resolvingSymlinksInPath().path==item.path,
+                  lstat(item.path,&s)==0,s.st_mode & S_IFMT == S_IFDIR,
+                  StorageIdentity(s)==proof.root,
+                  let verification=try? scan(url,home:home),verification.tree==proof,
+                  verification.bytes==item.bytes,verification.root==item.path,
+                  url.resolvingSymlinksInPath().path==item.path,
+                  lstat(item.path,&s)==0,StorageIdentity(s)==proof.root
+            else{throw CocoaError(.fileWriteNoPermission)}
+            try move(url)
+            return
+        }
+        if let keeping {
+            guard keeping.path != item.path,matches(keeping,home:home) else{throw CocoaError(.fileWriteNoPermission)}
+        }
+        guard matches(item,home:home) else{throw CocoaError(.fileWriteNoPermission)}
+        try move(URL(fileURLWithPath:item.path))
+    }
+}

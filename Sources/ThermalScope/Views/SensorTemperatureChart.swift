@@ -1,12 +1,12 @@
 import SwiftUI
 import ThermalCore
 
-/// Shared identity for the graph, its legend and the live readings in Thermal control.
+/// Multiple simultaneous traces need matching colors in their legend.
 extension SensorComponent {
     var symbol:String {
         switch self {
         case .cpu:return "cpu"
-        case .gpu:return "display"
+        case .gpu:return MonitorAppearance.graphicsSymbol
         case .storage:return "internaldrive"
         case .memory:return "memorychip"
         case .battery:return "battery.75percent"
@@ -31,16 +31,6 @@ extension CommonSensorReading {
         if kind == .fan {return .fan}
         if kind == .power {return .power}
         return SensorComponent(rawValue:id) ?? .unknown
-    }
-}
-
-struct SensorSymbol:View {
-    let component:SensorComponent
-    var body:some View {
-        Image(systemName:AppSymbols.resolve(component.symbol)).font(.system(size:14,weight:.medium))
-            .foregroundColor(component.tint).frame(width:30,height:30)
-            .appBackground(component.tint.opacity(0.11),in:RoundedRectangle(cornerRadius:9,style:.continuous))
-            .accessibilityHidden(true)
     }
 }
 
@@ -127,7 +117,7 @@ struct SensorTemperatureChart:View {
                     .frame(height:traces.count>3 ? 224:194)
                     .accessibilityLabel(L("温度趋势"))
             }
-        }.padding(18).modifier(NeutralPanelSurface(accent:Palette.violet))
+        }.padding(18).modifier(NeutralPanelSurface())
             .onChange(of:range){_ in inspected=nil}
             .accessibilityIdentifier("sensorTemperatures")
     }
@@ -139,7 +129,7 @@ struct SensorTemperatureChart:View {
         return HStack(spacing:4) {
             Button {open(reading)} label:{
                 HStack(spacing:9) {
-                    SensorSymbol(component:reading.component)
+                    AppGlyph(reading.component.symbol,tint:reading.component.tint,size:30)
                     VStack(alignment:.leading,spacing:3) {
                         Text(L(reading.component.title)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                             .lineLimit(1).minimumScaleFactor(0.8)

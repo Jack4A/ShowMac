@@ -26,6 +26,19 @@ func expectThrows(_ expression:@autoclosure () throws ->Any,file:StaticString=#f
     static func main() {
         let core=CoreTests(),cooling=CoolingTests(),history=HistoryTests(),curve=CurveTests()
         let checks:[(String,() throws ->Void)]=[
+            ("Bound battery history, reject invalid values and preserve gaps",CareTests().chargeHistory),
+            ("Local photo comparison, hidden files and cancellation",CareTests().photos),
+            ("Maintenance scope, exclusions, age, read-only items and cancellation",CareTests().cleanup),
+            ("Applications, running checks, nested exclusions and identity at confirmation",CareTests().apps),
+            ("Launch item inventory and label validation",CareTests().launch),
+            ("DNS request allowlist, service changes and IP parsing",CareTests().dns),
+            ("Per-core utilization and process traffic deltas",CareTests().telemetry),
+            ("Allocated sizes, packages, hard links, project protection and scan cancellation",StorageTests().survey),
+            ("Directory and file moves, empty items, nested edits and replacement protection",StorageTests().trashDirectories),
+            ("Directory boundaries, protected descendants, links and full folder listings",StorageTests().directoryGuards),
+            ("Duplicate verification and trash revalidation with a simulated mover",StorageTests().duplicates),
+            ("Recognized builds and agent processes protect parent apps only while present",StorageTests().taskProtection),
+            ("Cache maintenance commands accept no extra parameters",StorageTests().cacheProtocol),
             ("Network rates use per-interface 64-bit deltas over elapsed time",NetworkSpeedTests().testRates),
             ("Network resets, gaps and unavailable counters stay missing",NetworkSpeedTests().testDiscontinuities),
             ("Clamshell mode rejects desktops, battery power, unknown states and external owners",ClamshellTests().testPreflightAndOtherOwners),

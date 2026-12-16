@@ -6,15 +6,15 @@
 
 **Check network speeds, temperature and fans in the Mac menu bar. Pick a day on the token calendar to compare usage by model.**
 
-[Download for Apple Silicon](https://github.com/Jack4A/ShowMac/releases/download/v1.18.31/showmac-1.18.31-macOS-arm64.zip) · [Download for Intel](https://github.com/Jack4A/ShowMac/releases/download/v1.18.31/showmac-1.18.31-macOS-x86_64.zip) · [Website](https://show-mac.cc/en/) · [Release notes](docs/releases/v1.18.31.md)
+[Download for Apple Silicon](https://github.com/Jack4A/ShowMac/releases/download/v1.18.32/showmac-1.18.32-macOS-arm64.zip) · [Download for Intel](https://github.com/Jack4A/ShowMac/releases/download/v1.18.32/showmac-1.18.32-macOS-x86_64.zip) · [Website](https://show-mac.cc/en/) · [Release notes](docs/releases/v1.18.32.md)
 
-**v1.18.31 (298)** · macOS 11+ · [MIT license](LICENSE) · [@Jack4A](https://github.com/Jack4A)
+**v1.18.32 (299)** · macOS 11+ · [MIT license](LICENSE) · [@Jack4A](https://github.com/Jack4A)
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.31/en/token-usage-dark.png"><img src="docs/screenshots/v1.18.31/en/token-usage-light.png" width="960" alt="Token usage with example trends, activity calendar, model shares and usage details"></picture>
 
-### What’s new in v1.18.31
+### What’s new in v1.18.32
 
-Compare multiple agents’ allowances in **Live metrics**. All 60 agents can use a local quota report and an optional token budget. Power and temperature share a timeline, sensor readings are grouped by component, and fan curve edits show exact RPM values.
+The main window and menu bar now share a quieter palette, clearer icons and Liquid Glass controls on macOS 26 and later. Open **This Mac** to see hardware activity, **Maintenance** to review cleanup suggestions, or **Storage** to explore folders and compare files. Scans show live counts and respect Reduce Motion.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.31/en/overview-dark.png"><img src="docs/screenshots/v1.18.31/en/overview-light.png" width="1000" alt="Live CPU temperature, fan speed, network rates and daily usage with sample data"></picture>
 
@@ -35,10 +35,10 @@ Compare multiple agents’ allowances in **Live metrics**. All 60 agents can use
 2. Download the ZIP for your Mac, extract it, and move **showmac.app** to **Applications**.
 3. Launch the app and click its menu bar item for quick monitoring. Use Open main window for the full app.
 
-| Mac | v1.18.31 archive | Control support |
+| Mac | v1.18.32 archive | Control support |
 | --- | --- | --- |
-| Intel | `showmac-1.18.31-macOS-x86_64.zip` | Fan controls; Turbo Boost depends on an existing approved extension |
-| Apple Silicon | `showmac-1.18.31-macOS-arm64.zip` | Experimental, capability-gated fan controls; Turbo Boost and power-optimization controls are unavailable; closed-lid mode is supported on eligible MacBooks |
+| Intel | `showmac-1.18.32-macOS-x86_64.zip` | Fan controls; Turbo Boost depends on an existing approved extension |
+| Apple Silicon | `showmac-1.18.32-macOS-arm64.zip` | Experimental, capability-gated fan controls; Turbo Boost and power-optimization controls are unavailable; closed-lid mode is supported on eligible MacBooks |
 
 The prebuilt app needs no Xcode, Swift or Python. Read-only monitoring does not require administrator authorization. Hardware control requests authorization when first needed. Packages are currently ad-hoc signed and not notarized; macOS may report an unverified developer. See the [Intel install guide](docs/INSTALL.txt) and [Apple Silicon guide](docs/INSTALL-arm64.txt).
 
@@ -53,8 +53,8 @@ Both packages target macOS 11. The same app build is checked on macOS 26 and 27;
 | Quick readings and trends | Left-click the menu bar item. Click a card to open its details. Right-click the menu bar item for actions. |
 | Full dashboard | Choose **Open main window** in the popover or click the Dock icon. |
 | Check today’s tokens | At the top of **Live metrics**, see the combined total and hourly usage across tools. Click the total for today’s breakdown or an allowance bar for quota details. |
-| Compare power and temperature | The bars beside today’s electricity total show usage by hour. The two charts below show measured power and temperature over the last two minutes. Hover over either chart to see both readings and their sample times. Click a chart title for details. |
-| Inspect history | In **Live metrics**, click a metric or expand **Temperature trend** below network speeds. Adjust the chart scale and line or area style. Auto range follows the available samples up to 10 minutes. Choose 5, 10 or 30 minutes for a fixed window. Hover or click the temperature chart to inspect a sample. **Pause chart** holds the plot and range statistics while the current reading keeps updating. CPU and memory details show the five processes using the most of each resource. |
+| Compare power and temperature | Below the token overview, see live power, today’s average and hourly energy use. The power chart shows the range measured over the last two minutes. Hover over either chart to see both readings and their sample times. Click a chart title for details. |
+| Inspect history | In **Live metrics**, click a metric or expand **Temperature trend** beneath the temperature and fan readings. Adjust the chart scale and line or area style. Auto range follows the available samples up to 10 minutes. Choose 5, 10 or 30 minutes for a fixed window. Hover or click the temperature chart to inspect a sample. **Pause chart** holds the plot and range statistics while the current reading keeps updating. CPU and memory details show the five processes using the most of each resource. |
 | Find a sensor | Open **Sensors → Overview** to compare temperatures at the same time. Click a reading for its trend or use the pin to add it to the menu bar. Switch to **All sensors** to filter by name, ID or type. |
 | Investigate a slowdown | Open **Diagnostics & Logs** near the bottom of the sidebar. Choose **Performance diagnosis** for findings and evidence or **Process activity** for CPU, memory and disk activity. |
 | Review or export | Open **Diagnostics & Logs → Activity log** to review recent actions and export samples. |
@@ -66,7 +66,7 @@ Recent history is kept in memory for the current session, up to 30 minutes, and 
 
 ### Upload and download speeds
 
-Open either speed in **Live metrics** to see both rates on the left. Select **Download speed** or **Upload speed** to switch the chart on the right without losing the time range. The two cards below compare trends, minimums, sample means and maximums for both directions.
+Open either speed at the bottom of **Live metrics** to see both rates on the left. Select **Download speed** or **Upload speed** to switch the chart on the right without losing the time range. The two cards below compare trends, minimums, sample means and maximums for both directions.
 
 Choose **Pin to menu bar → Upload + Download** to stack ↑ upload above ↓ download in one menu bar item. This combines existing single-line speed readings in place and keeps separate graphs. Use the same menu to pin one direction or unpin a reading. You can also search for “network speed” in **Settings → Menu bar → Menu bar items** and click or drag the stacked preview.
 
@@ -105,6 +105,21 @@ Before applying control, quit other fan controllers to avoid competing commands.
 ### Launch at login
 
 Enable **Settings → General → Launch at login** to run ShowMac in the menu bar after signing in, without opening its main window. If macOS requests approval, use the System Settings button beside the switch. Combine this with an explicitly enabled closed-lid automatic rule to recheck external power after login.
+
+### Maintenance and This Mac
+
+**Maintenance** checks caches, system protections, startup items, applications, and files in Desktop and Downloads. Review individual files or combine results in Assistant. Moving files to Trash, uninstalling applications and changing launch settings require explicit confirmation. Document versions, preference files, Mail downloads and Trash are read-only. App signature checks and system protection settings do not provide malware detection. Scanning selected locations requires a separately configured [ClamAV installation](https://docs.clamav.net/manual/Installing.html).
+
+**This Mac** shows per-core CPU load, GPU history, disk I/O, network tools, battery and peripheral readings, recent trends and a local dashboard. Battery samples are kept locally for 24 hours. On-demand network tools can query Cloudflare for the public IP, ping the chosen destination, sample per-process traffic or change DNS with confirmation. Individual app version checks ask before sending a bundle identifier to Apple.
+
+### Storage and resource controls
+
+- **Storage** shows local disk capacity. Select a folder to scan it locally, then click a tile to explore its contents. Totals use allocated blocks of readable local files, skipping symlinks and other volumes. Shared APFS blocks can make the total differ from recoverable space.
+- **Large files** and **Older files** show up to 200 entries each. Older files have been unchanged for over 180 days. **Duplicates** reads eligible files among the largest 200 on request and groups them by size and SHA-256. Each group keeps one copy. **Dev & AI** identifies tool directories for inspection in Finder.
+- In **Folder**, search by name or sort by size or name. Click the trash icon on a row to remove one file or folder, or check several items and press `⌘ Delete`. Review the paths and sizes before confirming. Moving a folder includes all its contents.
+- Only eligible items inside your home folder can be moved. Open standard folders such as Desktop and Downloads to select their contents. ShowMac rechecks items and skips anything that changed or contains protected data. Items still take up space in Trash and can be put back in Finder until you empty it.
+- Open **CPU** or **Memory** from the dashboard to review processes grouped by app and confirm a graceful quit. Recognized build and agent processes protect their parent apps. Clearing the disk cache requires separate confirmation and may require authorization. Files and memory in use by apps are unaffected.
+- Use the moon in the menu bar panel or **Settings → Features → Keep awake**. Choose 1, 2, 4 or 8 hours, or no time limit. Allow display sleep, keep the display on, or run with the lid closed on AC. You can end a session when a selected build or agent process exits. Sessions also end on unplug, at 20% battery while unplugged, under critical thermal pressure or on app exit. Timed closed-lid sessions preserve the saved AC rule.
 
 ### Keep working with the lid closed
 
@@ -172,6 +187,8 @@ On **Intel Macs**, **Settings → Features → Turbo Boost** controls whether bo
 ### Appearance, language and widgets
 
 In **Settings**, choose **Follow system**, **Light** or **Dark** under **Theme**. **Interface language** offers English, Simplified/Traditional Chinese, Japanese, Korean, German, French and Spanish. The app defaults to following the system language; some other locales use explicit English fallbacks.
+
+ShowMac uses teal for energy, blue for temperature and fans, and purple for tokens and CPU load on the dashboard and menu bar popover. Warnings appear in orange or red. On macOS 26 and later, the sidebar, dashboard summaries, popover cards and toolbar controls use native Liquid Glass unless Reduce Transparency or Increase Contrast is enabled.
 
 Selection menus and segmented controls share a purple palette in both appearances, including fan presets, chart options, font, icon and color choices, and the popover time range. Use arrow keys and Return in an open selection menu; Escape cancels without closing the main popover. Custom colors and image selection still use the system panels.
 

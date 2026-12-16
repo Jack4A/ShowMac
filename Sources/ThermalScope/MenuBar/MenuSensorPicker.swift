@@ -60,7 +60,7 @@ struct MenuSensorPicker:View {
     }
     private func choice(_ item:MenuComponentSource,title:String,detail:String?,value:String)->some View {
         HStack(spacing:8) {
-                Image(systemName:AppSymbols.resolve(item.symbol)).frame(width:16).foregroundColor(.secondary)
+                AppGlyph(item.symbol,size:18)
                 VStack(alignment:.leading,spacing:2) {
                     Text(title).lineLimit(2)
                     if let detail {Text(detail).font(AppTypography.caption).foregroundColor(.secondary).lineLimit(1)}

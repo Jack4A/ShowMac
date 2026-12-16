@@ -11,24 +11,27 @@ struct FanStrategySelector:View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body:some View {
-        HStack(spacing:8) {
+        HStack(spacing:3) {
             ForEach(FanStrategy.allCases) {mode in
                 let active=selected==mode
                 let enabled=AppDistribution.hardwareControlAvailable && (mode == .system || available)
-                let shape=RoundedRectangle(cornerRadius:10,style:.continuous)
+                let shape=Capsule()
                 Button {onSelect(mode)} label:{
                     HStack(spacing:6) {
-                        Image(systemName:AppSymbols.resolve(symbol(mode))).font(.system(size:14,weight:.medium))
+                        Image(systemName:AppSymbols.resolve(symbol(mode))).font(.system(size:15,weight:.medium))
                         Text(L(mode.shortTitle)).font(.system(size:13,weight:active ? .semibold:.medium))
                             .lineLimit(1).minimumScaleFactor(0.76)
-                    }.foregroundColor(active ? Palette.violet:Palette.primaryText)
-                        .frame(maxWidth:.infinity,minHeight:42)
+                    }.foregroundColor(active ? Palette.surface:Palette.primaryText)
+                        .frame(maxWidth:.infinity,minHeight:36)
                         .appBackground {
-                            shape.fill(active ? Palette.selection:(hovered==mode ? Palette.controlBackground:Palette.canvas))
+                            shape.fill(active ? Palette.violet:(hovered==mode ? Palette.surface.opacity(0.7):.clear))
+                                .shadow(color:Palette.violet.opacity(active ? 0.24:0),radius:3,y:1)
                         }
                         .appOverlay {
-                            shape.strokeBorder(active ? Palette.violet.opacity(0.68):Palette.border.opacity(0.55),
-                                               lineWidth:contrast == .increased ? 1.5:(active ? 1:0.5))
+                            if active {
+                                shape.strokeBorder(contrast == .increased ? Palette.primaryText:Color.white.opacity(0.35),
+                                                   lineWidth:contrast == .increased ? 1.5:0.9).allowsHitTesting(false)
+                            }
                         }.contentShape(shape)
                 }.buttonStyle(.plain).disabled(!enabled || busy).opacity(enabled && !busy ? 1:0.55)
                     .onHover{inside in hovered=inside ? mode:nil}
@@ -36,14 +39,14 @@ struct FanStrategySelector:View {
                     .accessibilityLabel(L(mode.title)).accessibilityAddTraits(active ? .isSelected:[])
                     .accessibilityIdentifier("fanStrategy."+mode.rawValue)
             }
-        }.accessibilityElement(children:.contain).accessibilityLabel(L("风扇档位"))
+        }.padding(3).modifier(GlassBar()).accessibilityElement(children:.contain).accessibilityLabel(L("风扇档位"))
     }
 
     private func symbol(_ mode:FanStrategy)->String {
         switch mode {
-        case .system:return "gearshape"
-        case .quiet:return "leaf"
-        case .balanced:return "gauge"
+        case .system:return "gearshape.fill"
+        case .quiet:return "leaf.fill"
+        case .balanced:return "gauge.with.dots.needle.50percent"
         case .cooling:return "wind"
         case .custom:return "slider.horizontal.3"
         }

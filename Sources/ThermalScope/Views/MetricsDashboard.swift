@@ -37,27 +37,30 @@ struct MetricsDashboard:View {
         let usage=readings.value(.cpuUsage)
         let memory=memoryText
         let now=Date()
-        let today=electricity.history.totals(source:electricity.source,in:ElectricityPeriod.day.interval(containing:now))
-        if usage != nil || memory != nil || today.observedSeconds>0 {
-            HStack(alignment:.top,spacing:18) {
+        let source=electricity.source
+        let watts=electricity.watts[source]
+        let today=electricity.history.totals(source:source,in:ElectricityPeriod.day.interval(containing:now))
+        let hasPower=watts != nil || today.observedSeconds>0
+        if usage != nil || memory != nil || hasPower {
+            HStack(alignment:.top,spacing:12) {
+                if hasPower {
+                    ElectricityOverviewCard(store:electricity,watts:watts,today:today,now:now,onOpen:{model.navigation.page = .electricity})
+                    if usage != nil || memory != nil {Divider().frame(height:52).opacity(0.5)}
+                }
                 if let usage {
                     let points=history.points(.cpuUsage,minutes:2)
                     let level=MetricWarningBands.current(usage,points:points,at:history.end,kind:.cpuUsage,enabled:model.menuCPUWarnings)
                     MetricSummaryCard(title:MetricKind.cpuUsage.title,value:valueText(usage),unit:"%",detail:"100% 表示全部核心",
-                                      symbol:MonitorAppearance.symbol(.cpuUsage),trendKind:.cpuUsage,trend:points,trendEnd:history.end,
+                                      kind:.cpuUsage,trend:points,trendEnd:history.end,
                                       caption:cpuCaption(level),level:level,action:{onOpen(.cpuUsage)})
                 }
                 if let memory {
                     if usage != nil {Divider().frame(height:52).opacity(0.5)}
-                    MetricSummaryCard(title:"内存",value:memory,unit:"GB",detail:"内存压力",symbol:"memorychip",
-                                      trendKind:.memory,trend:history.points(.memory,minutes:2),trendEnd:history.end,
+                    MetricSummaryCard(title:"内存",value:memory.used,unit:"/ "+memory.total+" GB",detail:"内存压力",kind:.memory,
+                                      trend:history.points(.memory,minutes:2),trendEnd:history.end,
                                       caption:readings.snapshot?.memoryPressure?.title,level:memoryLevel,action:{onOpen(.memory)})
                 }
-                if today.observedSeconds>0 {
-                    if usage != nil || memory != nil {Divider().frame(height:52).opacity(0.5)}
-                    ElectricityOverviewCard(store:electricity,today:today,now:now,onOpen:{model.navigation.page = .electricity})
-                }
-            }.padding(.horizontal,16).padding(.vertical,14).modifier(NeutralPanelSurface())
+            }.padding(.horizontal,16).padding(.vertical,14).modifier(NeutralPanelSurface(radius:16,glassTint:MonitorAppearance.energy))
         }
     }
     private var memoryLevel:CPULoadLevel {
@@ -67,9 +70,10 @@ struct MetricsDashboard:View {
         default:return .normal
         }
     }
-    private var memoryText:String? {
+    // Keep capacity with the unit so the used value can scale without truncating the total.
+    private var memoryText:(used:String,total:String)? {
         guard let used=readings.telemetry?.memoryUsed,let total=readings.telemetry?.memoryTotal,total>0 else{return nil}
-        return String(format:"%.1f / %.0f",used/1_073_741_824,total/1_073_741_824)
+        return (String(format:"%.1f",used/1_073_741_824),String(format:"%.0f",total/1_073_741_824))
     }
     private func cpuCaption(_ level:CPULoadLevel)->String {
         if level > .normal {return MetricWarningBands.title(level,kind:.cpuUsage)}
@@ -119,27 +123,23 @@ struct NetworkOverview:View {
         if readings.network != nil {
             HStack(spacing:16) {
                 speed(.download)
-                Divider().frame(height:32).opacity(0.5)
+                Divider().frame(height:22).opacity(0.5)
                 speed(.upload)
-            }.subtlePanel(padding:14)
+            }.padding(.horizontal,16).padding(.vertical,9).modifier(NeutralPanelSurface(radius:16,glassTint:Palette.cool))
         }
     }
 
     private func speed(_ kind:MetricKind)->some View {
         let rate=NetworkRateFormat(readings.value(kind))
-        let color=MonitorAppearance.metric(kind)
         return Button {onOpen(kind)} label:{
-            HStack(spacing:12) {
-                Image(systemName:MonitorAppearance.symbol(kind)).font(.system(size:14,weight:.semibold))
-                    .foregroundColor(color).frame(width:30,height:30)
-                    .appBackground(color.opacity(0.11),in:Circle()).accessibilityHidden(true)
-                VStack(alignment:.leading,spacing:3) {
-                    Text(L(kind.title)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-                    MetricValue(value:rate.value,unit:rate.unit,size:20,unitSize:11)
-                }.fixedSize(horizontal:true,vertical:false)
+            HStack(spacing:8) {
+                AppGlyph(MonitorAppearance.symbol(kind),tint:MonitorAppearance.color(kind),size:18)
+                Text(L(kind.title)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+                MetricValue(value:rate.value,unit:rate.unit,size:16,unitSize:11).layoutPriority(1)
                 Spacer(minLength:0)
                 MetricCardSparkline(points:history.points(kind,minutes:2),ending:history.end,kind:kind)
-                    .frame(minWidth:40,maxWidth:108).frame(height:34)
+                    .frame(minWidth:34,maxWidth:84).frame(height:24)
                 OverviewChevron()
             }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
         }.buttonStyle(OverviewButtonStyle())
@@ -161,19 +161,17 @@ struct MetricSummaryCard:View {
     let value:String
     let unit:String
     let detail:String
-    let symbol:String
-    var trendKind:MetricKind?
+    let kind:MetricKind
     var trend:[MetricPoint]=[]
     var trendEnd:Date?
     var caption:String?
     var level:CPULoadLevel = .normal
     let action:()->Void
     private var displayDetail:String {L(detail)}
-    private var tone:Color {trendKind.map{MonitorAppearance.metric($0)} ?? .secondary}
     var body:some View {
         let button=Button(action:action) {cardContent}.buttonStyle(OverviewButtonStyle())
         let extra=caption.flatMap{$0 == detail ? nil:" · "+L($0)} ?? ""
-        return button.help(displayDetail+" · "+(trendKind == nil ? L("指标详情"):L("最近 2 分钟")))
+        return button.help(displayDetail+" · "+(trendEnd == nil ? L("指标详情"):L("最近 2 分钟")))
             .accessibilityLabel(L(title)+" · "+value+" "+unit+" · "+displayDetail+extra)
     }
     private var cardContent:some View {
@@ -191,7 +189,7 @@ struct MetricSummaryCard:View {
             Label {
                 Text(L(title)).foregroundColor(Palette.secondaryText).lineLimit(1).minimumScaleFactor(0.82)
             } icon:{
-                Image(systemName:AppSymbols.resolve(symbol)).foregroundColor(tone)
+                AppGlyph(MonitorAppearance.symbol(kind),tint:MonitorAppearance.color(kind),size:18)
             }.font(.system(size:12))
             Spacer(minLength:4)
             OverviewChevron()
@@ -199,14 +197,17 @@ struct MetricSummaryCard:View {
     }
     private var valueRow:some View {
         HStack(alignment:.center,spacing:5) {
-            MetricValue(value:value,unit:value=="—" ? "":unit,size:trendKind==nil ? 20:28,
+            MetricValue(value:value,unit:value=="—" ? "":unit,size:trendEnd==nil ? 20:28,
+                        minimumScale:kind == .memory ? 0.62:0.8,
                         foreground:level.readingColor()).layoutPriority(1)
-            Spacer(minLength:0)
-            if value != "—",let trendKind,let trendEnd {
-                MetricCardSparkline(points:trend,ending:trendEnd,kind:trendKind)
+            if value != "—",let trendEnd {
+                MetricCardSparkline(points:trend,ending:trendEnd,kind:kind)
                     .frame(minWidth:24,maxWidth:68).frame(height:32)
+                    .frame(maxWidth:.infinity,alignment:.trailing)
+            } else {
+                Spacer(minLength:0)
             }
-        }.frame(maxWidth:.infinity,minHeight:trendKind==nil ? 24:34,alignment:.leading)
+        }.frame(maxWidth:.infinity,minHeight:trendEnd==nil ? 24:34,alignment:.leading)
     }
 }
 
@@ -221,7 +222,7 @@ struct MetricCardSparkline:View {
     private var scale:ClosedRange<Double> {
         MetricPlot.scale(visible.compactMap(\.value),automatic:!kind.isNetwork,upper:kind.fixedUpper)
     }
-    private var tone:Color {MonitorAppearance.metric(kind)}
+    private var tone:Color {MonitorAppearance.color(kind)}
     private var runs:[CPULoadRun] {MetricWarningBands.runs(points,kind:kind,enabled:warningsEnabled,budget:50)}
     @ViewBuilder var body:some View {
         MetricPlotView(series:MetricPlotView.metricSeries(runs,normal:tone,filled:true),xRange:(starting ?? ending.addingTimeInterval(-120)).timeIntervalSince1970...ending.timeIntervalSince1970,yRange:scale,placeholder:kind.isNetwork ? nil:L("采样中")).accessibilityHidden(true)
@@ -247,7 +248,7 @@ struct ThermalOverview:View {
                         let level=model.menuCPUWarnings ? MetricWarningBands.level(value,kind:kind):.normal
                         let detail=kind == .fan ? model.coolingStatus:"传感器最高温度"
                         MetricSummaryCard(title:kind.title,value:valueText(value),unit:kind == .fan ? "RPM":"°C",detail:detail,
-                                          symbol:MonitorAppearance.symbol(kind),level:level,action:{onOpen(kind)})
+                                          kind:kind,level:level,action:{onOpen(kind)})
                     }
                 }
                 Divider().opacity(0.45)
@@ -262,7 +263,7 @@ struct ThermalOverview:View {
                     Spacer(minLength:4)
                     if visible.contains(.fan) {Text(L(model.coolingStatus)).lineLimit(1)}
                     Button {model.navigation.page = .thermal} label:{
-                        Label(L("温度控制"),systemImage:AppSymbols.resolve("slider.horizontal.3"))
+                        Label(L("温度控制"),systemImage:AppSymbols.resolve(ConsolePage.thermal.symbol))
                     }.buttonStyle(AppChoiceButtonStyle()).fixedSize()
                 }.font(AppTypography.caption).foregroundColor(Palette.secondaryText)
             }.subtlePanel(padding:14)

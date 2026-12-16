@@ -1,0 +1,240 @@
+import AppKit
+
+/// Vector artwork for the scan panel. Coordinates are in points about the lens centre.
+/// The orbits show activity, never a percentage of an unknown number of files.
+struct ScanArtwork {
+    let animated:Bool
+    let dark:Bool
+    private static let space=CGColorSpace(name:CGColorSpace.sRGB)!
+    private static let turn=2*CGFloat.pi
+    private let violet:UInt32=0x8262FF,cyan:UInt32=0x36DBEB
+
+    private func color(_ rgb:UInt32,_ alpha:CGFloat=1)->CGColor {
+        CGColor(srgbRed:CGFloat(rgb>>16)/255,green:CGFloat((rgb>>8)&255)/255,blue:CGFloat(rgb&255)/255,alpha:alpha)
+    }
+    private func gradient(_ colors:[CGColor])->CGGradient {
+        CGGradient(colorsSpace:Self.space,colors:colors as CFArray,locations:nil)!
+    }
+    private func disc(_ radius:CGFloat,_ center:CGPoint = .zero)->CGRect {
+        CGRect(x:center.x-radius,y:center.y-radius,width:radius*2,height:radius*2)
+    }
+    private func glow(_ ctx:CGContext,_ point:CGPoint,_ radius:CGFloat,_ rgb:UInt32,_ alpha:CGFloat) {
+        ctx.drawRadialGradient(gradient([color(rgb,alpha),color(rgb,alpha*0.34),color(rgb,0)]),
+                               startCenter:point,startRadius:0,endCenter:point,endRadius:radius,options:[])
+    }
+
+    // Each texture is drawn once per appearance. Core Animation moves the layers
+    // on the compositor, without a display-link callback or a SwiftUI timer.
+    private func sprite(_ width:Int,_ height:Int,_ paint:(CGContext)->Void)->CALayer {
+        let layer=CALayer()
+        layer.bounds=CGRect(x:0,y:0,width:width,height:height)
+        guard let ctx=CGContext(data:nil,width:2*width,height:2*height,bitsPerComponent:8,bytesPerRow:0,
+                                space:Self.space,bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else{return layer}
+        ctx.scaleBy(x:2,y:2)
+        ctx.translateBy(x:CGFloat(width)/2,y:CGFloat(height)/2)
+        ctx.setLineCap(.round);ctx.setLineJoin(.round)
+        paint(ctx)
+        layer.contents=ctx.makeImage()
+        layer.contentsScale=2
+        return layer
+    }
+
+    private func loop(_ layer:CALayer,_ property:String,_ values:[Any],_ duration:Double,offset:Double=0) {
+        guard animated else{return}
+        let animation=CAKeyframeAnimation(keyPath:property)
+        animation.values=values;animation.duration=duration
+        animation.repeatCount = .infinity
+        animation.timeOffset=offset*duration
+        layer.add(animation,forKey:property)
+    }
+
+    func build()->(root:CALayer,halo:CALayer) {
+        let stage=CALayer()
+        let halo=sprite(680,300) {ctx in
+            ctx.scaleBy(x:1.8,y:1)
+            glow(ctx,CGPoint(x:-34,y:0),146,violet,dark ? 0.36:0.17)
+            glow(ctx,CGPoint(x:46,y:6),136,cyan,dark ? 0.22:0.14)
+        }
+        stage.addSublayer(halo)
+        loop(halo,"opacity",[0.72,1,0.72],3)
+        for side:CGFloat in [-1,1] {streams(stage,side:side)}
+
+        let front=CALayer()
+        for i in 0..<2 {orbit(stage,front:front,index:i)}
+        let lens=CALayer()
+        stage.addSublayer(lens)
+        loop(lens,"transform.scale",[1,1.024,1,0.986,1],4)
+        lens.addSublayer(sprite(260,260,lensBody))
+        let sweep=sprite(226,226,scanner)
+        loop(sweep,"transform.rotation.z",[0,Self.turn],4.8)
+        lens.addSublayer(sweep)
+        let globe=sprite(180,180,wireframe)
+        loop(globe,"transform.rotation.z",[-0.36,-0.08,0.14,-0.08,-0.36],7.5)
+        lens.addSublayer(globe)
+        lens.addSublayer(sprite(180,180,glass))
+        stage.addSublayer(front)
+        return (stage,halo)
+    }
+
+    private func streams(_ stage:CALayer,side:CGFloat) {
+        let rgb:UInt32=side>0 ? (dark ? cyan:0x169AB6):violet
+        let field=CALayer()
+        stage.addSublayer(field)
+        func point(_ u:CGFloat,_ band:CGFloat)->CGPoint {
+            let y=(sin(6.6*u+band*0.58+side)*25+sin(3.2*u-side)*14+band*17)*(0.44+u)
+            return CGPoint(x:side*(54+292*u),y:y)
+        }
+        let strands=sprite(700,250) {ctx in
+            for line in -6...6 {
+                let band=CGFloat(line)/6
+                ctx.beginPath()
+                for i in 0...72 {
+                    let u=CGFloat(i)/72,p=point(u,band)
+                    if i==0 {ctx.move(to:p)} else {ctx.addLine(to:p)}
+                }
+                ctx.setStrokeColor(color(rgb,(dark ? 0.17:0.13)*(1-abs(band)*0.55)))
+                ctx.setLineWidth(line==0 ? 1:0.55)
+                ctx.strokePath()
+            }
+            ctx.setBlendMode(.destinationIn)
+            ctx.drawLinearGradient(gradient([color(rgb),color(rgb,0)]),
+                                   start:CGPoint(x:210*side,y:0),end:CGPoint(x:346*side,y:0),
+                                   options:[.drawsBeforeStartLocation,.drawsAfterEndLocation])
+        }
+        field.addSublayer(strands)
+        loop(field,"transform.rotation.z",[-0.06,0.05,0.09,0.05,-0.06],side>0 ? 6:7)
+        loop(field,"transform.scale.y",[0.82,1,1.15,1,0.82],4.8)
+        for i in 0..<57 {
+            let seed=CGFloat(i)
+            let position=(seed*0.618034).truncatingRemainder(dividingBy:1)
+            let band=sin(seed*2.7)*(i%3==0 ? 3.1:1.2)
+            let dot=CALayer()
+            let size:CGFloat=i%11==0 ? 4:(i%4==0 ? 3:1.8)
+            dot.bounds=CGRect(x:0,y:0,width:size,height:size)
+            dot.backgroundColor=color(rgb,dark ? 0.96:0.8)
+            if i%11==0 {dot.setAffineTransform(CGAffineTransform(rotationAngle:0.75))}
+            else {dot.cornerRadius=size/2}
+            dot.position=point(1-position,band)
+            dot.opacity=Float(sin(.pi*position))
+            field.addSublayer(dot)
+            if animated {
+                let speed=2.3+Double(i%7)*0.38
+                let points=(0...24).map{NSValue(point:point(1-CGFloat($0)/24,band))}
+                loop(dot,"position",points,speed,offset:position)
+                loop(dot,"opacity",[0,0.55,0.95,0.90,0.35,0],speed,offset:position)
+            }
+        }
+    }
+
+    // The two halves of a tilted orbit pass behind and in front of the lens.
+    private func orbit(_ stage:CALayer,front:CALayer,index:Int) {
+        let primary=index==0
+        let rgb:UInt32=primary ? (dark ? cyan:0x189FC9):(dark ? 0xBD9AFF:0x7851EB)
+        let width:CGFloat=primary ? 152:133
+        let height:CGFloat=primary ? 52:70
+        let tilt:CGFloat=primary ? 0.33:-0.52
+        let duration=primary ? 4.2:5.4
+        for near in [false,true] {
+            let group=CALayer()
+            group.setAffineTransform(CGAffineTransform(rotationAngle:tilt))
+            let line=sprite(320,152) {ctx in
+                ctx.scaleBy(x:1,y:height/width)
+                ctx.addArc(center:.zero,radius:width,startAngle:near ? .pi:0,endAngle:near ? Self.turn:.pi,clockwise:false)
+                ctx.setStrokeColor(color(rgb,dark ? 0.53:0.4))
+                ctx.setLineWidth(1.7)
+                ctx.strokePath()
+            }
+            group.addSublayer(line)
+            let comet=sprite(42,42) {ctx in
+                glow(ctx,.zero,18,rgb,0.95)
+                ctx.setFillColor(color(0xFFFFFF));ctx.fillEllipse(in:disc(3.4))
+                ctx.setStrokeColor(color(rgb,0.86));ctx.setLineWidth(1.3);ctx.strokeEllipse(in:disc(4.0))
+            }
+            var path=[NSValue](),opacity=[Double]()
+            for i in 0...96 {
+                let theta=CGFloat(i)*Self.turn/96*(primary ? 1:-1)+(primary ? 2.57:0.84)
+                path.append(NSValue(point:CGPoint(x:width*cos(theta),y:height*sin(theta))))
+                opacity.append((sin(theta)<0)==near ? 1:0)
+            }
+            comet.position=path[0].pointValue
+            comet.opacity=Float(opacity[0])
+            group.addSublayer(comet)
+            (near ? front:stage).addSublayer(group)
+            loop(comet,"position",path,duration)
+            loop(comet,"opacity",opacity,duration)
+            loop(group,"transform.rotation.z",[tilt-0.09,tilt,tilt+0.09,tilt,tilt-0.09],duration*1.5)
+        }
+    }
+
+    private func lensBody(_ ctx:CGContext) {
+        glow(ctx,.zero,128,violet,0.54)
+        ctx.saveGState()
+        ctx.addEllipse(in:disc(88));ctx.clip()
+        let body=gradient([color(0x9FEFFF),color(0x4978EE),color(0x4420A2),color(0x211051),color(0x9951FD)])
+        ctx.drawLinearGradient(body,start:CGPoint(x:32,y:84),end:CGPoint(x:-38,y:-82),options:[.drawsBeforeStartLocation,.drawsAfterEndLocation])
+        glow(ctx,CGPoint(x:65,y:-20),94,0x16F4E0,0.92)
+        glow(ctx,CGPoint(x:-58,y:35),94,0xD68AFF,0.9)
+        ctx.restoreGState()
+    }
+
+    private func scanner(_ ctx:CGContext) {
+        ctx.saveGState()
+        ctx.addEllipse(in:disc(88));ctx.clip()
+        glow(ctx,CGPoint(x:79,y:0),58,0xDFFFFF,0.84)
+        for i in 0..<36 {
+            let a=CGFloat(i)/36
+            ctx.move(to:.zero)
+            ctx.addArc(center:.zero,radius:85,startAngle:-a*1.7,endAngle:-(a+0.031)*1.7,clockwise:true)
+            ctx.closePath()
+            ctx.setFillColor(color(0xACFDFF,(1-a)*(1-a)*0.42))
+            ctx.fillPath()
+        }
+        ctx.restoreGState()
+        // Instrument ticks and travelling highlights.
+        for i in 0..<96 {
+            let a=CGFloat(i)*Self.turn/96
+            let n=CGPoint(x:cos(a),y:sin(a))
+            let intensity=pow(max(0,cos(a)),12)
+            let r:CGFloat=i%8==0 ? 107:103
+            ctx.move(to:CGPoint(x:n.x*100,y:n.y*100))
+            ctx.addLine(to:CGPoint(x:n.x*r,y:n.y*r))
+            ctx.setStrokeColor(color(dark ? 0xC8D4FF:0x7361C9,0.25+0.62*intensity))
+            ctx.strokePath()
+        }
+        ctx.setLineWidth(2.4)
+        for start in [CGFloat(0),CGFloat.pi] {
+            ctx.setStrokeColor(color(dark ? 0xACFEFF:0x6752DB,0.86))
+            ctx.addArc(center:.zero,radius:94,startAngle:start-0.82,endAngle:start,clockwise:false)
+            ctx.strokePath()
+        }
+    }
+
+    private func wireframe(_ ctx:CGContext) {
+        ctx.saveGState()
+        ctx.addEllipse(in:disc(87));ctx.clip()
+        ctx.setLineWidth(0.65)
+        for i in 0..<17 {
+            let u=CGFloat(i)/17
+            let y=cos(u * .pi)*86
+            let r=sin(u * .pi)*86
+            ctx.setStrokeColor(color(0xC9FFFF,0.24))
+            ctx.setLineWidth(0.62)
+            ctx.strokeEllipse(in:CGRect(x:-r,y:y-r*0.30,width:2*r,height:r*0.60))
+        }
+        ctx.restoreGState()
+    }
+
+    private func glass(_ ctx:CGContext) {
+        ctx.saveGState()
+        ctx.addEllipse(in:disc(88));ctx.clip()
+        let glass=gradient([color(0xFFFFFF,0.40),color(0xB4EAFF,0.06),color(0xFFFFFF,0)])
+        ctx.drawLinearGradient(glass,start:CGPoint(x:0,y:86),end:CGPoint(x:5,y:16),options:[])
+        ctx.restoreGState()
+        ctx.setLineWidth(1.3)
+        ctx.setStrokeColor(color(0xFFFFFF,0.78));ctx.strokeEllipse(in:disc(87.4))
+        ctx.setStrokeColor(color(0xDDD5FF,0.43));ctx.strokeEllipse(in:disc(68))
+        let inner=gradient([color(0x34257C,0.84),color(0x281565,0.84),color(0x663DDD,0.82)])
+        ctx.drawRadialGradient(inner,startCenter:CGPoint(x:0,y:6),startRadius:0,endCenter:.zero,endRadius:56,options:[])
+        ctx.setStrokeColor(color(0xDAE7FF,0.60));ctx.strokeEllipse(in:disc(56))
+    }
+}

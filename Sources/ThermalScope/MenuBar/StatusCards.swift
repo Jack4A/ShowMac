@@ -117,6 +117,8 @@ extension AppModel {
 }
 
 enum StatusCardLayout {
+    // Header, toolbar, space between sections and outer insets.
+    static let chromeHeight:CGFloat=114
     static let tileHeight:CGFloat=78
     static let wideHeight:CGFloat=58
     static let spacing:CGFloat=8
@@ -129,8 +131,9 @@ enum StatusCardLayout {
 /// Quiet surfaces keep the trend and current reading above the background.
 struct StatusCardSurface:ViewModifier {
     var hovered=false
+    var tint:Color=Palette.violet
     func body(content:Content)->some View {
-        content.modifier(NeutralPanelSurface(radius:12,hovered:hovered))
+        content.modifier(NeutralPanelSurface(radius:12,hovered:hovered,glassTint:tint))
     }
 }
 
@@ -146,7 +149,12 @@ struct StatusMetricCard:View {
     init(model:AppModel,source:StatusCardSource,wide:Bool=false,onOpen:@escaping()->Void) {
         self.model=model;readings=model.readings;metrics=model.metricHistory;sensors=model.sensorHistory;self.source=source;self.wide=wide;self.onOpen=onOpen
     }
-    private var accent:Color {source.warningKind.map(MonitorAppearance.metric) ?? Palette.violet}
+    private var accent:Color {
+        switch source {
+        case .metric(let kind):return MonitorAppearance.color(kind)
+        case .sensor(let ref):return MonitorAppearance.sensorColor(ref.kind)
+        }
+    }
     private var full:[MetricPoint] {source.points(model,minutes:model.statusMinutes)}
     private var end:Date {source.sensor == nil ? metrics.end:sensors.end}
     private var runs:[CPULoadRun] {MetricWarningBands.runs(full,kind:source.warningKind,enabled:model.menuCPUWarnings,budget:80)}
@@ -176,7 +184,7 @@ struct StatusMetricCard:View {
                 }
             }.padding(.horizontal,12).padding(.vertical,10)
                 .frame(maxWidth:.infinity,alignment:.leading).frame(height:wide ? StatusCardLayout.wideHeight:StatusCardLayout.tileHeight)
-                .modifier(StatusCardSurface(hovered:hovered))
+                .modifier(StatusCardSurface(hovered:hovered,tint:accent))
                 .contentShape(RoundedRectangle(cornerRadius:12,style:.continuous))
         }.buttonStyle(.plain).onHover{hovered=$0}
             .help(cardDescription)
@@ -188,7 +196,7 @@ struct StatusMetricCard:View {
         let display=source.display(source.value(readings))
         let title=wide ? source.title(model):source.compactTitle(model)
         return HStack(alignment:.firstTextBaseline,spacing:5) {
-            Image(systemName:AppSymbols.resolve(source.symbol)).font(.system(size:11,weight:.medium)).foregroundColor(accent).frame(width:12)
+            AppGlyph(source.symbol,tint:accent,size:16).alignmentGuide(.firstTextBaseline){$0.height-4}
             Text(title).font(.system(size:11,weight:.medium)).foregroundColor(Palette.secondaryText).lineLimit(1).minimumScaleFactor(0.9)
             Spacer(minLength:2)
             MetricValue(value:display.value,unit:display.unit,size:source.isNetwork ? 18:21,unitSize:10,foreground:level.readingColor())

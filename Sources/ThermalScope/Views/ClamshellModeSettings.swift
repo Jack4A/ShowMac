@@ -53,7 +53,7 @@ struct ClamshellModeSettings:View {
                     .menuStyle(BorderlessButtonMenuStyle())
                     .fixedSize()
                     .foregroundColor(Palette.secondaryText)
-                    .disabled(busy || mode.changing || !mode.canArmAutomatic)
+                    .disabled(busy || mode.changing || mode.timed || !mode.canArmAutomatic)
                     .help(L("更多选项")).accessibilityLabel(L("合盖运行")+" · "+L("更多选项"))
                     .accessibilityIdentifier("clamshellMoreOptions")
         }.help(L(mode.detail)).accessibilityValue(L(mode.detail))

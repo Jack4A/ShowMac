@@ -89,7 +89,7 @@ struct TokenDashboard:View {
                         controls
                         TokenSummary(report:report,period:selection.period)
                             .id(navigation.tokenProvider+selection.period.rawValue+String(range.start.timeIntervalSince1970))
-                    }.padding(18).modifier(NeutralPanelSurface(accent:Palette.violet))
+                    }.padding(18).modifier(NeutralPanelSurface())
                     let distribution=TokenModelDistribution(report.models)
                     if showCalendar || distribution.modelCount>0 {
                         HStack(spacing:14) {

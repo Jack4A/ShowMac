@@ -6,6 +6,10 @@ import ThermalCore
         guard CommandLine.arguments.contains("--ui-check") else {print("Use --menu-customization-check --ui-check for isolated preferences.");exit(2)}
         _=NSApplication.shared
         do {
+            let square=NSRect(x:0,y:0,width:14,height:14)
+            guard AppSymbols.fittedRect(NSSize(width:20,height:10),in:square)==NSRect(x:0,y:3.5,width:14,height:7),
+                  AppSymbols.fittedRect(NSSize(width:10,height:20),in:square)==NSRect(x:3.5,y:0,width:7,height:14),
+                  AppSymbols.fittedRect(.zero,in:square) == .zero else{throw ScopeError.message("Menu icon lost its aspect ratio")}
             var font=MenuTypography();font.size = .nan
             guard font.safeSize==11.5 else{throw ScopeError.message("Invalid font size was not bounded")}
             font.size=40;guard font.safeSize==13 else{throw ScopeError.message("Large font was not bounded")}

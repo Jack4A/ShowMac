@@ -63,6 +63,7 @@ struct ApplicationReviewSheet:View {
         VStack(alignment:.leading,spacing:18) {
             HStack {Text(title).font(.title2.bold());Spacer();Button(L("完成"),action:onClose).keyboardShortcut(.cancelAction)}
             Text(L("以下是当前关联进程。退出应用需要确认，并可能影响正在进行的任务。")).font(.system(size:12)).foregroundColor(Palette.secondaryText)
+            ProcessExplanation(name:title,rows:matches)
             ScrollView(showsIndicators:false) {
                 VStack(alignment:.leading,spacing:12) {
                     if matches.isEmpty {Text(L("该应用或进程已结束，当前没有可审阅的读数。")).font(.system(size:12)).foregroundColor(Palette.secondaryText)}
@@ -70,6 +71,7 @@ struct ApplicationReviewSheet:View {
                         HStack {
                             VStack(alignment:.leading,spacing:3) {Text(row.name).font(.system(size:12,weight:.medium));Text(verbatim:"PID \(row.reading.pid)").font(.system(size:12,design:.monospaced)).foregroundColor(Palette.secondaryText)}
                             Spacer();Text(String(format:"%.1f%%",row.reading.cpu)).appMonospacedDigit().frame(width:70,alignment:.trailing)
+                            Text(ByteCountFormatter.string(fromByteCount:Int64(clamping:row.reading.memory),countStyle:.memory)).appMonospacedDigit().frame(width:84,alignment:.trailing)
                             Text(diskRateText(row.reading.diskRate)).appMonospacedDigit().frame(width:95,alignment:.trailing)
                         }.font(.system(size:12)).padding(.vertical,4)
                     }
@@ -81,7 +83,9 @@ struct ApplicationReviewSheet:View {
                     Button(L("打开应用")){_ = target.activate(options:.activateIgnoringOtherApps)}
                 }
                 Spacer()
-                Button(L("请求正常退出")){candidate=matches.first(where:{$0.canQuit})}.disabled(!matches.contains(where:{$0.canQuit}))
+                if matches.contains(where:observer.isProtected) {
+                    Label(L("任务运行中，已保护"),systemImage:"lock").font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                } else {Button(L("请求正常退出")){candidate=matches.first(where:{$0.canQuit})}.disabled(!matches.contains(where:{$0.canQuit}))}
             }
             if !observer.actionMessage.isEmpty {Text(L(observer.actionMessage)).font(.system(size:12)).foregroundColor(Palette.secondaryText)}
         }.padding(24).frame(width:650,height:500)

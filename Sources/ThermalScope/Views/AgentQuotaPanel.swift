@@ -174,7 +174,7 @@ struct StatusTokenSummary:View {
         return Button(action:onOpen) {
             HStack(spacing:12) {
                 if let count=content.usage {
-                    Image(systemName:"number.circle").foregroundColor(Palette.violet)
+                    AppGlyph(ConsolePage.tokens.symbol,tint:MonitorAppearance.accent,size:22)
                     VStack(alignment:.leading,spacing:4) {
                         Text(content.period == .day ? L("今日 Token"):L(content.period.currentTitle)+" Token")
                             .font(AppTypography.caption).foregroundColor(Palette.secondaryText)

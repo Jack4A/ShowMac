@@ -50,14 +50,14 @@ struct ElectricityUsagePage:View {
                         ElectricityUsageChart(report:report,selected:selected,onSelect:select)
                             .id(report.range.start)
                     }
-                }.padding(18).modifier(NeutralPanelSurface(accent:Palette.teal)).id("electricitySummary")
+                }.padding(18).modifier(NeutralPanelSurface()).id("electricitySummary")
             }
             if loggedDays>0 || !records.isEmpty {
                 HStack(spacing:14) {
                     if loggedDays>0 {
                         UsageCalendar(days:days,title:L("用电记录"),
                                       count:String(format:L("已记录 %d 天"),loggedDays),
-                                      color:Palette.teal,magnitude:{$0},formatted:ElectricityFormat.energyLabel,
+                                      color:MonitorAppearance.energy,magnitude:{$0},formatted:ElectricityFormat.energyLabel,
                                       selection:Binding(get:{navigation.energySelection},set:{navigation.energySelection=$0;resetPowerRange()}))
                             .accessibilityIdentifier("electricityActivity")
                     }

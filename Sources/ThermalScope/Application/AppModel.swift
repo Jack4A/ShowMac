@@ -13,7 +13,11 @@ struct TimelineEvent: Identifiable {
 @MainActor final class AppModel: ObservableObject {
     let processes=ProcessObserver()
     let optimization=PowerOptimizationModel()
+    let device=DeviceMonitor()
+    let care=CareStore()
+    let space=SpaceStore()
     let clamshell=ClamshellModeModel(defaults:CommandLine.arguments.contains("--ui-check") ? nil:.standard)
+    lazy var wake=WakeSession(lid:clamshell,battery:{[weak self] in self?.telemetry?.batteryPercent})
     let diagnostics=DiagnosisStore()
     let updates=AppUpdateController()
     let loginItem=LoginItemController(preview:CommandLine.arguments.contains("--ui-check"))
@@ -147,12 +151,14 @@ struct TimelineEvent: Identifiable {
     private var visualUpdatesEnabled=true
     func setVisualUpdatesEnabled(_ enabled:Bool) {
         guard enabled != visualUpdatesEnabled else{return}
+        device.setVisible(enabled)
         visualUpdatesEnabled=enabled
         if enabled {
             readings.resumeVisualUpdates();metricHistory.resumeVisualUpdates();sensorHistory.resumeVisualUpdates();timeline.resumeVisualUpdates();fanControl.resumeVisualUpdates();electricity.resumeVisualUpdates()
         }
     }
     private func receiveTelemetry(_ value:SystemTelemetry) {
+        device.record(value)
         readings.update(value,publish:visualUpdatesEnabled)
     }
     private(set) var history:[Snapshot]=[]
@@ -394,6 +400,42 @@ struct TimelineEvent: Identifiable {
             DispatchQueue.main.async {self?.receiveControl(result);completion?(result)}
         }
     }
+    func updateDNS(_ change:DNSChange?,completion:@escaping(Bool)->Void) {
+        guard AppDistribution.hardwareControlAvailable,!busy,!isFanControlPreview else{completion(false);return}
+        var request=ControlRequest(change==nil ? "flush-dns":"change-dns")
+        request.dns=change;busy=true
+        controller.request(request){[weak self] outcome in
+            DispatchQueue.main.async {
+                guard let self else{return}
+                self.busy=false
+                switch outcome {
+                case .success(let result):self.report(result.message,error:!result.ok);completion(result.ok)
+                case .failure(let error):self.report(error.localizedDescription,error:true);completion(false)
+                }
+            }
+        }
+    }
+    func clearFileCache() {
+        guard AppDistribution.hardwareControlAvailable,!busy,!isFanControlPreview else{return}
+        busy=true
+        let before=readings.telemetry?.memoryUsed
+        controller.request(ControlRequest("purge-cache")) { [weak self] result in
+            let after=SystemTelemetry.read().memoryUsed
+            DispatchQueue.main.async {
+                guard let self else{return}
+                self.busy=false
+                do {
+                    let reply=try result.get()
+                    guard reply.ok else{self.report(reply.message,error:true);return}
+                    var message=L("已清理文件缓存")
+                    if let before,let after {
+                        message+=" · "+L("已用内存")+String(format:" %.2f → %.2f GB",before/1073741824,after/1073741824)
+                    }
+                    self.report(message,error:false)
+                } catch {self.report(error.localizedDescription,error:true)}
+            }
+        }
+    }
     func startCooling() {startFanTest()}
     func stopCooling(after completion:(()->Void)?=nil) {
         guard coolingToken != nil else {completion?();return}
@@ -497,5 +539,5 @@ struct TimelineEvent: Identifiable {
         do { try Export.csv(history).write(to:url,atomically:true,encoding:.utf8); report(String(format:L("已导出 %d 条采样。"),history.count),error:false) }
         catch { report(error.localizedDescription,error:true) }
     }
-    func shutdown() { clamshell.shutdown();fanSuspending=true;fanRestorePending=false;fanStopWork?.cancel();fanAutomationWork?.cancel();electricity.shutdown();tokens.shutdown();updates.shutdown();widgetPublisher.shutdown();controller.shutdown(); processes.shutdown();optimization.shutdown();timer?.cancel() }
+    func shutdown() { device.setActive(false);care.cancel();space.cancel();wake.stop();clamshell.shutdown();fanSuspending=true;fanRestorePending=false;fanStopWork?.cancel();fanAutomationWork?.cancel();electricity.shutdown();tokens.shutdown();updates.shutdown();widgetPublisher.shutdown();controller.shutdown(); processes.shutdown();optimization.shutdown();timer?.cancel() }
 }

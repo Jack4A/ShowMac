@@ -36,7 +36,7 @@ struct FanCurveEditor:View {
     var body:some View {
         VStack(alignment:.leading,spacing:12) {
             HStack(spacing:10) {
-                Image(systemName:AppSymbols.resolve("chart.xyaxis.line")).foregroundColor(Palette.violet)
+                AppGlyph("chart.xyaxis.line",size:21)
                 Text(chartTitle).font(AppTypography.section).lineLimit(1).minimumScaleFactor(0.85)
                 if (sample?.fans.count ?? 0)>1,let fan {
                     Text(String(format:L("风扇 %d"),fan.id+1)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
@@ -88,7 +88,7 @@ struct FanCurveEditor:View {
                 Text(L(curve.sensor == .hottest ? "GPU 温度暂不可读，当前参考 CPU。":"GPU 温度暂不可读，无法按 GPU 调速。"))
                     .font(.system(size:12)).foregroundColor(.orange)
             }
-        }.padding(18).modifier(NeutralPanelSurface(accent:Palette.violet))
+        }.padding(18).modifier(NeutralPanelSurface())
             .onChange(of:editing){active in
                 if active {selectedPoint=min(selectedPoint,max(0,curve.points.count-1))}
             }
@@ -163,7 +163,7 @@ struct FanCurveEditor:View {
         return .init(x:point.temperature,y:rpm(point.percent))
     }
     @ViewBuilder var curveChart:some View {
-        MetricPlotView(series:[.init(id:"fan",points:curve.points.map{.init(x:$0.temperature,y:rpm($0.percent))},color:Palette.violet,filled:true,markers:true)],xRange:30...100,yRange:minimum...(maximum+(maximum-minimum)*0.12),rules:sample.flatMap{curve.sensor.temperature(in:$0)}.map{[.init(id:"current",x:$0)]} ?? [],axes:true,xTicks:[30,40,50,60,70,80,90,100],xLabel:{String(format:"%.0f°C",$0)},selection:selectedMarker,selectionColor:Palette.teal,onDrag:{location,coordinates in
+        MetricPlotView(series:[.init(id:"fan",points:curve.points.map{.init(x:$0.temperature,y:rpm($0.percent))},color:Palette.violet,filled:true,markers:true)],xRange:30...100,yRange:minimum...(maximum+(maximum-minimum)*0.12),rules:sample.flatMap{curve.sensor.temperature(in:$0)}.map{[.init(id:"current",x:$0)]} ?? [],axes:true,xTicks:[30,40,50,60,70,80,90,100],xLabel:{String(format:"%.0f°C",$0)},selection:selectedMarker,selectionColor:Palette.violet,onDrag:{location,coordinates in
             guard editable else{return}
             if dragging==nil {
                 let distances=curve.points.enumerated().map {index,point in

@@ -78,6 +78,28 @@ final class SessionControl {
         #endif
         switch request.command {
         case "hello","status":return status()
+        case "flush-dns":
+            guard try ProcessRunner.run("/usr/bin/dscacheutil",["-flushcache"],timeout:6).status==0,
+                  try ProcessRunner.run("/usr/bin/killall",["-HUP","mDNSResponder"],timeout:6).status==0 else{throw ScopeError.message("无法刷新 DNS 缓存")}
+            var reply=status();reply.ok=true;reply.message="已刷新 DNS 缓存";return reply
+        case "change-dns":
+            guard let change=request.dns else{throw ScopeError.message("无效的 DNS 设置")}
+            let connection=LocalConnection.read()
+            try change.verifyConnection(connection)
+            let servers=change.after.isEmpty ? ["Empty"]:change.after
+            let result=try ProcessRunner.run("/usr/sbin/networksetup",["-setdnsservers",connection.name]+servers,timeout:10)
+            guard result.status==0 else{throw ScopeError.message("无法修改 DNS")}
+            for _ in 0..<20 {
+                let current=LocalConnection.read()
+                if current.serviceID==change.serviceID && current.manual==change.after {
+                    var reply=status();reply.ok=true;reply.message="已更新 DNS";return reply
+                }
+                Thread.sleep(forTimeInterval:0.1)
+            }
+            throw ScopeError.message("无法确认 DNS 设置，请在系统设置中检查。")
+        case "purge-cache":
+            guard try ProcessRunner.run("/usr/sbin/purge",[],timeout:25).status==0 else {throw ScopeError.message("未能清理文件缓存")}
+            var reply=status();reply.ok=true;reply.message="已清理文件缓存";return reply
         case "power-optimize","power-restore":
             let hardware=SystemPowerAccess()
             let outcome:PowerOutcome

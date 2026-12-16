@@ -62,7 +62,7 @@ struct SensorSparkline:View {
     let range:TrendRange
     let kind:HardwareSensorKind
     var warningKind:MetricKind?
-    var color:Color=Palette.violet
+    private var color:Color {MonitorAppearance.sensorColor(kind)}
     @ViewBuilder var body:some View {
         let runs=MetricWarningBands.runs(points,kind:warningKind,enabled:warningsEnabled,budget:80)
         MetricPlotView(series:MetricPlotView.metricSeries(runs,normal:color,filled:true),xRange:range.start(first:points.firstReadingDate,end:end).timeIntervalSince1970...end.timeIntervalSince1970,yRange:sensorTrendScale(points,kind:kind)).accessibilityHidden(true)
@@ -127,13 +127,13 @@ struct SensorTrendSheet:View {
                         Text(range.periodText(first:full.firstReadingDate,last:full.lastReadingDate))
                     }.font(AppTypography.caption).appMonospacedDigit().foregroundColor(Palette.secondaryText).frame(height:18)
                 }
-            }.padding(16).modifier(NeutralPanelSurface(accent:initial.component.tint))
+            }.padding(16).modifier(NeutralPanelSurface())
             Text(L("仅保留本次运行最近 30 分钟；退出后清空。")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
         }.padding(24).frame(width:620).background(Palette.canvas)
             .onChange(of:range){_ in hovered=nil}
     }
     @ViewBuilder private var trendChart:some View {
-        MetricPlotView(series:MetricPlotView.metricSeries(runs,normal:initial.component.tint,filled:true),xRange:start.timeIntervalSince1970...end.timeIntervalSince1970,yRange:scale,axes:true,xLabel:MetricPlotView.timeLabel(span:end.timeIntervalSince(start)),selection:hovered.flatMap{point in point.value.map{.init(x:point.date.timeIntervalSince1970,y:$0)}},selectionColor:initial.component.tint,onInspect:{value in
+        MetricPlotView(series:MetricPlotView.metricSeries(runs,normal:MonitorAppearance.sensorColor(initial.kind),filled:true),xRange:start.timeIntervalSince1970...end.timeIntervalSince1970,yRange:scale,axes:true,xLabel:MetricPlotView.timeLabel(span:end.timeIntervalSince(start)),selection:hovered.flatMap{point in point.value.map{.init(x:point.date.timeIntervalSince1970,y:$0)}},selectionColor:MonitorAppearance.sensorColor(initial.kind),onInspect:{value in
             hovered=value.flatMap{MetricPlot.nearest(full,to:Date(timeIntervalSince1970:$0),maximumDistance:15)}
         }).frame(height:160).accessibilityElement(children:.ignore).accessibilityLabel(title+" · "+L("趋势图"))
 

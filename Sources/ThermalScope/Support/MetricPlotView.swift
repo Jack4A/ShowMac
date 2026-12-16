@@ -62,7 +62,9 @@ struct MetricPlotView: View {
                     let position=coordinates.position(x:selection.x,y:selection.y)
                     Path {path in path.move(to:CGPoint(x:position.x,y:frame.minY));path.addLine(to:CGPoint(x:position.x,y:frame.maxY))}
                         .stroke(Palette.secondaryText.opacity(0.4),lineWidth:1)
-                    Circle().fill(selectionColor).frame(width:7,height:7).position(position)
+                    Circle().fill(selectionColor).frame(width:9,height:9)
+                        .appOverlay {Circle().stroke(Palette.surface,lineWidth:2)}
+                        .position(position)
                 }
                 if let placeholder,!series.contains(where: {!$0.points.isEmpty}) {
                     Text(placeholder).font(AppTypography.caption).foregroundColor(Palette.secondaryText).frame(maxWidth:.infinity,maxHeight:.infinity)

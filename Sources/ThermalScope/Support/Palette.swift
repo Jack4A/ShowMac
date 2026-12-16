@@ -16,17 +16,14 @@ enum Palette {
         appearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua ? native(0x19181E):native(0xF4F5F7)
     })
     static let canvas=Color(windowBackground)
-    static let detailTop=adaptive((0.957,0.961,0.969),(0.137,0.129,0.173))
     static let primaryText=adaptive((0.141,0.141,0.149),(0.922,0.918,0.941))
     static let sidebarEdge=adaptive((0.835,0.847,0.886),(0.259,0.251,0.302))
     static let surface=adaptive((1,1,1),(0.159,0.152,0.188))
     static let inset=adaptive((0.925,0.937,0.953),(0.110,0.104,0.130))
-    static let sidebarTop=adaptive((0.925,0.933,0.957),(0.204,0.176,0.200))
-    static let sidebarBottom=adaptive((0.953,0.957,0.973),(0.137,0.129,0.157))
     static let selection=adaptive((0.933,0.906,0.969),(0.231,0.200,0.294))
-    static let controlBackground=adaptive((0.957,0.941,0.973),(0.188,0.165,0.231))
+    static let controlBackground=canvas
     static let controlHover=adaptive((0.925,0.898,0.957),(0.231,0.192,0.282))
-    static let controlBorder=adaptive((0.859,0.812,0.914),(0.294,0.239,0.376))
+    static let controlBorder=border
     static let border=adaptive((0.851,0.871,0.906),(0.231,0.212,0.271))
     static let highlight=adaptive((1,1,1),(0.24,0.23,0.32))
     static let warmReading=adaptive((0.66,0.31,0.025),(1,0.70,0.40))
@@ -52,7 +49,7 @@ enum Palette {
         default:return .secondary
         }
     }
-    private static func native(_ hex:UInt32)->NSColor {
+    static func native(_ hex:UInt32)->NSColor {
         NSColor(srgbRed:Double((hex>>16)&255)/255,green:Double((hex>>8)&255)/255,blue:Double(hex&255)/255,alpha:1)
     }
     static func navigationIcon(dark:Bool,selected:Bool)->NSColor {

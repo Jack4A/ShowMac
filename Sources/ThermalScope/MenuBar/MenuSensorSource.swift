@@ -22,7 +22,7 @@ struct MenuSensorReference:Codable,Hashable,Identifiable {
     var symbol:String {
         switch kind {
         case .temperature:
-            if isCommon {return ["cpu":"cpu","gpu":"display","memory":"memorychip","storage":"internaldrive"][key] ?? "thermometer.medium"}
+            if isCommon {return ["cpu":"cpu","gpu":MonitorAppearance.graphicsSymbol,"memory":"memorychip","storage":"internaldrive"][key] ?? "thermometer.medium"}
             return "thermometer.medium"
         case .fan:return "fanblades"
         case .power:return "bolt"

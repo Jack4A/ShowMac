@@ -51,21 +51,27 @@ struct SidebarNavigationTable:NSViewRepresentable {
         weak var table:NSTableView?
         weak var scroll:SidebarScrollView?
         private var items:[Item]=[]
+        private var rows:[Item?]=[]
         private var dark=false
         private var syncing=false
         init(selection:Binding<String?>){self.selection=selection}
         // Keep infrequent destinations together at the foot of the native list.
-        private var spacer:Int {max(1,items.count-1)}
-        private func item(_ row:Int)->Item? {
-            guard row>0,row != spacer else{return nil}
-            let index=row-(row<spacer ? 1:2)
-            return items.indices.contains(index) ? items[index]:nil
-        }
+        private var spacer:Int {max(1,rows.count-3)}
+        private func item(_ row:Int)->Item? {rows.indices.contains(row) ? rows[row]:nil}
         func update(items:[Item],dark:Bool) {
             guard let table else{return}
             let changed=self.items.map(\.title) != items.map(\.title) || self.items.map(\.id) != items.map(\.id) || self.dark != dark
             self.items=items;self.dark=dark;syncing=true
-            if changed {table.reloadData();resizeSpacer()}
+            if changed {
+                rows=[nil]
+                for (index,item) in items.enumerated() {
+                    if item.id==ConsolePage.care.rawValue || item.id==ConsolePage.sensors.rawValue || index==items.count-2 {
+                        rows.append(nil)
+                    }
+                    rows.append(item)
+                }
+                table.reloadData();resizeSpacer()
+            }
             let selected=(0..<numberOfRows(in:table)).first{item($0)?.id==selection.wrappedValue}
             if let selected,table.selectedRow != selected {table.selectRowIndexes(IndexSet(integer:selected),byExtendingSelection:false)}
             syncing=false
@@ -74,19 +80,24 @@ struct SidebarNavigationTable:NSViewRepresentable {
             guard let table,!items.isEmpty else{return}
             table.noteHeightOfRows(withIndexesChanged:IndexSet([0,spacer]))
         }
-        func numberOfRows(in tableView:NSTableView)->Int {items.isEmpty ? 0:items.count+2}
+        func numberOfRows(in tableView:NSTableView)->Int {rows.count}
         func tableView(_ tableView:NSTableView,heightOfRow row:Int)->CGFloat {
             let height=scroll?.contentView.bounds.height ?? 600
             let top:CGFloat=10
             let rowHeight:CGFloat=42
             if row==0 {return top}
-            if row==spacer {return max(24,height-top-CGFloat(items.count)*rowHeight)}
+            let gap:CGFloat=19
+            if row==spacer {return max(24,height-top-CGFloat(items.count)*rowHeight-CGFloat(rows.count-items.count-2)*gap)}
+            if item(row)==nil {return gap}
             return rowHeight
         }
         func tableView(_ tableView:NSTableView,shouldSelectRow row:Int)->Bool {item(row) != nil}
         func tableView(_ tableView:NSTableView,rowViewForRow row:Int)->NSTableRowView? {SidebarMaterialRow()}
         func tableView(_ tableView:NSTableView,viewFor tableColumn:NSTableColumn?,row:Int)->NSView? {
-            guard let item=item(row) else{return NSView()}
+            guard let item=item(row) else {
+                if row==0 || row==spacer {return NSView()}
+                return SidebarDivider()
+            }
             let cell=SidebarNavigationCell()
             let icon=NSImageView(),label=NSTextField(wrappingLabelWithString:item.title)
             label.isEditable=false;label.isSelectable=false;label.refusesFirstResponder=true
@@ -96,7 +107,8 @@ struct SidebarNavigationTable:NSViewRepresentable {
             label.maximumNumberOfLines=2;label.lineBreakMode = .byWordWrapping
             cell.imageView=icon;cell.textField=label;cell.toolTip=item.help
             cell.addSubview(icon);cell.addSubview(label)
-            cell.symbolName=item.symbol;cell.dark=dark
+            icon.image=AppSymbols.menuImage(item.symbol)
+            cell.dark=dark
             cell.applyStyle(selected:tableView.selectedRow==row)
             return cell
         }
@@ -112,22 +124,29 @@ struct SidebarNavigationTable:NSViewRepresentable {
     }
 }
 
+private final class SidebarDivider:NSView {
+    override func draw(_ dirtyRect:NSRect) {
+        NSColor.separatorColor.withAlphaComponent(0.18).setFill()
+        NSRect(x:21,y:bounds.midY,width:max(0,bounds.width-42),height:0.75).fill()
+    }
+}
+
 private final class SidebarNavigationCell:NSTableCellView {
-    var symbolName=""
     var dark=false
     func applyStyle(selected:Bool) {
-        imageView?.image=SidebarSymbol.image(symbolName,dark:dark,selected:selected)
+        textField?.font = .systemFont(ofSize:13,weight:selected ? .semibold:.medium)
+        imageView?.contentTintColor=Palette.navigationIcon(dark:dark,selected:selected)
         textField?.textColor=Palette.navigationText(dark:dark,selected:selected)
     }
     override func layout() {
         super.layout()
-        imageView?.frame=NSRect(x:20,y:(bounds.height-20)/2,width:20,height:20)
+        imageView?.frame=NSRect(x:21,y:(bounds.height-26)/2,width:26,height:26)
         guard let label=textField else{return}
-        let width=max(1,bounds.width-62)
+        let width=max(1,bounds.width-68)
         label.preferredMaxLayoutWidth=width
         let measured=(label.stringValue as NSString).boundingRect(with:NSSize(width:width,height:40),options:[.usesLineFragmentOrigin,.usesFontLeading],attributes:[.font:label.font ?? NSFont.systemFont(ofSize:13)])
         let height=min(38,max(18,ceil(measured.height)))
-        label.frame=NSRect(x:48,y:(bounds.height-height)/2,width:width,height:height)
+        label.frame=NSRect(x:56,y:(bounds.height-height)/2,width:width,height:height)
     }
 }
 
@@ -154,7 +173,7 @@ private final class SidebarMaterialRow:NSTableRowView {
     override func drawBackground(in dirtyRect:NSRect) {
         guard isSelected else{return}
         let dark=effectiveAppearance.bestMatch(from:[.darkAqua,.aqua]) == .darkAqua
-        let shape=NSBezierPath(roundedRect:bounds.insetBy(dx:10,dy:3),xRadius:18,yRadius:18)
+        let shape=NSBezierPath(roundedRect:bounds.insetBy(dx:13,dy:2),xRadius:13,yRadius:13)
         Palette.navigationSelection(dark:dark).setFill();shape.fill()
         NSGradient(starting:Palette.navigationSelectionTop(dark:dark),ending:Palette.navigationSelectionBottom(dark:dark))?.draw(in:shape,angle:-90)
         if dark {
@@ -167,23 +186,4 @@ private final class SidebarMaterialRow:NSTableRowView {
         }
     }
     override func viewDidChangeEffectiveAppearance() {super.viewDidChangeEffectiveAppearance();needsDisplay=true}
-}
-
-private enum SidebarSymbol {
-    static func image(_ name:String,dark:Bool,selected:Bool)->NSImage? {
-        guard var symbol=NSImage(systemSymbolName:AppSymbols.resolve(name),accessibilityDescription:nil)?
-            .withSymbolConfiguration(.init(pointSize:22,weight:.medium)) else{return nil}
-        if #available(macOS 12,*),let palette=symbol.withSymbolConfiguration(.init(paletteColors:[.black,.black,.black])) {symbol=palette}
-        let mask=NSImage(size:NSSize(width:24,height:24),flipped:false) {rect in
-            let scale=min(22/symbol.size.width,22/symbol.size.height)
-            let size=NSSize(width:symbol.size.width*scale,height:symbol.size.height*scale)
-            symbol.draw(in:NSRect(x:(24-size.width)/2,y:(24-size.height)/2,width:size.width,height:size.height));return true
-        }
-        let color=Palette.navigationIcon(dark:dark,selected:selected)
-        return NSImage(size:mask.size,flipped:false) {rect in
-            color.setFill();rect.fill()
-            mask.draw(in:rect,from:.zero,operation:.destinationIn,fraction:1)
-            return true
-        }
-    }
 }

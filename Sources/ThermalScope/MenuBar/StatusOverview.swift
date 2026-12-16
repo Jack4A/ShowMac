@@ -10,8 +10,6 @@ struct StatusOverview:View {
     @ObservedObject var processes:ProcessObserver
     @State private var editing=false
     @StateObject private var drag:StatusCardDragController
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorScheme) private var scheme
     let height:CGFloat
     let onNavigate:(String)->Void
     let onSettings:()->Void
@@ -36,7 +34,7 @@ struct StatusOverview:View {
         let tokenHeight:CGFloat=hasTokens ? 78:0
         let rows=model.statusPanel.showProcesses ? StatusCPUContributor.visibleRows(processes).count:0
         let processHeight:CGFloat=rows>0 ? 28+CGFloat(rows)*24:0
-        let contents:CGFloat=100+tokenHeight+StatusCardLayout.height(count:cardCount)+fanHeight+processHeight+(model.messageIsError ? 48:0)
+        let contents:CGFloat=StatusCardLayout.chromeHeight+tokenHeight+StatusCardLayout.height(count:cardCount)+fanHeight+processHeight+(model.messageIsError ? 48:0)
         return min(height,contents)
     }
     var body:some View {
@@ -81,7 +79,6 @@ struct StatusOverview:View {
                     .padding(.bottom,10)
                 }
             }
-            Divider().opacity(0.6)
             Group {
                 if drag.active {
                     Label(L(drag.sourceID.map{drag.canRemove($0)} == true ? "拖到这里移除":"至少保留一个指标卡片"),systemImage:"trash")
@@ -90,10 +87,10 @@ struct StatusOverview:View {
                         .appBackground(drag.removalTarget ? Color.red:Color.red.opacity(0.07),in:RoundedRectangle(cornerRadius:8))
                         .appOverlay {StatusCardDragSurface(controller:drag,trash:true)}
                         .accessibilityIdentifier("statusCardRemovalZone")
-                } else {footer}
-            }.padding(.top,8)
+                } else {footer.padding(.horizontal,12).frame(minHeight:32).modifier(GlassBar())}
+            }.padding(.top,5)
         }.foregroundColor(Palette.primaryText).font(AppTypography.body).padding(.horizontal,16).padding(.vertical,12).frame(width:390,height:panelHeight)
-            .appBackground {Palette.canvas}
+            .background(Palette.canvas)
             .id(model.language).environment(\.locale,Locale(identifier:AppLocalization.shared.resolvedLanguage)).preferredColorScheme(model.colorScheme)
             .transaction{$0.animation=nil;$0.disablesAnimations=true}
             .onDisappear{drag.end()}
@@ -133,15 +130,16 @@ struct StatusOverview:View {
         }
     }
     var footer:some View {
-        HStack(spacing:12) {
-            Button {onNavigate("metrics")} label:{Text(L("打开主窗口"))}
+        HStack(spacing:10) {
+            Button {onNavigate("metrics")} label:{Text(L("打开主窗口")).lineLimit(1).minimumScaleFactor(0.82)}
                 .font(.system(size:12,weight:.medium)).buttonStyle(.plain)
             Spacer(minLength:4)
             AppUpdateBadge(updates:model.updates)
             freshness
+            WakeButton(session:model.wake,observer:model.processes)
             ClamshellStatusButton(mode:model.clamshell,busy:model.busy)
             if !editing {
-                Button {editing=true} label:{Image(systemName:AppSymbols.resolve("pencil"))}
+                Button {editing=true} label:{Image(systemName:AppSymbols.resolve("square.and.pencil"))}
                     .help(L("编辑卡片")).accessibilityLabel(L("编辑卡片")).accessibilityIdentifier("statusEditCards")
             }
             Button(action:onSettings) {Image(systemName:AppSymbols.resolve("gearshape"))}.help(L("设置")).accessibilityLabel(L("设置"))
@@ -154,7 +152,7 @@ struct StatusOverview:View {
             let stale=date.map{context.date.timeIntervalSince($0)>max(15,model.interval*3)} ?? false
             let description=date.map{L(stale ? "读数未更新":"采样时间")+" · "+DateFormatter.localizedString(from:$0,dateStyle:.none,timeStyle:.medium)} ?? L("正在读取…")
             Image(systemName:AppSymbols.resolve(stale ? "exclamationmark.circle":"waveform.path"))
-                .font(.system(size:11)).foregroundColor(stale ? Color.orange:Color.secondary)
+                .font(.system(size:11)).foregroundColor(stale ? Color.orange:Palette.secondaryText)
                 .accessibilityElement(children:.ignore).accessibilityLabel(description).help(description)
         }
     }

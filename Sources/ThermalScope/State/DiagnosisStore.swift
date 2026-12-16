@@ -9,13 +9,27 @@ enum PreferencesSection:String,CaseIterable,Identifiable {
     var title:String {switch self {case .general:return "通用";case .menubar:return "状态栏";case .widgets:return "小组件"}}
 }
 enum ConsolePage:String,CaseIterable,Identifiable {
-    case metrics,thermal,optimization,processes,history,sensors,electricity,tokens
+    case metrics,thermal,optimization,processes,history,sensors,electricity,tokens,space,care,device
     var id:String {rawValue}
-    var title:String {switch self {case .metrics:return "实时监测";case .optimization:return "性能诊断";case .thermal:return "温度控制";case .processes:return "进程活动";case .history:return "操作记录";case .sensors:return "传感器";case .electricity:return "用电统计";case .tokens:return "Token 统计"}}
+    var title:String {switch self {case .metrics:return "实时监测";case .optimization:return "性能诊断";case .thermal:return "温度控制";case .processes:return "进程活动";case .history:return "操作记录";case .sensors:return "传感器";case .electricity:return "用电统计";case .care:return "系统维护";case .device:return "本机概览";case .space:return "空间透视";case .tokens:return "Token 统计"}}
     static let diagnosticPages:[Self]=[.optimization,.processes,.history]
     var isDiagnostic:Bool {Self.diagnosticPages.contains(self)}
-    var subtitle:String {switch self {case .metrics:return "查看今日 Token 用量、网络和系统指标。";case .optimization:return "先看需要关注的问题，再查看原因和处理方式。";case .thermal:return "选择风扇档位，或编辑和应用曲线。";case .processes:return "找出 CPU、内存和磁盘活动的来源。";case .history:return "回看最近的操作，导出采样记录。";case .sensors:return "查看这台 Mac 实际提供的全部传感器读数。";case .electricity:return "查看已记录的用电量与电费估算。";case .tokens:return "Token 用量与余量"}}
-    var symbol:String {switch self {case .metrics:return "chart.xyaxis.line";case .optimization:return "stethoscope";case .thermal:return "thermometer.medium";case .processes:return "list.bullet.rectangle";case .history:return "clock.arrow.circlepath";case .sensors:return "sensor";case .electricity:return "bolt.fill";case .tokens:return "chart.bar.fill"}}
+    var subtitle:String {switch self {case .metrics:return "查看今日 Token 用量、网络和系统指标。";case .optimization:return "先看需要关注的问题，再查看原因和处理方式。";case .thermal:return "选择风扇档位，或编辑和应用曲线。";case .processes:return "找出 CPU、内存和磁盘活动的来源。";case .history:return "回看最近的操作，导出采样记录。";case .sensors:return "查看这台 Mac 实际提供的全部传感器读数。";case .electricity:return "查看已记录的用电量与电费估算。";case .care:return "检查缓存、启动项、应用和系统防护。";case .device:return "查看硬件、存储、网络与电池。";case .space:return "按文件夹查看磁盘占用，检查大文件与重复文件。";case .tokens:return "Token 用量与余量"}}
+    var symbol:String {
+        switch self {
+        case .metrics:return "gauge.with.dots.needle.50percent"
+        case .tokens:return "text.bubble"
+        case .electricity:return "bolt.badge.clock"
+        case .device:return "desktopcomputer"
+        case .care:return "wrench.and.screwdriver"
+        case .space:return "internaldrive"
+        case .sensors:return "waveform.path.ecg"
+        case .thermal:return "fanblades"
+        case .optimization:return "stethoscope"
+        case .processes:return "list.bullet.rectangle"
+        case .history:return "clock.arrow.circlepath"
+        }
+    }
 }
 extension ConsoleSection {
     var page:ConsolePage {switch self {case .findings,.optimization:return .optimization;case .temperature:return .metrics;case .processes:return .processes;case .quota:return .tokens}}
@@ -47,8 +61,10 @@ struct UsageSelection {
     @Published var preferencesSection:PreferencesSection = .general
     // Keep each deep link distinct, even though all three share one sidebar row.
     private(set) var lastDiagnosticPage:ConsolePage = .optimization
+    @Published var dashboard=false
     @Published var page:ConsolePage = .metrics {
         didSet {
+            if page != .device {dashboard=false}
             if page != .metrics {metric=nil}
             if page.isDiagnostic {lastDiagnosticPage=page}
             if let section,section.page != page {self.section=nil}

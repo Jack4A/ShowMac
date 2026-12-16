@@ -100,10 +100,10 @@ struct ElectricityUsageChart:View {
                     if row.hasData {
                         if value>0 {
                             RoundedRectangle(cornerRadius:4,style:.continuous)
-                                .fill(LinearGradient(gradient:Gradient(colors:[Palette.teal,Palette.teal.opacity(0.6)]),startPoint:.top,endPoint:.bottom))
+                                .fill(LinearGradient(gradient:Gradient(colors:[MonitorAppearance.energy,MonitorAppearance.energy.opacity(0.6)]),startPoint:.top,endPoint:.bottom))
                                 .frame(maxWidth:24).frame(height:max(1,height*CGFloat(value/maximum)))
                                 .padding(.horizontal,2)
-                        } else {Circle().fill(Palette.teal).frame(width:5,height:5)}
+                        } else {Circle().fill(MonitorAppearance.energy).frame(width:5,height:5)}
                     }
                 }.frame(height:height)
                 Text(report.period.axisTick(row.id,index:index,count:report.rows.count))
@@ -135,7 +135,7 @@ struct ElectricityDetailTable:View {
                         Text(L("时间"))
                         Image(systemName:newestFirst ? "chevron.down":"chevron.up").font(.system(size:9,weight:.semibold))
                     }
-                }.buttonStyle(.plain).foregroundColor(Palette.teal).frame(maxWidth:.infinity,alignment:.leading)
+                }.buttonStyle(.plain).foregroundColor(Palette.violet).frame(maxWidth:.infinity,alignment:.leading)
                 cell(L("已记录用电"))
                 if rate != nil {cell(L("估算电费"))}
                 cell(L("平均功率"))
@@ -155,7 +155,7 @@ struct ElectricityDetailTable:View {
                             Image(systemName:selected==row.interval ? "checkmark":"chevron.right").font(.system(size:10)).frame(width:12)
                         } else {Color.clear.frame(width:12,height:1)}
                     }.font(AppTypography.caption).appMonospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
-                        .foregroundColor(selected==row.interval ? Palette.teal:Palette.primaryText)
+                        .foregroundColor(selected==row.interval ? Palette.violet:Palette.primaryText)
                         .padding(.vertical,3).contentShape(Rectangle())
                 }.buttonStyle(OverviewButtonStyle()).disabled(!row.canOpen).accessibilityAddTraits(selected==row.interval ? .isSelected:[])
             }

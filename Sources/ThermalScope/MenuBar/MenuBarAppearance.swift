@@ -147,11 +147,11 @@ enum MenuBarAppearanceRenderer {
             return max(width,measured(prefix+tile.metric.reservedValue,large))
         }
         let icons=tiles.map {tile -> NSImage? in
-            let fallback=NSImage(systemSymbolName:AppSymbols.resolve(tile.sensor?.symbol ?? tile.metric.symbol),accessibilityDescription:nil)
+            let fallback=AppSymbols.menuImage(tile.sensor?.symbol ?? tile.metric.symbol)
             switch tile.icon {
             case .automatic:return [.icon,.iconValue,.history,.bars].contains(tile.style) ? fallback:nil
             case .hidden:return tile.style == .icon ? fallback:nil
-            case .symbol(let name):return NSImage(systemSymbolName:AppSymbols.resolve(name),accessibilityDescription:nil) ?? fallback
+            case .symbol(let name):return AppSymbols.menuImage(name) ?? fallback
             case .image(let image):return image
             }
         }
@@ -188,7 +188,7 @@ enum MenuBarAppearanceRenderer {
                 }
                 func symbol(_ icon:NSImage,_ x:CGFloat,_ size:CGFloat,_ color:NSColor) {
                     let tinted=NSImage(size:NSSize(width:size,height:size),flipped:false) {rect in
-                        icon.draw(in:rect);color.setFill();rect.fill(using:.sourceAtop);return true
+                        icon.draw(in:AppSymbols.fittedRect(icon.size,in:rect));color.setFill();rect.fill(using:.sourceAtop);return true
                     }
                     tinted.draw(in:NSRect(x:x,y:(22-size)/2,width:size,height:size))
                 }

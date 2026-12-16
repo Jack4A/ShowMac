@@ -1,6 +1,60 @@
 import AppKit
 import SwiftUI
 
+/// Centralize the material policy for the console, popover and custom controls.
+/// Availability checks stay at API call sites so older deployment targets still link.
+struct GlassPreference:DynamicProperty {
+    @Environment(\.accessibilityReduceTransparency) private var reduced
+    @Environment(\.colorSchemeContrast) private var contrast
+    var enabled:Bool {Self.supports(reduced:reduced,highContrast:contrast == .increased)}
+    static func supports(reduced:Bool,highContrast:Bool)->Bool {
+        if #available(macOS 26,*) {return !PlatformUI.classic && !reduced && !highContrast}
+        return false
+    }
+}
+
+struct GlassControls:ViewModifier {
+    private var glass=GlassPreference()
+    @ViewBuilder func body(content:Content)->some View {
+        if #available(macOS 26,*),glass.enabled {
+            GlassEffectContainer(spacing:4) {content}
+        } else {content}
+    }
+}
+
+/// Keep standard controls neutral and tint only active or primary actions.
+struct GlassCapsule:ViewModifier {
+    var tint:Color?=nil
+    var interactive=true
+    var active=false
+    private var glass=GlassPreference()
+    @Environment(\.isEnabled) private var enabled
+    @ViewBuilder func body(content:Content)->some View {
+        if #available(macOS 26,*),glass.enabled {
+            let fill=tint ?? (active ? Palette.violet.opacity(0.12):Color.primary.opacity(0.045))
+            content.appBackground(fill,in:Capsule())
+                .glassEffect(.regular.interactive(interactive && enabled),in:Capsule())
+        } else {content.appBackground(tint ?? Palette.inset,in:Capsule())}
+    }
+}
+
+/// A single pane for related controls. Segments and hover highlights are ordinary fills.
+struct GlassBar:ViewModifier {
+    private var glass=GlassPreference()
+    @Environment(\.colorSchemeContrast) private var contrast
+    @ViewBuilder func body(content:Content)->some View {
+        if #available(macOS 26,*),glass.enabled {
+            content.modifier(GlassCapsule(interactive:false))
+        } else {
+            content.appBackground(Palette.inset,in:Capsule())
+                .appOverlay {
+                    Capsule().strokeBorder(contrast == .increased ? Palette.secondaryText:Palette.border,
+                                           lineWidth:contrast == .increased ? 1:0.5).allowsHitTesting(false)
+                }
+        }
+    }
+}
+
 private struct GroupedActionKey:EnvironmentKey {
     static let defaultValue=false
 }
@@ -32,7 +86,7 @@ struct AppIconButton:View {
 
     var body:some View {
         let button=Button(action:action) {
-            Image(systemName:AppSymbols.resolve(symbol)).font(.system(size:12,weight:.medium))
+            Image(systemName:AppSymbols.resolve(symbol)).font(.system(size:13,weight:.semibold))
                 .frame(width:28,height:28).contentShape(Circle())
         }.buttonStyle(.plain).help(title).accessibilityLabel(title)
         if grouped {
@@ -45,19 +99,18 @@ struct AppIconButton:View {
 }
 
 struct AppControlSurface:ViewModifier {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    private var glass=GlassPreference()
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.isEnabled) private var enabled
     @State private var hovered=false
     var active=false
 
     @ViewBuilder func body(content:Content)->some View {
-        if #available(macOS 26,*),!PlatformUI.classic,!reduceTransparency,contrast != .increased {
+        if #available(macOS 26,*),glass.enabled {
             content.foregroundColor(active ? Palette.violet:Palette.primaryText)
-                .appBackground(Color.primary.opacity(active ? 0.09:0.045),in:Capsule())
-                .glassEffect(.regular.interactive(enabled),in:Capsule())
+                .modifier(GlassCapsule(active:active))
         } else {
-            content.foregroundColor(Palette.violet)
+            content.foregroundColor(active ? Palette.violet:Palette.primaryText)
                 .appBackground(active || hovered ? Palette.controlHover:Palette.controlBackground,in:Capsule())
                 .appOverlay {Capsule().stroke(contrast == .increased ? Palette.secondaryText:Palette.controlBorder,lineWidth:contrast == .increased ? 1:0.5).allowsHitTesting(false)}
                 .onHover{hovered=$0 && enabled}

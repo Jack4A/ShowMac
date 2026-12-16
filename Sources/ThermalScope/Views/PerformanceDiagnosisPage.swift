@@ -40,11 +40,11 @@ struct PerformanceDiagnosisPage:View {
     }
     private var summary:some View {
         VStack(alignment:.leading,spacing:12) {
-            HStack(alignment:.top,spacing:10) {
-                Image(systemName:AppSymbols.resolve(report.state.symbol)).font(.title2).foregroundColor(attention.contains{$0.severity == .critical} ? Color.red:report.state.tone)
+            HStack(alignment:.center,spacing:12) {
+                AppGlyph(report.state.symbol,tint:attention.contains{$0.severity == .critical} ? Palette.criticalReading:report.state.tone,size:42)
                 VStack(alignment:.leading,spacing:6) {
-                    Text(L(report.state.title)).font(.headline)
-                    Text(L(report.state.detail)).font(AppTypography.caption).foregroundColor(.secondary).fixedSize(horizontal:false,vertical:true)
+                    Text(L(report.state.title)).font(.system(size:17,weight:.semibold))
+                    if report.state != .partial && report.state != .stable {Text(L(report.state.detail)).font(AppTypography.caption).foregroundColor(.secondary).fixedSize(horizontal:false,vertical:true)}
                 }
                 Spacer(minLength:0)
                 if model.isFanControlPreview,DiagnosticPreview.isEnabled {Text(L("模拟")).font(AppTypography.caption).foregroundColor(.orange)}
@@ -61,33 +61,53 @@ struct PerformanceDiagnosisPage:View {
                 Divider()
                 DiagnosticFindingRow(readings:model.readings,finding:finding,onAction:model.follow)
             }
-        }.padding(18).modifier(NeutralPanelSurface(accent:report.state.tone))
+        }.padding(18).modifier(NeutralPanelSurface())
     }
     @ViewBuilder private func currentReadings(_ data:DiagnosticMetrics)->some View {
         let temperatures=[data.cpuTemperature,data.gpuTemperature].compactMap{$0}.map{valueText($0,unit:"°C")}
         let showThermal=data.thermalTitle != "未知"
         if data.cpuUsage != nil || !temperatures.isEmpty || data.memoryPressure != nil || showThermal || data.performanceLimited != nil {
-            VStack(alignment:.leading,spacing:14) {
-                Text(L("当前读数")).font(AppTypography.section)
-                if let cpu=data.cpuUsage {
-                    reading("CPU 使用率",value:valueText(cpu,unit:"%"),actionTitle:"查看进程") {showProcesses()}
-                }
-                if !temperatures.isEmpty {
-                    let label=temperatures.count==2 ? "CPU / GPU 温度":(data.cpuTemperature==nil ? "GPU 温度":"CPU 温度")
-                    reading(label,value:temperatures.joined(separator:" / "),actionTitle:"查看温度曲线") {
-                        model.timeline.sensor=data.cpuTemperature==nil ? .gpu:.cpu
-                        model.follow(.temperatureTimeline)
+            if data.cpuUsage != nil || !temperatures.isEmpty || data.memoryPressure != nil {
+                HStack(spacing:12) {
+                    if let cpu=data.cpuUsage {
+                        diagnosticMetric("CPU 使用率","cpu",valueText(cpu,unit:"%"),"查看进程",showProcesses)
+                    }
+                    if let memory=data.memoryPressure {
+                        diagnosticMetric("内存压力","memorychip",L(memory.title),"查看内存排行") {model.follow(.memoryProcesses)}
+                    }
+                    if !temperatures.isEmpty {
+                        let label=temperatures.count==2 ? "CPU / GPU 温度":(data.cpuTemperature==nil ? "GPU 温度":"CPU 温度")
+                        diagnosticMetric(label,"thermometer.medium",temperatures.joined(separator:" / "),"查看温度曲线") {
+                            model.timeline.sensor=data.cpuTemperature==nil ? .gpu:.cpu
+                            model.follow(.temperatureTimeline)
+                        }
                     }
                 }
-                if let memory=data.memoryPressure {
-                    reading("内存压力",value:L(memory.title),actionTitle:"查看内存排行") {model.follow(.memoryProcesses)}
-                }
-                if showThermal {reading("热压力",value:L(data.thermalTitle))}
-                if let limited=data.performanceLimited {
-                    reading("系统性能限制",value:L(limited ? "系统正在限制性能":"未检测到系统限速"))
-                }
-            }.subtlePanel()
+            }
+            if showThermal || data.performanceLimited != nil {
+                VStack(alignment:.leading,spacing:13) {
+                    if showThermal {reading("热压力",value:L(data.thermalTitle))}
+                    if let limited=data.performanceLimited {
+                        if showThermal {Divider().opacity(0.6)}
+                        reading("系统性能限制",value:L(limited ? "系统正在限制性能":"未检测到系统限速"))
+                    }
+                }.subtlePanel(padding:18)
+            }
         }
+    }
+    private func diagnosticMetric(_ title:String,_ symbol:String,_ value:String,_ hint:String,_ action:@escaping()->Void)->some View {
+        Button(action:action) {
+            VStack(alignment:.leading,spacing:12) {
+                HStack(spacing:7) {
+                    AppGlyph(symbol,size:21)
+                    Text(L(title)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                    Spacer(minLength:1)
+                    OverviewChevron()
+                }
+                Text(value).font(AppTypography.number(21,weight:.semibold))
+            }.lineLimit(1).minimumScaleFactor(0.76)
+                .frame(maxWidth:.infinity,alignment:.leading).padding(16).modifier(NeutralPanelSurface())
+        }.buttonStyle(.plain).help(L(hint)).accessibilityHint(L(hint))
     }
     private var details:some View {
         AppDisclosureGroup(L("诊断详情"),isExpanded:$showDetails,inset:22) {
@@ -129,23 +149,21 @@ struct PerformanceDiagnosisPage:View {
     }
     @ViewBuilder private var adjustments:some View {
         if (AppDistribution.isAppStore || ControlAvailability.isAppleSilicon) && optimizer.backup==nil {
-            VStack(alignment:.leading,spacing:8) {
-                Text(L("节能选项在系统设置中调整。")).font(AppTypography.caption).foregroundColor(.secondary)
-                HStack {
-                    Button(L("温度控制")){navigation.metric=nil;navigation.page = .thermal}
-                    Button(L("打开系统设置…")){if let url=NSWorkspace.shared.urlForApplication(withBundleIdentifier:"com.apple.systempreferences") {NSWorkspace.shared.open(url)}}
-                }
-            }.buttonStyle(AppNativeButtonStyle())
+            HStack(spacing:18) {
+                ToolLink(title:"温度控制",symbol:ConsolePage.thermal.symbol){navigation.metric=nil;navigation.page = .thermal}
+                Divider().frame(height:20)
+                ToolLink(title:"打开系统设置…",symbol:"gearshape") {
+                    if let url=NSWorkspace.shared.urlForApplication(withBundleIdentifier:"com.apple.systempreferences") {NSWorkspace.shared.open(url)}
+                }.help(L("节能选项在系统设置中调整。"))
+            }.subtlePanel(padding:16)
         } else {
             OptimizationWorkbench(optimizer:optimizer,navigation:navigation,globalBusy:model.busy)
         }
     }
-    private func reading(_ title:String,value:String,actionTitle:String?=nil,action:(()->Void)?=nil)->some View {
+    private func reading(_ title:String,value:String)->some View {
         HStack(spacing:18) {
-            Text(L(title)).frame(maxWidth:.infinity,alignment:.leading)
-            Text(value).appMonospacedDigit().appTextSelection()
-            if let actionTitle,let action {Button(L(actionTitle),action:action).buttonStyle(.borderless)}
-            else {Color.clear.frame(width:0,height:0).accessibilityHidden(true)}
+            Text(L(title)).foregroundColor(Palette.secondaryText).frame(maxWidth:.infinity,alignment:.leading)
+            Text(value).font(.system(size:13,weight:.medium)).appMonospacedDigit().appTextSelection()
         }
     }
     private func sourceRow(_ title:String,source:DiagnosticSource,value:String,seconds:Double)->some View {

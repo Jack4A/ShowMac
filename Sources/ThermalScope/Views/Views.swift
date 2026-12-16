@@ -43,7 +43,6 @@ struct ChartReadout:View {
 struct TemperaturePanel:View,Equatable {
     @ObservedObject var timeline:TemperatureTimelineStore
     @AppStorage("menuCPUWarnings") private var warningsEnabled=true
-    @Environment(\.neutralPanels) private var neutralPanels
     static func ==(lhs:Self,rhs:Self)->Bool {lhs.timeline === rhs.timeline && lhs.detail==rhs.detail}
     let detail:LiveMetricReading?
     @State private var hovered:ModeRecord?
@@ -65,8 +64,8 @@ struct TemperaturePanel:View,Equatable {
     private var warningRuns:[CPULoadRun] {
         MetricWarningBands.runs(full.map{MetricPoint(date:$0.date,value:$0.temperature,segment:$0.segment)},kind:warningKind,enabled:warningsEnabled,budget:300).filter{$0.level > .normal}
     }
-    private var accent:Color {neutralPanels ? MonitorAppearance.accent:Palette.violet}
-    func color(_ mode:String)->Color {neutralPanels ? MonitorAppearance.mode(mode):Palette.mode(mode)}
+    private var accent:Color {Palette.cool}
+    func color(_ mode:String)->Color {Palette.mode(mode)}
     var transitions:[ModeRecord] {
         zip(full,full.dropFirst()).compactMap {previous,next in previous.mode != next.mode && next.date.timeIntervalSince(previous.date)<=15 ? next:nil}
     }
@@ -147,39 +146,22 @@ struct TemperaturePanel:View,Equatable {
     func summary(_ title:String,_ value:Double?,_ unit:String)->some View {
         VStack(alignment:.leading,spacing:6) {
             Text(title).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-            if neutralPanels {MetricValue(value:value.map{String(format:"%.1f",$0)} ?? "—",unit:unit,size:21,unitSize:11)}
-            else {Text(value.map{String(format:"%.1f",$0)+unit} ?? "—").font(AppTypography.number(21,weight:.medium)).appMonospacedDigit()}
+            MetricValue(value:value.map{String(format:"%.1f",$0)} ?? "—",unit:unit,size:21,unitSize:11)
         }
     }
 }
 private struct TemperaturePanelSurface:ViewModifier {
     let detail:MetricKind?
     func body(content:Content)->some View {
-        content.padding(detail == nil ? 16:18).modifier(NeutralPanelSurface(accent:detail.map(MonitorAppearance.metric)))
-    }
-}
-struct AmbientCanvas:View {
-    var body:some View {
-        MonitorCanvas()
-    }
-}
-struct PanelSurface:ViewModifier {
-    func body(content:Content)->some View {
-        content.modifier(NeutralPanelSurface())
+        content.padding(detail == nil ? 16:18).modifier(NeutralPanelSurface())
     }
 }
 /// Keep native GroupBox semantics with the shared application surface.
 private struct AppPanelStyle:GroupBoxStyle {
     let padding:CGFloat
-    @Environment(\.neutralPanels) private var neutralPanels
-    @ViewBuilder func makeBody(configuration:Configuration)->some View {
-        if neutralPanels {
-            configuration.content.frame(maxWidth:.infinity,alignment:.leading)
-                .padding(padding).modifier(NeutralPanelSurface())
-        } else {
-            configuration.content.frame(maxWidth:.infinity,alignment:.leading)
-                .padding(padding).modifier(PanelSurface())
-        }
+    func makeBody(configuration:Configuration)->some View {
+        configuration.content.frame(maxWidth:.infinity,alignment:.leading)
+            .padding(padding).modifier(NeutralPanelSurface())
     }
 }
 extension View {

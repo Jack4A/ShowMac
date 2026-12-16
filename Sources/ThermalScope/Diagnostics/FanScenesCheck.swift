@@ -30,6 +30,7 @@ import ThermalCore
         defer {if let original {setenv("THERMALSCOPE_PREVIEW_FAN_STATE",original,1)} else {unsetenv("THERMALSCOPE_PREVIEW_FAN_STATE")}}
         let before=preferences(),model=AppModel()
         defer {model.shutdown()}
+        try require(!model.widgetPublisher.enabled,"Simulated scenes can publish desktop widget snapshots")
         try require(!model.fanRestorePending,"UI fixtures scheduled real startup restoration")
         let scene=model.fanScenes.scenes[0]
         model.applyFanScene(scene.id);try await settled(model)

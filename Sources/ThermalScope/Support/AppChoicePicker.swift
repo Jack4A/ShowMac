@@ -83,7 +83,7 @@ struct AppChoicePicker<Value:Hashable>:View {
                     }.foregroundColor(selected ? Palette.violet:Palette.primaryText)
                         .padding(.horizontal,10).padding(.vertical,7)
                         .appBackground {
-                            RoundedRectangle(cornerRadius:5,style:.continuous)
+                            RoundedRectangle(cornerRadius:9,style:.continuous)
                                 .fill(selected ? Palette.controlHover:(focusedIndex==index ? Palette.controlBackground:.clear))
                         }.contentShape(Rectangle())
                 }.buttonStyle(.plain)
@@ -99,7 +99,7 @@ struct AppChoicePicker<Value:Hashable>:View {
                             .font(.system(size:12)).foregroundColor(Palette.violet)
                             .padding(.horizontal,10).padding(.vertical,7)
                             .appBackground {
-                                RoundedRectangle(cornerRadius:5,style:.continuous)
+                                RoundedRectangle(cornerRadius:9,style:.continuous)
                                     .fill(focusedIndex==choices.count+index ? Palette.controlBackground:.clear)
                             }.contentShape(Rectangle())
                     }.buttonStyle(.plain).onHover{inside in if inside {focusedIndex=choices.count+index}}.id(choices.count+index)
@@ -119,9 +119,9 @@ struct AppChoicePicker<Value:Hashable>:View {
     }
     private var options:some View {
         optionContents.padding(6).frame(minWidth:max(160,minimumWidth),alignment:.leading)
-            .background(Palette.surface)
+            .modifier(ChoiceMenuSurface())
             .appOverlay {
-                RoundedRectangle(cornerRadius:8,style:.continuous)
+                RoundedRectangle(cornerRadius:14,style:.continuous)
                     .stroke(contrast == .increased ? Palette.primaryText:Palette.controlBorder,
                             lineWidth:contrast == .increased ? 1:0.5).allowsHitTesting(false)
             }
@@ -145,6 +145,14 @@ struct AppChoicePicker<Value:Hashable>:View {
     }
 }
 
+private struct ChoiceMenuSurface:ViewModifier {
+    private var glass=GlassPreference()
+    @ViewBuilder func body(content:Content)->some View {
+        if glass.enabled {content.background(Palette.surface.opacity(0.52))}
+        else {content.background(Palette.surface)}
+    }
+}
+
 /// Small sets stay visible with the same palette, selection and focus states as menus.
 struct AppSegmentedPicker<Value:Hashable>:View {
     let title:String
@@ -162,7 +170,9 @@ struct AppSegmentedPicker<Value:Hashable>:View {
            choices.allSatisfy({isEnabled($0.value) && $0.help==nil}) {
             Picker(title,selection:Binding(get:{selection},set:onSelect)) {
                 ForEach(choices.indices,id:\.self) {index in
-                    Text(choices[index].title).tag(choices[index].value)
+                    if let symbol=choices[index].symbol {
+                        Label(choices[index].title,systemImage:AppSymbols.resolve(symbol)).tag(choices[index].value)
+                    } else {Text(choices[index].title).tag(choices[index].value)}
                 }
             }.labelsHidden().pickerStyle(.segmented).fixedSize().accessibilityLabel(title)
         } else {customSegments}
@@ -173,29 +183,33 @@ struct AppSegmentedPicker<Value:Hashable>:View {
                 let choice=choices[index]
                 let selected=choice.value==selection
                 Button {onSelect(choice.value)} label:{
-                    Text(choice.title).font(.system(size:compact ? 11:12,weight:selected ? .semibold:.medium))
-                        .lineLimit(1).padding(.horizontal,compact ? 7:11)
-                        .frame(maxWidth:expands ? .infinity:nil,minHeight:compact ? 24:28)
+                    HStack(spacing:6) {
+                        if let symbol=choice.symbol {
+                            Image(systemName:AppSymbols.resolve(symbol)).font(.system(size:13,weight:.medium)).accessibilityHidden(true)
+                        }
+                        Text(choice.title).font(.system(size:compact && !expands ? 11:12,weight:selected ? .semibold:.medium))
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                    }.padding(.horizontal,compact ? 6:10)
+                        .frame(maxWidth:expands ? .infinity:nil,minHeight:compact && !expands ? 24:28)
                         .foregroundColor(selected ? Palette.violet:Palette.secondaryText)
                         .appBackground {
-                            RoundedRectangle(cornerRadius:6,style:.continuous)
-                                .fill(selected ? Palette.controlHover:(hovered==index ? Palette.surface.opacity(0.65):.clear))
+                            Capsule()
+                                .fill(selected ? Palette.surface:(hovered==index ? Palette.surface.opacity(0.62):.clear))
+                                .shadow(color:.black.opacity(selected ? 0.11:0),radius:2,y:1)
                         }
                         .appOverlay {
-                            if selected {RoundedRectangle(cornerRadius:6,style:.continuous).stroke(Palette.controlBorder,lineWidth:0.5).allowsHitTesting(false)}
-                        }.contentShape(RoundedRectangle(cornerRadius:6,style:.continuous))
+                            if selected {
+                                Capsule().strokeBorder(contrast == .increased ? Palette.violet:Palette.controlBorder.opacity(0.6),
+                                                       lineWidth:contrast == .increased ? 1:0.55).allowsHitTesting(false)
+                            }
+                        }.contentShape(Capsule())
                 }.buttonStyle(.plain).disabled(!isEnabled(choice.value))
                     .opacity(isEnabled(choice.value) ? 1:0.45)
                     .onHover{inside in hovered=inside ? index:nil}
                     .help(choice.help ?? choice.title)
                     .accessibilityLabel(choice.title).accessibilityAddTraits(selected ? .isSelected:[])
             }
-        }.padding(3).appBackground(Palette.controlBackground,in:RoundedRectangle(cornerRadius:8,style:.continuous))
-            .appOverlay {
-                RoundedRectangle(cornerRadius:8,style:.continuous)
-                    .stroke(contrast == .increased ? Palette.primaryText:Palette.controlBorder,lineWidth:contrast == .increased ? 1:0.5)
-                    .allowsHitTesting(false)
-            }.opacity(enabled ? 1:0.5)
+        }.padding(3).modifier(GlassBar()).opacity(enabled ? 1:0.5)
             .accessibilityElement(children:.contain).accessibilityLabel(title)
             .onMoveCommand {direction in
                 let step=direction == .left || direction == .up ? -1:1

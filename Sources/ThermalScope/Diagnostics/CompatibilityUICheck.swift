@@ -4,6 +4,20 @@ import ThermalCore
 
 /// Exercise the old-system branches with isolated fixtures on a current runner.
 @MainActor enum CompatibilityUICheck {
+    private static func checkScanMotion() throws {
+        func keys(_ layer:CALayer)->[String] {
+            (layer.animationKeys() ?? []) + (layer.sublayers ?? []).flatMap(keys)
+        }
+        for dark in [false,true] {
+            let still=ScanArtwork(animated:false,dark:dark).build()
+            let active=ScanArtwork(animated:true,dark:dark).build()
+            guard keys(still.root).isEmpty,still.halo.contents != nil,
+                  Set(keys(active.root)).isSuperset(of:["position","transform.rotation.z","opacity"]) else {
+                throw ScopeError.message("Scan activity or reduced motion failed")
+            }
+        }
+    }
+
     static func run(classic:Bool=true) {
         guard CommandLine.arguments.contains("--ui-check") else {print("Use --compatibility-ui-check --ui-check.");exit(2)}
         setenv("THERMALSCOPE_CLASSIC_UI",classic ? "1":"0",1)
@@ -14,6 +28,12 @@ import ThermalCore
         let model=AppModel()
         model.shutdown()
         do {
+            try checkScanMotion()
+            guard !GlassPreference.supports(reduced:true,highContrast:false),
+                  !GlassPreference.supports(reduced:false,highContrast:true),
+                  !GlassPreference.supports(reduced:true,highContrast:true) else {
+                throw ScopeError.message("Accessibility preferences must override glass")
+            }
             let navigation=DiagnosticNavigation()
             navigation.showMetric(.cpuUsage)
             navigation.go(.processes)
@@ -46,7 +66,8 @@ import ThermalCore
                     download:Double([3,5,2,8,6,9,4,7,5,10,6,4,8][index%13])*1_550_000,
                     upload:Double([6,3,4,7,2,5,3,8,7,4,5][index%11])*96_000)
                 model.readings.update(sample,network:network,publish:false)
-                let telemetry=try JSONDecoder().decode(SystemTelemetry.self,from:JSONSerialization.data(withJSONObject:["date":sample.date.timeIntervalSinceReferenceDate,"memoryUsed":8_589_934_592.0,"memoryTotal":17_179_869_184.0,"batteryPercent":65.0]))
+                // Exercise a double-digit used value next to a 32 GB capacity at the minimum window width.
+                let telemetry=try JSONDecoder().decode(SystemTelemetry.self,from:JSONSerialization.data(withJSONObject:["date":sample.date.timeIntervalSinceReferenceDate,"memoryUsed":15.6*1_073_741_824.0,"memoryTotal":32*1_073_741_824.0,"compressedMemory":1_280_000_000.0,"swapUsed":536_870_912.0,"batteryPercent":65.0]))
                 model.readings.update(telemetry,publish:false)
                 model.metricHistory.record(sample,telemetry:telemetry,network:network,publish:false)
                 model.sensorHistory.record(sample,menuSensors:[],publish:false)
@@ -94,6 +115,19 @@ import ThermalCore
             let additional=[AgentQuotaWindow(provider:.claude,window:"five_hour",minutes:300,usedPercent:22,resetsAt:now.addingTimeInterval(7200),observedAt:now),
                             AgentQuotaWindow(provider:.claude,window:"seven_day",minutes:10080,usedPercent:49,resetsAt:now.addingTimeInterval(345600),observedAt:now)]
             model.tokens.setPreviewQuotas(model.tokens.quotas+additional)
+            let usage:[(String,Int,Double,Double,UInt64)]=[("Xcode",12,81.6,73.4,2860),("Safari",18,23.2,19.8,1980),("Codex",7,18.1,13.3,938),("Finder",2,6.8,2.3,462),("Music",3,2.5,1.8,264)]
+            model.processes.setPreviewUsage(usage.map{ApplicationUsage(id:$0.0,name:$0.0,count:$0.1,cpu:$0.2,average:$0.3,memory:$0.4*1048576,protected:$0.0=="Xcode")})
+            let workspace=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at:workspace,withIntermediateDirectories:true)
+            defer {try? FileManager.default.removeItem(at:workspace)}
+            for (index,name) in ["Archive.zip","Recording.mov","Slides.pdf","Report.csv","Notes.txt"].enumerated() {
+                try Data(repeating:14,count:(5-index)*128*1024).write(to:workspace.appendingPathComponent(name))
+            }
+            let album=workspace.appendingPathComponent("Photos")
+            try FileManager.default.createDirectory(at:album,withIntermediateDirectories:true)
+            for i in 1...3 {try Data(repeating:UInt8(i),count:340_000).write(to:album.appendingPathComponent("Photo \(i).jpg"))}
+            let downloads=try StorageScanner.scan(workspace,home:workspace)
+            guard downloads.items.filter(\.selectable).count==6,downloads.items.first?.directory==true else {throw ScopeError.message("Storage selection fixture failed")}
             var count=0
             for theme in ["light","dark"] {
                 model.theme=theme
@@ -105,6 +139,79 @@ import ThermalCore
                         _=try render(ConsoleShell(model:model),name:theme+"-"+page.rawValue+"-compact",size:ConsoleShell.minimumWindowSize);count+=1
                     }
                 }
+                let lid=ClamshellModeModel(readEnvironment:{ClamshellEnvironment(portable:true,acPower:true,sleepDisabled:false)})
+                let wake=WakeSession(lid:lid,battery:{87},acquire:{_ in {}})
+                let options=WakeOptions(session:wake,lid:lid,observer:model.processes)
+                _=try render(options.preferredColorScheme(model.colorScheme),name:theme+"-awake-popover",size:CGSize(width:370,height:210));count+=1
+                model.navigation.page = .device
+                model.device.previewMetrics(at:model.metricHistory.end)
+                for (index,tab) in DeviceTab.allCases.enumerated() {
+                    model.device.tab=tab
+                    _=try render(ConsoleShell(model:model),name:theme+"-device-"+String(index),size:ConsoleShell.minimumWindowSize);count+=1
+                }
+                _=try render(LiveDashboard(model:model),name:theme+"-dashboard-popover",size:CGSize(width:1120,height:810));count+=1
+                _=try render(LiveDashboard(model:model),name:theme+"-dashboard-compact-popover",size:ConsoleShell.minimumWindowSize);count+=1
+                _=try render(LiveDashboard(model:model),name:theme+"-dashboard-wide-popover",size:CGSize(width:1440,height:960));count+=1
+                model.navigation.page = .care
+                let care=model.care
+                let folder=workspace.appendingPathComponent("Library/Logs")
+                if theme=="light" {
+                    try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+                    let file=folder.appendingPathComponent("Studio.log")
+                    try Data(repeating:1,count:2_000_000).write(to:file)
+                    try FileManager.default.setAttributes([.modificationDate:Date(timeIntervalSince1970:60)],ofItemAtPath:file.path)
+                }
+                let fixture=try CareScanner(home:workspace,system:false).scan(modules:[.cleanup])
+                guard fixture.entries.contains(where:{$0.selectable}) else{throw ScopeError.message("Missing selectable maintenance fixture")}
+                care.screen = .home;care.previewReport(CareReport())
+                _=try render(ConsoleShell(model:model),name:theme+"-care",size:ConsoleShell.minimumWindowSize);count+=1
+                _=try render(ConsoleShell(model:model),name:theme+"-care-wide",size:CGSize(width:1280,height:860));count+=1
+                var sampleReport=CareReport()
+                sampleReport.finished=Set(CareModule.allCases)
+                sampleReport.entries=[
+                    CareEntry(.cache,"com.example.preview",bytes:2681000000),
+                    CareEntry(.log,"Archive.log",bytes:42800000),
+                    CareEntry(.build,"DerivedData",bytes:4073000000),
+                    CareEntry(.trash,"Archive.zip",bytes:570000000),
+                    CareEntry(.security,"FileVault",detail:"已开启"),CareEntry(.security,"Gatekeeper",detail:"已开启"),
+                    CareEntry(.security,"SIP",detail:"已开启"),CareEntry(.security,"防火墙",detail:"已关闭",attention:true),
+                    CareEntry(.agent,"dev.example.agent",detail:"/Library/Example/Helper",disabled:false),
+                    CareEntry(.login,"Studio",detail:"dev.example.studio"),CareEntry(.daemon,"dev.example.service"),
+                    CareEntry(.app,"Studio",detail:"2.1",bytes:370000000),CareEntry(.app,"Canvas",detail:"4.6",bytes:284000000),
+                    CareEntry(.leftover,"com.example.editor",bytes:84200000),
+                    CareEntry(.installer,"Studio.dmg",bytes:319000000),CareEntry(.screenshot,"Screenshot.png",bytes:6400000)]
+                sampleReport.entries+=fixture.entries;care.previewReport(sampleReport)
+                for screen in [CareScreen.home,.options,.assistant]+CareModule.allCases.map(CareScreen.module) {
+                    care.screen=screen
+                    let suffix=screen.module.map{String(CareModule.allCases.firstIndex(of:$0)!)} ?? (screen == .home ? "report":(screen == .options ? "options":"assistant"))
+                    _=try render(ConsoleShell(model:model),name:theme+"-care-"+suffix,size:ConsoleShell.minimumWindowSize);count+=1
+                }
+                care.screen = .module(.cleanup)
+                guard let selectable=care.visible.first(where:\.selectable) else{throw ScopeError.message("No reviewable cleanup entry")}
+                care.selection=[selectable.id]
+                _=try render(ConsoleShell(model:model),name:theme+"-care-selection",size:ConsoleShell.minimumWindowSize);count+=1
+                care.screen = .home
+                guard care.chosen.isEmpty else{throw ScopeError.message("Module change retained cleanup selection")}
+                model.space.reset();model.navigation.page = .space
+                _=try render(ConsoleShell(model:model),name:theme+"-space-start",size:ConsoleShell.minimumWindowSize);count+=1
+                let folders:[(String,Int64)]=[("Library",864),("Movies",454),("Downloads",315),("Documents",187),("Pictures",139),("Projects",97),("Music",72),("Desktop",34)]
+                let items=folders.map{StorageEntry(path:"/Users/ShowMac/"+$0.0,bytes:$0.1*100000000)}
+                model.space.show(StorageSurvey(root:"/Users/ShowMac",items:items,count:213628))
+                _=try render(ConsoleShell(model:model),name:theme+"-space",size:ConsoleShell.minimumWindowSize);count+=1
+                model.space.show(StorageSurvey(root:"/Users/ShowMac/Downloads",items:downloads.items,count:downloads.count))
+                _=try render(ConsoleShell(model:model),name:theme+"-space-folder",size:CGSize(width:1060,height:844));count+=1
+                model.space.selection=Set(downloads.items.prefix(2).map(\.path))
+                _=try render(ConsoleShell(model:model),name:theme+"-space-selection",size:ConsoleShell.minimumWindowSize);count+=1
+                model.space.requestTrash(downloads.items[1])
+                guard model.space.review?.entries.count==1,model.space.review?.folders==0 else{throw ScopeError.message("Single delete included other selected rows")}
+                model.space.review=nil
+                model.space.requestTrash()
+                guard let pending=model.space.review,pending.folders==1,pending.entries.count==2 else{throw ScopeError.message("Mixed selection not preserved")}
+                let dialog=SpaceReviewSheet(store:model.space,pending:pending).preferredColorScheme(model.colorScheme)
+                _=try render(dialog,name:theme+"-space-review-popover",size:CGSize(width:536,height:398));count+=1
+                model.space.reset()
+                guard model.space.selection.isEmpty,model.space.review==nil else{throw ScopeError.message("Stale space confirmation")}
+                model.navigation.page = .electricity
                 _=try render(ConsoleShell(model:model),name:theme+"-electricity-compact",size:ConsoleShell.minimumWindowSize);count+=1
                 for period in [ElectricityPeriod.week,.month,.year] {
                     model.navigation.energySelection=UsageSelection(period:period)
@@ -176,7 +283,7 @@ import ThermalCore
                 model.pinTokenMetric(.tokenQuota,provider:"codex")
                 let previousProcesses=model.statusPanel.showProcesses
                 model.statusPanel.showProcesses=false
-                let previewHeight:CGFloat=100+78+StatusCardLayout.height(count:model.statusPanel.cards.count)+94
+                let previewHeight:CGFloat=StatusCardLayout.chromeHeight+78+StatusCardLayout.height(count:model.statusPanel.cards.count)+94
                 evidence[theme+"-popover"]=try render(StatusOverview(model:model,height:previewHeight,onNavigate:{_ in},onSettings:{},onActions:{},onResize:{_ in}),name:theme+"-popover",size:CGSize(width:390,height:previewHeight));count+=1
                 let originalCards=model.statusPanel.cards
                 model.statusPanel.cards += [.metric(.download),.metric(.upload)]
@@ -202,7 +309,7 @@ import ThermalCore
                 let encoder=JSONEncoder();encoder.outputFormatting=[.prettyPrinted,.sortedKeys]
                 try encoder.encode(evidence).write(to:URL(fileURLWithPath:folder).appendingPathComponent("appearance-metrics.json"))
             }
-            print("PASS: \(count) unified light/dark layouts (overview, fan curve, sensors, diagnosis, electricity, token tabs, quota, tokens, metric detail, settings, popover, native drag state, scene manager and stop timer). Current-OS rendering only; not a macOS 11 runtime certification. No hardware writes or saved preference changes.")
+            print("PASS: \(count) unified light/dark layouts (overview, maintenance, dashboard, storage, device, fan curve, sensors, diagnosis, electricity, token tabs, quota, tokens, metric detail, settings, popover, native drag state, scene manager and stop timer). Current-OS rendering only; not a macOS 11 runtime certification. No hardware writes or saved preference changes.")
         } catch {print("FAIL: "+error.localizedDescription);exit(1)}
     }
     private static func verifyHardwareLayouts(_ model:AppModel,end:Date)throws->Int {
@@ -263,16 +370,24 @@ import ThermalCore
         func trends(expanded:Bool=false)->OverviewTrends {
             OverviewTrends(model:model,expanded:expanded,onOpen:{_ in})
         }
+        func electricitySummary()->ElectricityOverviewCard {
+            let store=model.electricity
+            let today=store.history.totals(source:store.source,in:ElectricityPeriod.day.interval(containing:end))
+            return ElectricityOverviewCard(store:store,watts:store.watts[store.source],today:today,now:end,onOpen:{})
+        }
         // With power unavailable the compact temperature chart fills the row until expanded.
         var count=0
         model.electricity.selectSource(.dcInput)
-        guard occupied(trends()),!occupied(trends(expanded:true)) else {
-            throw ScopeError.message("Temperature-only trend was hidden or duplicated")
+        guard !occupied(electricitySummary()),occupied(trends()),!occupied(trends(expanded:true)) else {
+            throw ScopeError.message("Unavailable input power used the system source or duplicated the temperature trend")
         }
         for theme in ["light","dark"] {
             model.theme=theme
             _=try render(ConsoleShell(model:model),name:theme+"-metrics-temperature-only",size:ConsoleShell.minimumWindowSize);count+=1
         }
+        // A first reading is meaningful before a pair of samples can establish energy usage.
+        model.electricity.recordPower(0,source:.dcInput,at:end)
+        guard occupied(electricitySummary()) else{throw ScopeError.message("Initial zero watts was hidden")}
         model.electricity.selectSource(.system)
         model.tokens.setPreview([])
         guard StatusTokenContent(model:model)?.usage==nil,StatusTokenContent(model:model)?.allowance != nil,
@@ -292,10 +407,13 @@ import ThermalCore
         for theme in ["light","dark"] {
             model.theme=theme
             _=try render(ConsoleShell(model:model),name:theme+"-metrics-sparse",size:ConsoleShell.minimumWindowSize);count+=1
+            _=try render(LiveDashboard(model:model),name:theme+"-dashboard-sparse-popover",size:ConsoleShell.minimumWindowSize);count+=1
             _=try render(popup,name:theme+"-sparse-popover",size:CGSize(width:390,height:height));count+=1
         }
         model.electricity.recordPower(nil,source:.system,at:end.addingTimeInterval(6))
-        guard !occupied(trends()) else{throw ScopeError.message("Unavailable trends kept their space")}
+        guard !occupied(trends()),occupied(electricitySummary()) else {
+            throw ScopeError.message("A missing live sample must hide the trend but keep today's energy")
+        }
         model.electricity.recordPower(0,source:.system,at:end.addingTimeInterval(7))
         update(2,limit:100,thermal:1)
         guard occupied(trends()) else{throw ScopeError.message("Measured zero power was hidden")}
@@ -358,8 +476,22 @@ import ThermalCore
         var sidebarWidth:Double?,sidebarHeight:Double?,sidebarTop:Double?,settingsTop:Double?,selected:[Int]?,background:[Int]?,contentTop:[Int]?
         if let sidebar=descendants(host).compactMap({$0 as? SidebarScrollView}).first,let table=sidebar.documentView as? NSTableView,let row=table.rowView(atRow:table.selectedRow,makeIfNecessary:true) {
             if ConsolePage.diagnosticPages.contains(where:{name.hasSuffix("-"+$0.rawValue)}) {
-                guard table.selectedRow==table.numberOfRows-2,table.numberOfRows==9 else {
+                guard table.selectedRow==table.numberOfRows-2,table.numberOfRows==14 else {
                     throw ScopeError.message("Expected a single selected Diagnostics row above Settings: "+name)
+                }
+            }
+            if name.hasSuffix("-metrics") {
+                let icons=try (0..<table.numberOfRows).compactMap {index -> NSImage? in
+                    guard let cell=table.view(atColumn:0,row:index,makeIfNecessary:true) as? NSTableCellView else{return nil}
+                    let tint=Palette.navigationIcon(dark:name.hasPrefix("dark"),selected:index==table.selectedRow)
+                    guard let view=cell.imageView,view.bounds.size==NSSize(width:26,height:26),view.contentTintColor==tint else {
+                        throw ScopeError.message("Navigation icon size or tint drift: "+name+" row \(index)")
+                    }
+                    return view.image
+                }
+                guard icons.count==10,icons.allSatisfy({$0.isValid && $0.isTemplate && $0.size.width>0 && $0.size.height>0}),
+                      Set(icons.map{ObjectIdentifier($0)}).count==icons.count else {
+                    throw ScopeError.message("Missing or repeated navigation artwork: "+name)
                 }
             }
             sidebarWidth=sidebar.bounds.width
@@ -376,12 +508,23 @@ import ThermalCore
                 guard let rgb=bitmap.colorAt(x:min(bitmap.pixelsWide-1,max(0,Int(point.x*scaleX))),y:min(bitmap.pixelsHigh-1,max(0,Int(y*scaleY)))) else{return nil}
                 return [rgb.redComponent,rgb.greenComponent,rgb.blueComponent,rgb.alphaComponent].map{Int(($0*255).rounded())}
             }
+            // Verify the body too. A failed compositing layer can erase a panel
+            // while leaving the sidebar and the title-bar samples intact.
+            for x in 1...6 {
+                for y in 1...5 {
+                    let point=CGPoint(x:sidebar.bounds.width+(size.width-sidebar.bounds.width)*CGFloat(x)/7,
+                                      y:size.height*CGFloat(y)/6)
+                    guard let rgba=color(point),rgba[3]>=210 else {
+                        throw ScopeError.message("Missing content surface: "+name+" \(x),\(y)")
+                    }
+                }
+            }
             selected=color(row.convert(CGPoint(x:row.bounds.maxX-24,y:row.bounds.midY),to:host))
             background=color(sidebar.convert(CGPoint(x:sidebar.bounds.maxX-5,y:sidebar.bounds.height*0.4),to:host))
             contentTop=color(CGPoint(x:sidebar.bounds.width+28,y:host.isFlipped ? 6:size.height-6))
             let expected=name.hasPrefix("dark") ? [76,69,80,255]:[255,255,255,255]
             guard let selected,zip(selected,expected).allSatisfy({abs($0-$1)<=3}) else {throw ScopeError.message("Selection color drift: "+name+" "+String(describing:selected))}
-            let expectedTop=name.hasPrefix("dark") ? [35,33,44,255]:[244,245,247,255]
+            let expectedTop=name.hasPrefix("dark") ? [25,24,30,255]:[244,245,247,255]
             guard let contentTop,zip(contentTop,expectedTop).allSatisfy({abs($0-$1)<=3}) else {throw ScopeError.message("Content background does not reach titlebar: "+name+" "+String(describing:contentTop))}
             guard abs(sidebar.bounds.width-ConsoleSidebar.width)<=1 else {
                 throw ScopeError.message("Sidebar width drift: "+name+" \(sidebar.bounds.width)")

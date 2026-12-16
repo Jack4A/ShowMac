@@ -111,7 +111,7 @@ struct SensorInventoryPage:View {
     private func section(_ component:SensorComponent,rows:[NamedSensor])->some View {
         VStack(alignment:.leading,spacing:6) {
             HStack(spacing:9) {
-                SensorSymbol(component:component)
+                AppGlyph(component.symbol,size:30)
                 Text(L(component.title)).font(AppTypography.section)
                 Text(String(format:L("%d 项"),rows.count)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
             }
@@ -172,7 +172,7 @@ private struct CommonSensorCell:View {
         let values=points.compactMap(\.value)
         VStack(alignment:.leading,spacing:9) {
             HStack(spacing:8) {
-                SensorSymbol(component:reading.component)
+                AppGlyph(reading.component.symbol,size:30)
                 Text(title).font(AppTypography.body).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.83)
                 Spacer(minLength:0)
                 SensorPin(model:model,sensor:.common(reading),name:title)
@@ -184,7 +184,7 @@ private struct CommonSensorCell:View {
                         Spacer(minLength:4)
                         OverviewChevron()
                     }
-                    SensorSparkline(points:points,end:end,range:range,kind:reading.kind,color:reading.component.tint).frame(height:76)
+                    SensorSparkline(points:points,end:end,range:range,kind:reading.kind).frame(height:76)
                     if let low=values.min(),let high=values.max() {
                         HStack {
                             bound("最低",low)

@@ -12,6 +12,8 @@ public struct SystemTelemetry:Identifiable,Codable {
     public let cycles:Int?
     public let memoryUsed:Double?
     public let memoryTotal:Double
+    public let compressedMemory:Double?
+    public let swapUsed:Double?
     public var memoryPercent:Double? { memoryUsed.map { $0 / memoryTotal * 100 } }
     public static func watts(millivolts:Double?,milliamps:Double?)->Double? {
         guard let v=millivolts,let a=milliamps,v.isFinite,a.isFinite,(1000...30000).contains(v),abs(a)<30000 else { return nil }
@@ -42,6 +44,10 @@ public struct SystemTelemetry:Identifiable,Codable {
         }
         let total=Double(ProcessInfo.processInfo.physicalMemory)
         let used:Double?=result==KERN_SUCCESS ? min(total,Double(UInt64(vm.active_count)+UInt64(vm.wire_count)+UInt64(vm.compressor_page_count))*Double(vm_kernel_page_size)):nil
-        return SystemTelemetry(date:Date(),batteryPercent:percent,batteryWatts:watts,charging:charging,cycles:cycles,memoryUsed:used,memoryTotal:total)
+        let compressed=result==KERN_SUCCESS ? Double(vm.compressor_page_count)*Double(vm_kernel_page_size):nil
+        var swap=xsw_usage()
+        var size=MemoryLayout.size(ofValue:swap)
+        let swapUsed=sysctlbyname("vm.swapusage",&swap,&size,nil,0)==0 ? Double(swap.xsu_used):nil
+        return SystemTelemetry(date:Date(),batteryPercent:percent,batteryWatts:watts,charging:charging,cycles:cycles,memoryUsed:used,memoryTotal:total,compressedMemory:compressed,swapUsed:swapUsed)
     }
 }

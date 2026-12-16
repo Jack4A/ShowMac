@@ -1,76 +1,93 @@
 import AppKit
 import SwiftUI
+import ThermalCore
 
-/// Metric roles share the same surfaces and accent as the rest of the application.
+/// Reuse each metric’s symbol and data color across summaries, trends and the menu.
 enum MonitorAppearance {
     static let canvas=Palette.canvas
     static let accent=Palette.violet
     static let groupFill=Palette.surface
 
-    static func metric(_ kind:MetricKind)->Color {kind == .download ? Palette.cool:accent}
+    static let graphicsSymbol="square.3.layers.3d"
+    static let energy=Palette.teal
+
+    static func color(_ kind:MetricKind)->Color {
+        switch kind {
+        case .cpuTemperature,.gpuTemperature,.storageTemperature,.fan,.download:return Palette.cool
+        case .battery:return energy
+        case .cpuUsage,.memory,.upload:return accent
+        }
+    }
+
+    static func sensorColor(_ kind:HardwareSensorKind)->Color {
+        switch kind {
+        case .temperature,.fan:return Palette.cool
+        case .power,.current,.voltage:return energy
+        }
+    }
 
     static func symbol(_ kind:MetricKind)->String {
         switch kind {
         case .cpuTemperature:return "thermometer.medium"
-        case .gpuTemperature:return "display"
+        case .gpuTemperature:return graphicsSymbol
         case .storageTemperature:return "internaldrive"
         case .cpuUsage:return "cpu"
         case .memory:return "memorychip"
         case .fan:return "fanblades"
         case .battery:return "battery.75percent"
-        case .download:return "arrow.down"
-        case .upload:return "arrow.up"
+        case .download:return "arrow.down.to.line"
+        case .upload:return "arrow.up.to.line"
         }
-    }
-
-    static func mode(_ name:String)->Color {
-        Palette.mode(name)
     }
 }
 
 /// Every destination uses the same quiet canvas, including detail and settings pages.
 struct MonitorCanvas:View {
-    var body:some View {
-        MonitorAppearance.canvas.ignoresSafeArea()
-    }
+    var body:some View {MonitorAppearance.canvas.ignoresSafeArea()}
 }
 
-private struct NeutralPanelsKey:EnvironmentKey {
-    static let defaultValue=false
-}
-extension EnvironmentValues {
-    var neutralPanels:Bool {
-        get {self[NeutralPanelsKey.self]}
-        set {self[NeutralPanelsKey.self]=newValue}
-    }
-}
-
-/// A quiet body surface. Reserve the faint accent wash for the main reading.
-struct NeutralPanelSurface:ViewModifier {
-    var radius:CGFloat=16
-    var accent:Color?=nil
-    var hovered=false
+/// A separate background keeps glass away from text, focus rings and drag targets.
+struct GlassPanelBackdrop:View {
+    let radius:CGFloat
+    var tint:Color = Palette.violet
+    private var glass=GlassPreference()
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
-    private var edge:Color {
-        if contrast == .increased {return Color.primary.opacity(0.55)}
-        if hovered {return Palette.violet.opacity(0.6)}
-        return scheme == .dark ? Color.white.opacity(0.085):Color.black.opacity(0.065)
+
+    @ViewBuilder var body:some View {
+        let shape=RoundedRectangle(cornerRadius:radius,style:.continuous)
+        if #available(macOS 26,*),glass.enabled {
+            let light=scheme == .light
+            shape.fill(MonitorAppearance.groupFill.opacity(light ? 0.58:0.42))
+                .glassEffect(.regular,in:shape)
+                .overlay(shape.fill(LinearGradient(gradient:Gradient(colors:[
+                    tint.opacity(light ? 0.075:0.105),tint.opacity(0.015),Color.clear
+                ]),startPoint:.topLeading,endPoint:.bottomTrailing)))
+        } else {
+            shape.fill(MonitorAppearance.groupFill)
+        }
     }
+}
+
+/// Data plots use solid panels. Navigation and compact summaries may opt in to glass.
+struct NeutralPanelSurface:ViewModifier {
+    var radius:CGFloat=14
+    var hovered=false
+    var glassTint:Color?=nil
+    @Environment(\.colorSchemeContrast) private var contrast
+
     func body(content:Content)->some View {
         let shape=RoundedRectangle(cornerRadius:radius,style:.continuous)
+        let strong=contrast == .increased
+        let edge=hovered ? Palette.violet:Color.primary.opacity(strong ? 0.55:0.075)
         return content.appBackground {
-            shape.fill(MonitorAppearance.groupFill)
-                .appOverlay {
-                    if let accent,contrast != .increased {
-                        shape.fill(LinearGradient(gradient:Gradient(colors:[accent.opacity(scheme == .dark ? 0.085:0.06),accent.opacity(0)]),startPoint:.topLeading,endPoint:.center))
-                    }
-                }
-                .shadow(color:.black.opacity(contrast == .increased ? 0:(scheme == .dark ? 0.06:0.024)),radius:3,y:1)
-        }.appOverlay {
-            shape.strokeBorder(edge,lineWidth:contrast == .increased || hovered ? 1:0.5)
-                .allowsHitTesting(false).accessibilityHidden(true)
+            if let glassTint {
+                GlassPanelBackdrop(radius:radius,tint:glassTint).allowsHitTesting(false).accessibilityHidden(true)
+            } else {shape.fill(MonitorAppearance.groupFill)}
         }
+            .appOverlay {
+                shape.strokeBorder(edge,lineWidth:strong || hovered ? 1:0.65)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
     }
 }
 
@@ -81,11 +98,12 @@ struct MetricValue:View {
     var size:CGFloat=28
     var unitSize:CGFloat=12
     var weight:Font.Weight = .medium
+    var minimumScale:CGFloat=0.8
     var foreground:Color = Palette.primaryText
     var body:some View {
         HStack(alignment:.firstTextBaseline,spacing:3) {
             Text(value).font(AppTypography.number(size,weight:weight)).appMonospacedDigit()
-                .foregroundColor(foreground).lineLimit(1).minimumScaleFactor(0.8)
+                .foregroundColor(foreground).lineLimit(1).minimumScaleFactor(minimumScale)
             if !unit.isEmpty {
                 Text(unit).font(.system(size:unitSize)).foregroundColor(Palette.secondaryText).fixedSize()
             }

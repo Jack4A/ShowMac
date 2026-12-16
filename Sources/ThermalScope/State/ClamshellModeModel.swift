@@ -12,6 +12,7 @@ enum ClamshellActivation:String,CaseIterable {
     @Published private(set) var changing=false
     @Published private(set) var activation:ClamshellActivation
     @Published private(set) var enabled=false
+    @Published private(set) var timed=false
     @Published private(set) var automaticIssue:String?
     private let defaults:UserDefaults?
     private let readEnvironment:()throws->ClamshellEnvironment
@@ -64,7 +65,7 @@ enum ClamshellActivation:String,CaseIterable {
         defaults?.set(activation == .whenPowered && enabled,forKey:"clamshellAutomaticEnabled")
     }
     func setActivation(_ value:ClamshellActivation) {
-        guard value != activation,!changing,!shuttingDown else{return}
+        guard value != activation,!timed,!changing,!shuttingDown else{return}
         activation=value;attempted=false;stopAttempted=false;automaticIssue=nil
         if value == .manual {enabled=status.active}
         persist();refresh()
@@ -95,12 +96,23 @@ enum ClamshellActivation:String,CaseIterable {
         }
         refresh()
     }
+    // A timer only borrows an idle control. It never persists or replaces an AC rule.
+    func beginTimed()->Bool {
+        refresh()
+        guard !shuttingDown,!isEnabled,!changing,canPerform(),perform != nil,canEnable else{return false}
+        timed=true;enabled=true;automaticIssue=nil
+        request(true)
+        return timed
+    }
     func setEnabled(_ value:Bool) {
         guard !shuttingDown,(!value || canSetEnabled) else{return}
         if value==enabled,value || !status.active {return}
+        let temporary=timed
+        if !value {timed=false}
         enabled=value;attempted=false;stopAttempted=false;automaticIssue=nil
         if !value,!status.active,!changing {status=ClamshellStatus()}
-        persist();refresh()
+        if !temporary {persist()}
+        refresh()
     }
     func retryAutomatic() {
         guard enabled,activation == .whenPowered,!changing,!shuttingDown else{return}
@@ -114,6 +126,9 @@ enum ClamshellActivation:String,CaseIterable {
     private func reconcile() {
         guard !shuttingDown else{return}
         let conditionMatches=environment?.portable==true && environment?.acPower==true && environment?.thermalCritical==false
+        if timed,!changing,(!conditionMatches || !status.active || status.failed) {
+            enabled=false;timed=false;automaticIssue=nil
+        }
         // A new power/eligibility interval permits one new attempt. A refused
         // authorization or interrupted helper never retries every sampling tick.
         if activation == .whenPowered,(environment?.acPower==false || environment?.thermalCritical==true) {

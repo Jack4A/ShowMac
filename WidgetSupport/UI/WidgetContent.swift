@@ -29,13 +29,18 @@ public struct WidgetStatusContent:View {
     var badge:String {switch state {case .recent:return "最近状态";case .previous:return "上次状态";case .paused:return "监测已暂停";case .unavailable:return "等待状态数据"}}
     public var body:some View {
         VStack(alignment:.leading,spacing:size == .small ? 5:10) {
-            HStack {Label(t("ShowMac"),systemImage:widgetSymbol("thermometer.medium")).font(.system(size:11,weight:.semibold));Spacer(minLength:0);if size != .small {Text(t(badge)).font(.system(size:9)).foregroundColor(state == .recent ? Color.secondary:Color.orange)}}
+            HStack {Label {Text(t("ShowMac"))} icon:{symbol("waveform.path.ecg",size:12)}
+                    .font(.system(size:11,weight:.semibold));Spacer(minLength:0);if size != .small {Text(t(badge)).font(.system(size:9)).foregroundColor(state == .recent ? Color.secondary:Color.orange)}}
             if size == .small {small}
             else if size == .medium {medium}
             else {large}
             Spacer(minLength:0)
             footer
         }.foregroundColor(.primary)
+    }
+    private func symbol(_ name:String,size:CGFloat)->some View {
+        Image(systemName:widgetSymbol(name)).font(.system(size:size,weight:.semibold))
+            .foregroundColor(accent).frame(width:size+2).accessibilityHidden(true)
     }
     var small:some View {
         VStack(alignment:.leading,spacing:4) {
@@ -56,7 +61,9 @@ public struct WidgetStatusContent:View {
         VStack(spacing:10) {
             ForEach([WidgetMetric.cpuTemperature,.cpuUsage,.fan],id:\.rawValue) {kind in
                 VStack(alignment:.leading,spacing:4) {
-                    HStack {Text(t(title(kind))).font(.system(size:11));Spacer();metricLink(kind){Text(number(kind)+unit(kind)).font(.system(size:21,weight:.medium,design:.rounded)).appMonospacedDigit()}}
+                    HStack {
+                        symbol(kind == .fan ? "fanblades":(kind == .cpuUsage ? "cpu":"thermometer.medium"),size:12)
+                        Text(t(title(kind))).font(.system(size:11));Spacer();metricLink(kind){Text(number(kind)+unit(kind)).font(.system(size:21,weight:.medium,design:.rounded)).appMonospacedDigit()}}
                     WidgetTrend(points:data?.trends[kind.rawValue] ?? [],end:data?.date ?? date,upper:kind == .fan ? max(6000,data?.value(kind) ?? 0):(kind == .cpuUsage ? 100:130),color:accent).frame(height:29)
                 }
             }
@@ -75,7 +82,10 @@ public struct WidgetStatusContent:View {
     func tile(_ kind:WidgetMetric,title:String,symbol:String)->some View {
         metricLink(kind) {
             VStack(alignment:.leading,spacing:5) {
-                Label(t(title),systemImage:widgetSymbol(symbol)).font(.system(size:10)).lineLimit(1).minimumScaleFactor(0.75)
+                HStack(spacing:4) {
+                    self.symbol(symbol,size:11)
+                    Text(t(title)).font(.system(size:10,weight:.medium)).lineLimit(1).minimumScaleFactor(0.75)
+                }
                 Text(number(kind)+unit(kind)).font(.system(size:kind == .fan ? 19:23,weight:.medium,design:.rounded)).appMonospacedDigit().lineLimit(1).minimumScaleFactor(0.65)
                 WidgetTrend(points:data?.trends[kind.rawValue] ?? [],end:data?.date ?? date,upper:kind == .fan ? max(6000,data?.value(kind) ?? 0):(kind == .cpuUsage ? 100:130),color:accent).frame(height:27)
             }.frame(maxWidth:.infinity,alignment:.leading)

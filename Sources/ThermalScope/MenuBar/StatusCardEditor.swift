@@ -69,7 +69,7 @@ struct StatusCardEditor:View {
         VStack(spacing:0) {
             ForEach(Array(model.statusPanel.cards.enumerated()),id:\.element.id) {index,source in
                 HStack(spacing:8) {
-                    Image(systemName:AppSymbols.resolve(source.symbol)).frame(width:16).foregroundColor(Palette.violet)
+                    AppGlyph(source.symbol,size:18)
                     Text(source.title(model)).lineLimit(1).help(source.title(model))
                     Spacer(minLength:2)
                     Button {model.moveStatusCard(source,by:-1)} label:{Image(systemName:AppSymbols.resolve("chevron.up"))}
@@ -119,7 +119,7 @@ struct StatusCardEditor:View {
     private func choice(_ source:StatusCardSource,title:String,detail:String?,value:Double?)->some View {
         let selected=model.statusPanel.cards.contains(source)
         return HStack(spacing:7) {
-                Image(systemName:AppSymbols.resolve(source.symbol)).frame(width:16).foregroundColor(Palette.violet)
+                AppGlyph(source.symbol,size:18)
                 VStack(alignment:.leading,spacing:2) {
                     Text(title).lineLimit(2)
                     if let detail {Text(detail).font(.system(size:10)).foregroundColor(.secondary).lineLimit(1)}

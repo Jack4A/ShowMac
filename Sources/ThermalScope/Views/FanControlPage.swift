@@ -142,12 +142,12 @@ private struct FanLiveReadings:View {
         let end=history.end.timeIntervalSince1970
         let reading=MetricValue(value:valueText(value),unit:component == .fan ? "RPM":"°C",size:24,
                                 foreground:level.readingColor())
-        let chart=MetricPlotView(series:MetricPlotView.metricSeries(runs,normal:component.tint,filled:true),
+        let chart=MetricPlotView(series:MetricPlotView.metricSeries(runs,normal:MonitorAppearance.accent,filled:true),
                                  xRange:(end-120)...end,yRange:sensorTrendScale(points,kind:component == .fan ? .fan:.temperature))
             .frame(height:34).accessibilityHidden(true)
         return VStack(alignment:.leading,spacing:stacked ? 6:10) {
             HStack(spacing:8) {
-                Image(systemName:AppSymbols.resolve(component.symbol)).foregroundColor(component.tint)
+                AppGlyph(component.symbol,size:22)
                 Text(title).lineLimit(1).minimumScaleFactor(0.8)
             }.font(AppTypography.body).foregroundColor(Palette.secondaryText)
             if stacked {
@@ -161,7 +161,7 @@ private struct FanLiveReadings:View {
                 }
             }
         }.padding(.horizontal,16).padding(.vertical,14)
-            .modifier(NeutralPanelSurface(accent:component.tint))
+            .modifier(NeutralPanelSurface())
             .accessibilityElement(children:.combine).help(title+" · "+L("最近 2 分钟"))
     }
 }

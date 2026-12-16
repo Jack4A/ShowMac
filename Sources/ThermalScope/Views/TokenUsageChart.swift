@@ -11,8 +11,8 @@ struct TokenUsageChart:View {
     private let compact:Bool
     private var height:CGFloat {compact ? 82:136}
     static let inputColor=Palette.violet
-    static let outputColor=Palette.teal
-    static let otherColor=Palette.secondaryText
+    static let outputColor=Palette.secondaryText
+    static let otherColor=Palette.cool
 
     init(buckets:[TokenUsageBucket],period:ElectricityPeriod,now:Date=Date(),compact:Bool=false) {
         self.compact=compact

@@ -32,7 +32,11 @@ struct AgentProviderBadge:View {
             if let image=AgentProviderArtwork.image(provider) {Image(nsImage:image).renderingMode(.template).resizable().scaledToFit()}
             else {Image(systemName:AppSymbols.resolve(AgentProviderArtwork.symbol(provider))).resizable().scaledToFit()}
         }.foregroundColor(AgentProviderArtwork.color(provider)).padding(size*0.12).frame(width:size,height:size)
-            .appBackground(background ? AgentProviderArtwork.color(provider).opacity(0.08):Color.clear,in:RoundedRectangle(cornerRadius:size*0.25))
+            .appBackground {
+                if background {
+                    RoundedRectangle(cornerRadius:size*0.28,style:.continuous).fill(Palette.inset)
+                }
+            }
             .accessibilityLabel(AgentProviderArtwork.title(provider))
     }
 }

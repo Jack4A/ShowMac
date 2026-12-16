@@ -5,6 +5,7 @@ struct MetricDetailView:View {
     @ObservedObject var model:AppModel
     @ObservedObject var readings:LiveReadings
     @ObservedObject var history:MetricHistoryStore
+    @State private var confirmingCache=false
     let kind:MetricKind
     init(model:AppModel,kind:MetricKind) {self.model=model;self.readings=model.readings;self.history=model.metricHistory;self.kind=kind}
     var current:Double? {readings.value(kind)}
@@ -31,7 +32,7 @@ struct MetricDetailView:View {
                 }
                 if hasFacts {facts}
                 if kind == .cpuUsage || kind == .memory {
-                    MetricProcesses(observer:model.processes,memory:kind == .memory) {
+                    MetricProcesses(observer:model.processes,memory:kind == .memory,inspect:{model.navigation.applicationID=$0}) {
                         if kind == .memory {model.follow(.memoryProcesses)}
                         else {model.processes.sort = .cpu;model.navigation.go(.processes)}
                     }
@@ -58,6 +59,15 @@ struct MetricDetailView:View {
                 Spacer()
                 if kind.sensor != nil {
                     Button(L("查看传感器")){model.navigation.metric=nil;model.navigation.page = .sensors}.buttonStyle(AppNativeButtonStyle())
+                } else if kind == .memory && AppDistribution.hardwareControlAvailable {
+                    Button(L("清理文件缓存…")){confirmingCache=true}.buttonStyle(AppChoiceButtonStyle())
+                        .disabled(model.busy)
+                        .alert(isPresented:$confirmingCache) {
+                            Alert(title:Text(L("清理系统文件缓存？")),
+                                  message:Text(L("只清理磁盘读写缓存，不删除文件，也不会释放应用正在使用的内存。后续读取可能变慢，系统可能要求授权。")),
+                                  primaryButton:.default(Text(L("清理缓存"))){model.clearFileCache()},
+                                  secondaryButton:.cancel(Text(L("取消"))))
+                        }
                 } else if kind == .fan {
                     Button(L("前往温度控制")){model.navigation.metric=nil;model.navigation.page = .thermal}.buttonStyle(AppNativeButtonStyle())
                 }
@@ -76,15 +86,15 @@ struct MetricDetailView:View {
                     note("汇总温度取该类可读传感器的最高值。")
                 }
             } else if kind == .memory {
-                HStack(spacing:16) {
-                    if let memoryText {fact("内存",memoryText)}
-                    if let pressure=readings.snapshot?.memoryPressure {
-                        if memoryText != nil {Divider().frame(height:16)}
-                        fact("内存压力",L(pressure.title))
+                HStack(spacing:14) {
+                    if let memoryText {memoryFact("已用 / 总计",memoryText)}
+                    if let pressure=readings.snapshot?.memoryPressure {memoryFact("内存压力",L(pressure.title))}
+                    if let value=readings.telemetry?.compressedMemory {
+                        memoryFact("已压缩",ByteCountFormatter.string(fromByteCount:Int64(clamping:UInt64(value)),countStyle:.memory))
                     }
-                }
-                if memoryText != nil,readings.snapshot?.memoryPressure != nil {
-                    note("内存按实际采样时间记录，使用率不等于内存压力。")
+                    if let value=readings.telemetry?.swapUsed {
+                        memoryFact("已用交换空间",ByteCountFormatter.string(fromByteCount:Int64(clamping:UInt64(value)),countStyle:.memory))
+                    }
                 }
             } else if kind == .fan {
                 fact("运行模式",L(model.coolingStatus))
@@ -107,6 +117,12 @@ struct MetricDetailView:View {
                 if let cycles=readings.telemetry?.cycles {fact("充电循环",String(cycles))}
             }
         }.subtlePanel(padding:18)
+    }
+    private func memoryFact(_ title:String,_ value:String)->some View {
+        VStack(alignment:.leading,spacing:5) {
+            Text(L(title)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+            Text(value).font(AppTypography.number(15,weight:.medium)).appMonospacedDigit()
+        }.lineLimit(1).minimumScaleFactor(0.84).frame(maxWidth:.infinity,alignment:.leading)
     }
     private var memoryText:String? {
         guard let telemetry=readings.telemetry,let used=telemetry.memoryUsed,telemetry.memoryTotal>0 else{return nil}
@@ -133,14 +149,14 @@ private struct NetworkReadings:View {
     private func direction(_ metric:MetricKind)->some View {
         let rate=NetworkRateFormat(readings.value(metric))
         let selected=kind==metric
-        let color=MonitorAppearance.metric(metric)
+        let color=MonitorAppearance.color(metric)
         let shape=RoundedRectangle(cornerRadius:11,style:.continuous)
         return Button {
             if !selected {onSelect(metric)}
         } label:{
             VStack(alignment:.leading,spacing:5) {
                 HStack {
-                    Label(L(metric.title),systemImage:MonitorAppearance.symbol(metric))
+                    Label {Text(L(metric.title))} icon:{AppGlyph(MonitorAppearance.symbol(metric),tint:MonitorAppearance.color(metric),size:18)}
                     Spacer()
                     if selected {Image(systemName:"checkmark.circle.fill")}
                 }.font(AppTypography.caption).foregroundColor(selected ? color:Palette.secondaryText)
@@ -253,7 +269,7 @@ private struct MetricTrendChart<Directions:View>:View {
             } chart:{
                 trendChart.help(L("悬停或点击查看读数"))
                     .appOverlay(alignment:(hovered?.date ?? end)<start.addingTimeInterval(end.timeIntervalSince(start)/2) ? .topTrailing:.topLeading) {
-                        if let hovered {ChartReadout(date:hovered.date,value:formatted(hovered.value),color:MonitorAppearance.metric(kind))}
+                        if let hovered {ChartReadout(date:hovered.date,value:formatted(hovered.value),color:MonitorAppearance.color(kind))}
                     }
             }
             if kind == .cpuUsage {
@@ -261,7 +277,7 @@ private struct MetricTrendChart<Directions:View>:View {
                 Text(L("100% 表示全部核心")+(warningsEnabled ? "  ·  "+warning:""))
                     .font(AppTypography.caption).foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true)
             }
-        }.padding(18).modifier(NeutralPanelSurface(accent:MonitorAppearance.metric(kind)))
+        }.padding(18).modifier(NeutralPanelSurface())
         if kind.isNetwork {
             let other=otherFrozen ?? history.points(otherDirection,minutes:timeRange.minutes)
             let down=kind == .download ? full:other
@@ -283,7 +299,7 @@ private struct MetricTrendChart<Directions:View>:View {
     private func networkStats(_ metric:MetricKind,points:[MetricPoint])->some View {
         VStack(alignment:.leading,spacing:9) {
             HStack {
-                Label(L(metric.title),systemImage:MonitorAppearance.symbol(metric)).font(AppTypography.section)
+                Label {Text(L(metric.title))} icon:{AppGlyph(MonitorAppearance.symbol(metric),tint:MonitorAppearance.color(metric),size:18)}.font(AppTypography.section)
                 Spacer()
                 Text(timeRange.periodText(first:points.firstReadingDate,last:points.lastReadingDate))
                     .font(AppTypography.caption).foregroundColor(Palette.secondaryText).lineLimit(1)
@@ -296,7 +312,7 @@ private struct MetricTrendChart<Directions:View>:View {
     @ViewBuilder var trendChart:some View {
         let divisor=axis.divisor
         let range=scale
-        let tone=MonitorAppearance.metric(kind)
+        let tone=MonitorAppearance.color(kind)
         let runs=MetricWarningBands.runs(full,kind:kind,enabled:warningsEnabled,budget:240)
         let series=MetricPlotView.metricSeries(runs,normal:tone,filled:filled,divisor:divisor)
         MetricPlotView(series:series,xRange:start.timeIntervalSince1970...end.timeIntervalSince1970,
@@ -319,28 +335,54 @@ private struct MetricTrendChart<Directions:View>:View {
 private struct MetricProcesses:View {
     @ObservedObject var observer:ProcessObserver
     let memory:Bool
+    let inspect:(String)->Void
     let onReview:()->Void
-    private var rows:ArraySlice<ObservedProcess> {
-        observer.allRows.sorted {
-            memory ? $0.reading.memory>$1.reading.memory:$0.reading.cpu>$1.reading.cpu
-        }.prefix(5)
+    private func value(_ group:ApplicationUsage)->Double {
+        memory ? Double(group.memory):(group.average ?? group.cpu)
     }
     var body:some View {
-        if !observer.allRows.isEmpty {
+        let rows=observer.usage.sorted{value($0)==value($1) ? $0.cpu>$1.cpu:value($0)>value($1)}.prefix(5)
+        let maximum=rows.first.map{max(1,value($0))} ?? 1
+        if !rows.isEmpty {
             VStack(alignment:.leading,spacing:9) {
                 HStack {
-                    Text(L(memory ? "内存占用排行":"CPU 占用排行")).font(AppTypography.section)
+                    Text(L(memory ? "应用内存占用":"应用 CPU 占用")).font(AppTypography.section)
                     Spacer()
-                    Button(L(memory ? "查看内存排行":"查看进程排行"),action:onReview).buttonStyle(AppNativeButtonStyle())
+                    Button(L("全部进程"),action:onReview).buttonStyle(AppChoiceButtonStyle())
                 }
-                ForEach(rows) {row in
-                    Divider().opacity(0.45)
-                    HStack {
-                        Text(row.name).lineLimit(1)
-                        Spacer()
-                        Text(memory ? ByteCountFormatter.string(fromByteCount:Int64(clamping:row.reading.memory),countStyle:.memory)
-                             :String(format:"%.1f%%",row.reading.cpu)).appMonospacedDigit()
-                    }.font(AppTypography.body).accessibilityElement(children:.combine)
+                HStack {
+                    Text(L("应用 / 进程"))
+                    Spacer()
+                    if !memory && observer.observedSeconds>0 {
+                        Text(String(format:L("近 %d 秒均值"),Int(observer.observedSeconds.rounded())))
+                    }
+                    Text(L("当前")).frame(width:84,alignment:.trailing)
+                    Color.clear.frame(width:14,height:1)
+                }.font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                ForEach(rows) {group in
+                    Divider().opacity(0.55)
+                    Button {inspect(group.id)} label:{
+                        HStack(spacing:8) {
+                            Text(group.name).lineLimit(1).truncationMode(.middle)
+                            if group.count>1 {
+                                Text("\(group.count)").font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                                    .padding(.horizontal,6).padding(.vertical,1).appBackground(Palette.inset,in:Capsule())
+                            }
+                            if group.protected {
+                                Image(systemName:"lock").font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                                    .help(L("任务运行中，已保护"))
+                            }
+                            Spacer(minLength:4)
+                            Capsule().fill(Palette.inset).frame(width:116,height:6)
+                                .overlay(Capsule().fill(Palette.violet.opacity(0.76)).frame(width:max(2,116*CGFloat(value(group)/maximum))),alignment:.leading)
+                            if !memory && observer.observedSeconds>0 {
+                                Text(group.average.map{String(format:"%.1f%%",$0)} ?? "—").frame(width:84,alignment:.trailing)
+                            }
+                            Text(memory ? ByteCountFormatter.string(fromByteCount:Int64(clamping:group.memory),countStyle:.memory)
+                                 :String(format:"%.1f%%",group.cpu)).frame(width:84,alignment:.trailing)
+                            Image(systemName:"chevron.right").font(AppTypography.caption).foregroundColor(Palette.secondaryText).frame(width:14)
+                        }.font(AppTypography.body).appMonospacedDigit().contentShape(Rectangle())
+                    }.buttonStyle(.plain).help(L("查看相关应用")+" · "+group.name)
                 }
                 if !memory {
                     Text(L("每 5 秒更新；进程 CPU 以单个核心 100% 计，多线程应用可能超过 100%。")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)

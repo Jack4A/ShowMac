@@ -27,7 +27,7 @@ struct OverviewTrends:View {
         if showPower || showTemperature {
             HStack(spacing:12) {
                 if showPower {
-                    LiveTrend(title:source.title,kind:nil,points:power,range:range,hoverOffset:$hoverOffset) {
+                    LiveTrend(title:"功率趋势",kind:nil,points:power,range:range,hoverOffset:$hoverOffset) {
                         model.navigation.page = .electricity
                     }
                 }
@@ -50,8 +50,15 @@ private struct LiveTrend:View {
     let onOpen:()->Void
     @AppStorage("menuCPUWarnings") private var warningsEnabled=true
 
-    private var tone:Color {kind.map(MonitorAppearance.metric) ?? Palette.teal}
+    private var tone:Color {kind.map(MonitorAppearance.color) ?? MonitorAppearance.energy}
     private var unit:String {kind == nil ? "W":"°C"}
+    // The summary above stays live. Reserve the chart header for the range or inspected sample.
+    private var powerRange:String? {
+        let values=points.compactMap(\.value)
+        guard let low=values.min(),let high=values.max() else{return nil}
+        let lo=ElectricityFormat.number(low,maximum:1),hi=ElectricityFormat.number(high,maximum:1)
+        return (lo == hi ? lo:lo+"–"+hi)+" W"
+    }
     private var selected:MetricPoint? {
         guard let hoverOffset else{return nil}
         let inspected=range.end.addingTimeInterval(hoverOffset)
@@ -65,15 +72,17 @@ private struct LiveTrend:View {
         VStack(spacing:6) {
             Button(action:onOpen) {
                 HStack(spacing:6) {
-                    Image(systemName:AppSymbols.resolve(kind.map(MonitorAppearance.symbol) ?? "bolt.fill"))
-                        .foregroundColor(tone)
+                    AppGlyph(kind.map(MonitorAppearance.symbol) ?? "bolt.fill",tint:tone,size:18)
                     Text(L(title)).font(AppTypography.section).lineLimit(1).minimumScaleFactor(0.8)
                     OverviewChevron()
                     Spacer(minLength:2)
                     if let sample {
                         Text(MetricPlotView.clock(sample.date)).font(AppTypography.number(11)).foregroundColor(Palette.secondaryText)
                     }
-                    if let value=(hoverOffset == nil ? points.last:sample)?.value {
+                    if kind == nil,hoverOffset == nil,let powerRange {
+                        Text(powerRange).font(AppTypography.number(14,weight:.semibold)).foregroundColor(tone)
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                    } else if let value=(hoverOffset == nil ? points.last:sample)?.value {
                         let level=warningsEnabled ? MetricWarningBands.level(value,kind:kind):.normal
                         Text(ElectricityFormat.number(value,maximum:1)+" "+unit)
                             .font(AppTypography.number(16,weight:.semibold)).foregroundColor(level.readingColor(normal:tone))
@@ -87,6 +96,7 @@ private struct LiveTrend:View {
                            selection:sample.flatMap{point in point.value.map{.init(x:point.date.timeIntervalSince1970,y:$0)}},
                            selectionColor:tone,onInspect:{hoverOffset=$0.map{$0-end}})
                 .frame(height:90).onDisappear{hoverOffset=nil}
+                .accessibilityElement(children:.ignore)
                 .accessibilityLabel(L(title)+" · "+L("最近 2 分钟"))
         }.subtlePanel(padding:14)
             .accessibilityIdentifier("overviewTrend."+(kind?.rawValue ?? "power"))

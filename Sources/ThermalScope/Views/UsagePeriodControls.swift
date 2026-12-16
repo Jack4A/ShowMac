@@ -28,6 +28,6 @@ struct UsagePeriodControls:View {
             }
             AppIconButton(title:L(selection.period.currentTitle),symbol:"calendar"){selection.anchor=nil;onChange()}
                 .disabled(selection.anchor==nil && !hasDrillDown)
-        }
+        }.modifier(GlassControls())
     }
 }

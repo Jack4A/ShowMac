@@ -6884,6 +6884,12 @@
   "当前功率": {
     "en": "Current power"
   },
+  "今日平均": {
+    "en": "Today’s avg."
+  },
+  "功率趋势": {
+    "en": "Power trend"
+  },
   "估算电费": {
     "en": "Estimated cost"
   },
@@ -7873,5 +7879,890 @@
     "de": "Prozesse nach Speicherverbrauch",
     "fr": "Processus par mémoire utilisée",
     "es": "Procesos por uso de memoria"
+  },
+  "%d 小时": {
+    "en": "%d hr"
+  },
+  "上一级": {
+    "en": "Back"
+  },
+  "不跟随": {
+    "en": "None"
+  },
+  "不限时": {
+    "en": "No limit"
+  },
+  "个文件": {
+    "en": "files"
+  },
+  "久未修改": {
+    "en": "Older files"
+  },
+  "仅接电生效，可能需要授权。请保持通风，放入包前关闭。": {
+    "en": "Requires AC power and may require authorization. Keep vents clear and stop before packing your Mac."
+  },
+  "仅查看": {
+    "en": "View only"
+  },
+  "任务运行中，已保护": {
+    "en": "Protected while a task is running"
+  },
+  "保持系统和屏幕唤醒，适合演示。": {
+    "en": "Keep the screen and Mac awake for presentations."
+  },
+  "保持运行": {
+    "en": "Keep awake"
+  },
+  "保留": {
+    "en": "Keep"
+  },
+  "全部进程": {
+    "en": "All processes"
+  },
+  "其他": {
+    "en": "Other"
+  },
+  "内容相同的文件": {
+    "en": "Files with identical content"
+  },
+  "只清理磁盘读写缓存，不删除文件，也不会释放应用正在使用的内存。后续读取可能变慢，系统可能要求授权。": {
+    "en": "Clears the disk cache. Files and memory in use by apps are unaffected. Subsequent reads may be slower. macOS may ask for authorization."
+  },
+  "合盖运行已开启，请先关闭原有开关。": {
+    "en": "Closed-lid mode is already enabled. Turn it off before setting a timer."
+  },
+  "在访达中显示": {
+    "en": "Show in Finder"
+  },
+  "大文件": {
+    "en": "Large files"
+  },
+  "定时防休眠": {
+    "en": "Keep awake"
+  },
+  "屏幕常亮": {
+    "en": "Display on"
+  },
+  "已压缩": {
+    "en": "Compressed"
+  },
+  "已扫描占用": {
+    "en": "Scanned size"
+  },
+  "已清理文件缓存": {
+    "en": "File cache cleared"
+  },
+  "已用 / 总计": {
+    "en": "Used / Total"
+  },
+  "已用交换空间": {
+    "en": "Swap used"
+  },
+  "已用内存": {
+    "en": "Memory used"
+  },
+  "已移入废纸篓": {
+    "en": "Moved to Trash"
+  },
+  "已跳过": {
+    "en": "Skipped"
+  },
+  "应用 CPU 占用": {
+    "en": "CPU by app"
+  },
+  "应用内存占用": {
+    "en": "Memory by app"
+  },
+  "应用状态已变化或仍有任务运行，已取消退出。": {
+    "en": "The app changed or has a running task. Quit request cancelled."
+  },
+  "开发与 AI": {
+    "en": "Dev & AI"
+  },
+  "开发工具与 AI 数据": {
+    "en": "Developer tools and AI data"
+  },
+  "当前目录": {
+    "en": "Folder"
+  },
+  "所选进程已结束": {
+    "en": "The selected process has ended"
+  },
+  "扫描": {
+    "en": "Scan"
+  },
+  "扫描个人文件夹": {
+    "en": "Scan home folder"
+  },
+  "拔电、低电量或热压力过高时自动结束。": {
+    "en": "Stops on unplug, low battery or critical thermal pressure."
+  },
+  "按占用从大到小": {
+    "en": "Largest first"
+  },
+  "按文件夹查看磁盘占用，检查大文件与重复文件。": {
+    "en": "Explore disk usage, large files and duplicates by folder."
+  },
+  "文件与文件夹": {
+    "en": "Files and folders"
+  },
+  "文件会移入废纸篓。已变更或无法确认的文件将跳过。": {
+    "en": "Files will move to Trash. Changed or unverified files will be skipped."
+  },
+  "文件分类": {
+    "en": "File category"
+  },
+  "文稿": {
+    "en": "Documents"
+  },
+  "无效的缓存清理命令": {
+    "en": "Invalid cache request"
+  },
+  "无法读取，请检查文件夹权限。": {
+    "en": "Cannot read this folder. Check its permissions."
+  },
+  "时长": {
+    "en": "Duration"
+  },
+  "未知控制命令": {
+    "en": "Unknown control command"
+  },
+  "未能清理文件缓存": {
+    "en": "Could not clear file cache"
+  },
+  "查看文件夹": {
+    "en": "Open folder"
+  },
+  "检查所选": {
+    "en": "Review"
+  },
+  "检查所选文件": {
+    "en": "Review selected files"
+  },
+  "检查重复文件": {
+    "en": "Check duplicates"
+  },
+  "扫描完成": {
+    "en": "Scan complete"
+  },
+  "已扫描 %@ 个文件": {
+    "en": "Scanned %@ files"
+  },
+  "正在扫描": {
+    "en": "Scanning"
+  },
+  "正在检查文件": {
+    "en": "Comparing files"
+  },
+  "正在移入废纸篓": {
+    "en": "Moving to Trash"
+  },
+  "比对前 200 个大文件中可清理的文件内容，每组保留一份。": {
+    "en": "Compare eligible files among the 200 largest by content. One copy per group will be kept."
+  },
+  "没有可显示的本地文件": {
+    "en": "No local files to display"
+  },
+  "没有符合条件的文件": {
+    "en": "No matching files"
+  },
+  "清理文件缓存…": {
+    "en": "Clear file cache…"
+  },
+  "清理系统文件缓存？": {
+    "en": "Clear system file cache?"
+  },
+  "清理缓存": {
+    "en": "Clear cache"
+  },
+  "电量过低或热压力过高，无法启动。": {
+    "en": "Cannot start due to low battery or critical thermal pressure."
+  },
+  "磁盘占用": {
+    "en": "Size on disk"
+  },
+  "移入废纸篓": {
+    "en": "Move to Trash"
+  },
+  "空间透视": {
+    "en": "Storage"
+  },
+  "管理": {
+    "en": "Manage"
+  },
+  "结束防休眠": {
+    "en": "Stop keeping awake"
+  },
+  "设置时长…": {
+    "en": "Set timer…"
+  },
+  "超过 180 天未修改": {
+    "en": "Unchanged for over 180 days"
+  },
+  "跟随进程": {
+    "en": "Follow process"
+  },
+  "近 %d 秒均值": {
+    "en": "%d s average"
+  },
+  "进程退出时结束": {
+    "en": "Stop when process exits"
+  },
+  "选择一个文件夹，按占用大小查看文件。扫描在这台 Mac 上完成。": {
+    "en": "Choose a folder to see which files use the most space. Scans run locally on this Mac."
+  },
+  "选择文件夹": {
+    "en": "Choose folder"
+  },
+  "重复文件": {
+    "en": "Duplicates"
+  },
+  "重新扫描": {
+    "en": "Rescan"
+  },
+  "阻止闲置休眠，屏幕可以自动熄灭。": {
+    "en": "Keep your Mac awake while allowing the display to sleep."
+  },
+  "项目、应用包和开发数据仅供查看。": {
+    "en": "Projects, app bundles and developer data are read-only."
+  },
+  "仅显示占用最大的 200 项": {
+    "en": "Showing the 200 largest items"
+  },
+  "已保护": {
+    "en": "Protected"
+  },
+  "可用空间": {
+    "en": "Available"
+  },
+  "已用空间": {
+    "en": "Used"
+  },
+  "总容量": {
+    "en": "Capacity"
+  },
+  "本机磁盘": {
+    "en": "Local storage"
+  },
+  "扫描文件夹": {
+    "en": "Scan a folder"
+  },
+  "桌面": {
+    "en": "Desktop"
+  },
+  "音乐": {
+    "en": "Music"
+  },
+  "图片": {
+    "en": "Pictures"
+  },
+  "影片": {
+    "en": "Movies"
+  },
+  "返回磁盘概览": {
+    "en": "Storage overview"
+  },
+  "取消选择": {
+    "en": "Clear selection"
+  },
+  "%d 个模块": {
+    "en": "%d modules"
+  },
+  "%d 项待复核": {
+    "en": "%d to review"
+  },
+  "App Store 更新": {
+    "en": "App Store updates"
+  },
+  "ClamAV 在所选范围内未报告威胁。": {
+    "en": "ClamAV reported no threats in the selected location."
+  },
+  "ClamAV 报告了可疑文件，请复核。": {
+    "en": "ClamAV flagged files for review."
+  },
+  "ClamAV 未完成扫描，请检查病毒库。": {
+    "en": "ClamAV could not finish. Check its signature database."
+  },
+  "GPU 使用率": {
+    "en": "GPU usage"
+  },
+  "Xcode 构建缓存": {
+    "en": "Xcode build cache"
+  },
+  "一次查看磁盘占用、系统防护和启动项。所有操作由你确认。": {
+    "en": "Review storage, protection and startup items together. You decide which changes to make."
+  },
+  "下载、截图与安装包": {
+    "en": "Downloads, screenshots and installers"
+  },
+  "交换写出": {
+    "en": "Swap out"
+  },
+  "交换读入": {
+    "en": "Swap in"
+  },
+  "估计健康度": {
+    "en": "Est. health"
+  },
+  "停止": {
+    "en": "Stop"
+  },
+  "停用": {
+    "en": "Disable"
+  },
+  "允许下次登录时启动？": {
+    "en": "Allow at next login?"
+  },
+  "公网地址": {
+    "en": "Public IP"
+  },
+  "切换排序": {
+    "en": "Change sort order"
+  },
+  "切换服务器": {
+    "en": "Change servers"
+  },
+  "刷新 DNS 缓存？": {
+    "en": "Flush DNS cache?"
+  },
+  "刷新缓存": {
+    "en": "Flush cache"
+  },
+  "前往更新": {
+    "en": "View update"
+  },
+  "勾选已退出的应用可卸载。疑似残留仅包含超过 30 天未修改、未匹配到应用的缓存。": {
+    "en": "Select a closed app to uninstall it. Possible leftovers are unmatched caches unchanged for over 30 days."
+  },
+  "历史趋势": {
+    "en": "History"
+  },
+  "压缩包": {
+    "en": "Archives"
+  },
+  "取消忽略": {
+    "en": "Remove exclusion"
+  },
+  "只更改当前用户的启动设置，不结束正在运行的任务。": {
+    "en": "Changes launch settings for this user only. Running tasks will continue."
+  },
+  "可切换当前用户的启动代理。系统服务只读，其他登录项可在系统设置中管理。": {
+    "en": "Manage your launch agents here and other login items in System Settings. System services are read-only."
+  },
+  "可复核的文件": {
+    "en": "Files to review"
+  },
+  "可用内存": {
+    "en": "Available"
+  },
+  "可用更新": {
+    "en": "Updates"
+  },
+  "后台服务": {
+    "en": "Daemons"
+  },
+  "启动与后台": {
+    "en": "Startup items"
+  },
+  "启动代理": {
+    "en": "Launch agents"
+  },
+  "启用": {
+    "en": "Enable"
+  },
+  "垃圾清理": {
+    "en": "Cleanup"
+  },
+  "外设电量": {
+    "en": "Accessory batteries"
+  },
+  "安全检查": {
+    "en": "Protection"
+  },
+  "安装 ClamAV 指南": {
+    "en": "ClamAV setup"
+  },
+  "安装包": {
+    "en": "Installers"
+  },
+  "实时功率": {
+    "en": "Current power"
+  },
+  "将以下应用标识发送给 Apple": {
+    "en": "Send this bundle identifier to Apple"
+  },
+  "将卸载所选应用，保留文稿、偏好设置和支持文件。": {
+    "en": "Uninstall selected apps and keep documents, preferences and support files."
+  },
+  "屏幕快照": {
+    "en": "Screenshots"
+  },
+  "屏幕截图": {
+    "en": "Screenshots"
+  },
+  "已刷新 DNS 缓存": {
+    "en": "DNS cache flushed"
+  },
+  "已开启": {
+    "en": "On"
+  },
+  "已是商店最新版本": {
+    "en": "Up to date with the App Store"
+  },
+  "已更新 DNS": {
+    "en": "DNS updated"
+  },
+  "已更新下次登录时的启动方式": {
+    "en": "Updated startup behavior for the next login"
+  },
+  "已检查 %d 个模块": {
+    "en": "%d modules checked"
+  },
+  "已检查 %d 项": {
+    "en": "%d checked"
+  },
+  "已装应用": {
+    "en": "Installed apps"
+  },
+  "平均延迟": {
+    "en": "Average latency"
+  },
+  "平均负载": {
+    "en": "Load average"
+  },
+  "应用签名": {
+    "en": "App signatures"
+  },
+  "应用管理": {
+    "en": "Applications"
+  },
+  "废纸篓": {
+    "en": "Trash"
+  },
+  "开始检查": {
+    "en": "Start scan"
+  },
+  "异常偏好设置": {
+    "en": "Unreadable preferences"
+  },
+  "忽略此项": {
+    "en": "Ignore this item"
+  },
+  "恢复上次设置": {
+    "en": "Restore previous settings"
+  },
+  "截图": {
+    "en": "Screenshot"
+  },
+  "截屏": {
+    "en": "Screenshot"
+  },
+  "打开": {
+    "en": "Open"
+  },
+  "打开废纸篓": {
+    "en": "Open Trash"
+  },
+  "扫描压缩文件": {
+    "en": "Scan archives"
+  },
+  "扫描提示": {
+    "en": "Scan findings"
+  },
+  "扫描邮件附件": {
+    "en": "Scan email attachments"
+  },
+  "推出": {
+    "en": "Eject"
+  },
+  "推出失败，请先关闭正在使用此磁盘的文件。": {
+    "en": "Eject failed. Close files on this disk and try again."
+  },
+  "推出磁盘": {
+    "en": "Eject disk"
+  },
+  "推出磁盘？": {
+    "en": "Eject this disk?"
+  },
+  "搜索名称或标识": {
+    "en": "Search name or ID"
+  },
+  "文件整理": {
+    "en": "File organizer"
+  },
+  "文稿版本": {
+    "en": "Document versions"
+  },
+  "无效的 DNS 设置": {
+    "en": "Invalid DNS settings"
+  },
+  "无法修改 DNS": {
+    "en": "Could not change DNS"
+  },
+  "无法刷新 DNS 缓存": {
+    "en": "Could not flush DNS cache"
+  },
+  "无法确认 DNS 设置，请在系统设置中检查。": {
+    "en": "Could not verify DNS. Check System Settings."
+  },
+  "更改 DNS 服务器？": {
+    "en": "Change DNS servers?"
+  },
+  "更改后，此网络的域名查询将使用新的服务器。": {
+    "en": "This network will use the new servers for DNS lookups."
+  },
+  "未响应": {
+    "en": "No reply"
+  },
+  "未能从 App Store 确认版本。": {
+    "en": "Could not verify the App Store version."
+  },
+  "未能更改，请在系统设置中检查。": {
+    "en": "Change failed. Check System Settings."
+  },
+  "未能获取公网地址": {
+    "en": "Could not get public IP"
+  },
+  "未能读取进程流量": {
+    "en": "Could not read process traffic"
+  },
+  "未能验证": {
+    "en": "Unverified"
+  },
+  "本地地址": {
+    "en": "Local addresses"
+  },
+  "本机概览": {
+    "en": "This Mac"
+  },
+  "本次检查没有待复核项目": {
+    "en": "No items to review from this scan"
+  },
+  "本次采样没有活跃流量": {
+    "en": "No traffic in this sample"
+  },
+  "查找重复文件": {
+    "en": "Find duplicates"
+  },
+  "查看建议": {
+    "en": "Review findings"
+  },
+  "查看性能建议": {
+    "en": "Performance tips"
+  },
+  "查看版本": {
+    "en": "View versions"
+  },
+  "查看硬件、存储、网络与电池。": {
+    "en": "Review hardware, storage, networking and power."
+  },
+  "查询 App Store 版本？": {
+    "en": "Check the App Store version?"
+  },
+  "查询公网 IP": {
+    "en": "Check public IP"
+  },
+  "核心负载": {
+    "en": "CPU cores"
+  },
+  "根据实时负载、温度与内存压力诊断": {
+    "en": "Review live load, temperature and memory pressure"
+  },
+  "检查下载和桌面的文件。进入空间透视可逐层查看其他目录并比较文件内容。": {
+    "en": "Review Downloads and Desktop. Use Storage to explore other folders and compare file contents."
+  },
+  "检查了 %d 个应用签名，%d 个待复核。": {
+    "en": "Checked %d app signatures. %d need review."
+  },
+  "检查未完成": {
+    "en": "Scan incomplete"
+  },
+  "检查缓存、启动项、应用和系统防护。": {
+    "en": "Review caches, startup items, apps and protection."
+  },
+  "检查范围": {
+    "en": "Scan scope"
+  },
+  "检查这台 Mac": {
+    "en": "Check this Mac"
+  },
+  "检查选项": {
+    "en": "Scan options"
+  },
+  "正在处理": {
+    "en": "Applying changes"
+  },
+  "正在检查": {
+    "en": "Scanning"
+  },
+  "没有可查看的版本": {
+    "en": "No versions available"
+  },
+  "没有符合条件的项目": {
+    "en": "No matching items"
+  },
+  "添加项目…": {
+    "en": "Add item…"
+  },
+  "清除本机的 DNS 缓存，后续查询将重新解析。": {
+    "en": "Flush cached DNS records on this Mac. New requests will resolve names again."
+  },
+  "点击后连接 Cloudflare 查询地址和地区。": {
+    "en": "Contacts Cloudflare for your IP and region on request."
+  },
+  "版本、卸载与残留": {
+    "en": "Versions, uninstall and leftovers"
+  },
+  "用 ClamAV 扫描…": {
+    "en": "Scan with ClamAV…"
+  },
+  "用户日志": {
+    "en": "User logs"
+  },
+  "用户缓存": {
+    "en": "User caches"
+  },
+  "电源与外设": {
+    "en": "Power"
+  },
+  "疑似残留": {
+    "en": "Possible leftovers"
+  },
+  "登录项": {
+    "en": "Login items"
+  },
+  "登录项与后台服务": {
+    "en": "Login items and background services"
+  },
+  "登录项与扩展": {
+    "en": "Login items & extensions"
+  },
+  "目录占用与重复文件": {
+    "en": "Folder sizes and duplicates"
+  },
+  "目标": {
+    "en": "Target"
+  },
+  "硬件": {
+    "en": "Hardware"
+  },
+  "确认": {
+    "en": "Confirm"
+  },
+  "磁盘": {
+    "en": "Disk"
+  },
+  "磁盘写入": {
+    "en": "Disk writes"
+  },
+  "磁盘读取": {
+    "en": "Disk reads"
+  },
+  "禁止下次登录时启动？": {
+    "en": "Disable at next login?"
+  },
+  "签名待复核": {
+    "en": "Review signature"
+  },
+  "系统代理": {
+    "en": "System proxy"
+  },
+  "系统更新": {
+    "en": "Software Update"
+  },
+  "系统状态和签名检查不会判定文件是否含有恶意软件。": {
+    "en": "System and signature checks do not scan file contents for malware."
+  },
+  "系统维护": {
+    "en": "Maintenance"
+  },
+  "系统防护": {
+    "en": "System protection"
+  },
+  "维护助手": {
+    "en": "Assistant"
+  },
+  "维护忽略列表": {
+    "en": "Scan exclusions"
+  },
+  "缓存、日志与构建产物": {
+    "en": "Caches, logs and build files"
+  },
+  "缓存、日志和构建产物需超过 7 天未修改。邮件、版本、废纸篓和偏好设置仅供查看。": {
+    "en": "Only caches, logs and builds unchanged for over 7 days are eligible. Mail, versions, Trash and preferences are read-only."
+  },
+  "网络": {
+    "en": "Network"
+  },
+  "网络服务已变化，请刷新后重试。": {
+    "en": "Network changed. Refresh and try again."
+  },
+  "网络隧道": {
+    "en": "Network tunnel"
+  },
+  "自动获取": {
+    "en": "Automatic"
+  },
+  "设备功率": {
+    "en": "Device power"
+  },
+  "路由器": {
+    "en": "Router"
+  },
+  "输入 IP 地址，用逗号分隔": {
+    "en": "Comma-separated IP addresses"
+  },
+  "进程流量": {
+    "en": "Traffic by process"
+  },
+  "连通性": {
+    "en": "Connectivity"
+  },
+  "适配器": {
+    "en": "Adapter"
+  },
+  "邮件附件": {
+    "en": "Mail attachments"
+  },
+  "采样 1 秒": {
+    "en": "Sample 1 second"
+  },
+  "重新检查": {
+    "en": "Rescan"
+  },
+  "防护状态与应用签名": {
+    "en": "System settings and app signatures"
+  },
+  "防火墙": {
+    "en": "Firewall"
+  },
+  "隐私与安全性": {
+    "en": "Privacy & Security"
+  },
+  "预计时间": {
+    "en": "Est. time"
+  },
+  "验证应用签名": {
+    "en": "Verify signatures"
+  },
+  "请重新检查": {
+    "en": "Run a new scan"
+  },
+  "此路径已忽略": {
+    "en": "This location is excluded"
+  },
+  "集中复核": {
+    "en": "Review files together"
+  },
+  "%d 个进程": {
+    "en": "%d processes"
+  },
+  "本机解释": {
+    "en": "Explain on device"
+  },
+  "由本机模型生成，可能有误。": {
+    "en": "Generated on this Mac. The answer may be inaccurate."
+  },
+  "本机模型暂时无法回答": {
+    "en": "The on-device model could not respond"
+  },
+  "近 24 小时电量": {
+    "en": "Battery over the last 24 hours"
+  },
+  "监控大屏": {
+    "en": "Dashboard"
+  },
+  "退出大屏": {
+    "en": "Exit dashboard"
+  },
+  "相似图片": {
+    "en": "Similar photos"
+  },
+  "比较前 200 个大文件中的可选图片。相似图片可能不同，请先在访达中核对。": {
+    "en": "Compare eligible photos among the 200 largest files. Similar photos can differ. Review them in Finder before acting."
+  },
+  "查找相似图片": {
+    "en": "Find similar photos"
+  },
+  "相似图片，请逐一核对": {
+    "en": "Similar photos to review"
+  },
+  "相似图片可能不同，请先核对内容。": {
+    "en": "Similar photos can differ. Check their contents before proceeding."
+  },
+  "%d 个文件": {
+    "en": "%d files"
+  },
+  "仅在这台 Mac 上扫描": {
+    "en": "Scans stay on this Mac"
+  },
+  "已选 %d 项": {
+    "en": "%d selected"
+  },
+  "待复核": {
+    "en": "To review"
+  },
+  "无需复核": {
+    "en": "No review needed"
+  },
+  "查看待复核项目": {
+    "en": "Review findings"
+  },
+  "检查结果": {
+    "en": "Scan results"
+  },
+  "检查缓存、启动项与安全设置，确认后再处理。": {
+    "en": "Check caches, startup items and security settings. Review changes before applying them."
+  },
+  "仅可选项": {
+    "en": "Selectable only"
+  },
+  "%d 项已跳过，请重新检查内容或权限。": {
+    "en": "Skipped items · %d. Check for changes or missing permissions."
+  },
+  "名称": {
+    "en": "Name"
+  },
+  "大小": {
+    "en": "Size"
+  },
+  "含 %d 个文件夹，文件夹内的所有内容将一并移入废纸篓。": {
+    "en": "All contents of the selected folders (%d) will move to Trash."
+  },
+  "将此文件夹移入废纸篓…": {
+    "en": "Move This Folder to Trash…"
+  },
+  "已将 %d 项移入废纸篓": {
+    "en": "Moved to Trash · %d"
+  },
+  "下载项": {
+    "en": "Downloads"
+  },
+  "按画面相似度分组": {
+    "en": "Group visually similar photos"
+  },
+  "搜索名称": {
+    "en": "Search names"
+  },
+  "显示更多": {
+    "en": "Show more"
+  },
+  "此文件受保护或不在个人目录内。": {
+    "en": "This file is protected or outside your home folder."
+  },
+  "此文件夹受保护，或包含无法安全移除的内容。": {
+    "en": "This folder is protected or contains items that cannot be moved safely."
+  },
+  "比对文件内容，保留一份": {
+    "en": "Compare contents and keep a copy"
+  },
+  "移入废纸篓…": {
+    "en": "Move to Trash…"
+  },
+  "移入废纸篓？": {
+    "en": "Move to Trash?"
+  },
+  "跳过已变更的项目。清空废纸篓前，可在访达中放回原处。": {
+    "en": "Changed items will be skipped. You can put items back in Finder until you empty the Trash."
   }
 }

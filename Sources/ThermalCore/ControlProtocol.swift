@@ -3,6 +3,7 @@ import Darwin
 
 public struct ControlRequest:Codable {
     public var command:String
+    public var dns:DNSChange?
     public var profile:String?
     public var curve:FanCurve?
     public var duration:Double?
@@ -14,7 +15,14 @@ public struct ControlRequest:Codable {
         self.command=command;self.profile=profile;self.curve=curve;self.duration=duration;self.label=label;self.powerPlan=powerPlan;self.powerBackup=powerBackup;self.continuous=continuous
     }
     public func validate() throws {
-        guard ["hello","status","profile","auto","turbo-disable","turbo-enable","test-fans","shutdown","power-optimize","power-restore","clamshell-start","clamshell-stop"].contains(command) else { throw ScopeError.message("未知控制命令") }
+        if command=="change-dns" {
+            guard let dns else{throw ScopeError.message("无效的 DNS 设置")}
+            try dns.validate()
+        } else if dns != nil {throw ScopeError.message("无效的 DNS 设置")}
+        guard ["hello","status","profile","auto","turbo-disable","turbo-enable","test-fans","shutdown","flush-dns","change-dns","purge-cache","power-optimize","power-restore","clamshell-start","clamshell-stop"].contains(command) else { throw ScopeError.message("未知控制命令") }
+        if ["purge-cache","flush-dns","change-dns"].contains(command) {
+            guard profile==nil,curve==nil,duration==nil,continuous==nil,label==nil else {throw ScopeError.message("无效的缓存清理命令")}
+        }
         if command.hasPrefix("clamshell-") {
             guard profile==nil,curve==nil,duration==nil,continuous==nil,label==nil else {throw ScopeError.message("无效的合盖运行命令")}
         }

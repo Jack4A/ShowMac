@@ -44,7 +44,7 @@ struct AgentQuotaSettings:View {
                                         AgentProviderBadge(provider:agent,size:18,background:false)
                                         Text(AgentProviderArtwork.title(agent)).lineLimit(1).minimumScaleFactor(0.8)
                                         Spacer(minLength:0)
-                                        if active.contains(agent) {Image(systemName:"checkmark").foregroundColor(Palette.teal)}
+                                        if active.contains(agent) {Image(systemName:"checkmark").foregroundColor(Palette.violet)}
                                     }.font(AppTypography.body).padding(8).contentShape(Rectangle())
                                         .appBackground(provider==agent ? Palette.selection:Color.clear,in:RoundedRectangle(cornerRadius:8))
                                 }.buttonStyle(.plain).accessibilityAddTraits(provider==agent ? .isSelected:[])
