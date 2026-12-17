@@ -120,6 +120,8 @@ body:has(dialog[open]){overflow:hidden}
  .home .preview-caption{margin-top:4px}
  .home .quick-facts{display:grid;grid-template-columns:1fr;gap:14px;padding:22px 0;justify-items:center}
  #screenshot-dialog img{max-width:none;width:175vw;height:auto;max-height:none}
+ /* The editor opens directly from a text link. Keep both columns in view. */
+ #screenshot-dialog img[src*="/widget-editor-"]{width:auto;max-width:95vw;max-height:86dvh}
  #screenshot-dialog{max-height:88dvh}
  .home .split-section .menu-strip{gap:15px}
 }
