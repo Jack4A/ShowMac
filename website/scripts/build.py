@@ -28,6 +28,8 @@ capture_root=preview or (capture_roots[0] if capture_roots else args.screenshots
 screenshot_version=capture_root.name[1:] if re.fullmatch(r'v\d+\.\d+\.\d+',capture_root.name) else arm['version']
 has_allowances=tuple(map(int,screenshot_version.split('.')))>=(1,18,31)
 dashboard_views=['display','device']
+has_widget_editor=tuple(map(int,screenshot_version.split('.'))) >= (1,18,34)
+if has_widget_editor:dashboard_views.append('widget-editor')
 has_dashboard_views=tuple(map(int,screenshot_version.split('.'))) >= (1,18,33)
 storage_views=['care','space','care-selection','space-start']
 has_storage=tuple(map(int,screenshot_version.split('.'))) >= (1,18,32)
@@ -41,6 +43,8 @@ translation=re.compile(r'<([a-z0-9]+)([^>]*\bdata-en="([^"]*)"[^>]*\bdata-zh="([
 for lang in ['en','zh']:
  for page in ['', 'support', 'privacy']:
   source=SITE/(page+'/index.html' if page else 'index.html');text=source.read_text()
+  if not has_widget_editor:
+   text=re.sub(r'<button [^>]*id="zoom-widget-editor"[^>]*>.*?</button>', '', text)
   if not has_dashboard_views:
    text=re.sub(r'<button [^>]*data-screen="(?:display|device)"[^>]*>.*?</button>', '', text)
   if not has_storage:

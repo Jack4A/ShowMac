@@ -15,7 +15,7 @@ public struct WidgetFan:Codable,Equatable,Sendable {
     public init(id:Int,rpm:Double?,maximum:Double?,manual:Bool?){self.id=id;self.rpm=Self.valid(rpm);self.maximum=Self.valid(maximum);self.manual=manual}
     private static func valid(_ n:Double?)->Double? {n.flatMap{$0.isFinite && (0...30000).contains($0) ? $0:nil}}
 }
-public enum WidgetMetric:String,CaseIterable,Codable,Sendable {case cpuTemperature,gpuTemperature,storageTemperature,cpuUsage,fan}
+public enum WidgetMetric:String,CaseIterable,Codable,Sendable {case cpuTemperature,cpuUsage,memory,fan,gpuTemperature,storageTemperature,battery,download,upload}
 public enum WidgetFreshness:Equatable {case recent,previous,paused,unavailable}
 public struct WidgetSnapshot:Codable,Equatable,Sendable {
     public var schema=1
@@ -24,20 +24,43 @@ public struct WidgetSnapshot:Codable,Equatable,Sendable {
     public var gpuTemperature:Double?
     public var storageTemperature:Double?
     public var cpuUsage:Double?
+    public var memory:Double?
+    public var battery:Double?
+    public var download:Double?
+    public var upload:Double?
+    public var layouts:WidgetLayouts?
     public var fans:[WidgetFan]
     public var mode:String
     public var turbo:String
     public var language:String
     public var running:Bool
     public var trends:[String:[WidgetPoint]]
-    public init(date:Date,cpuTemperature:Double?,gpuTemperature:Double?,storageTemperature:Double?,cpuUsage:Double?,fans:[WidgetFan],mode:String,turbo:String,language:String,running:Bool=true,trends:[String:[WidgetPoint]]=[:]) {
+    public init(date:Date,cpuTemperature:Double?,gpuTemperature:Double?,storageTemperature:Double?,cpuUsage:Double?,fans:[WidgetFan],mode:String,turbo:String,language:String,running:Bool=true,trends:[String:[WidgetPoint]]=[:],
+                memory:Double?=nil,battery:Double?=nil,download:Double?=nil,upload:Double?=nil,layouts:WidgetLayouts?=nil) {
         self.date=date;self.cpuTemperature=Self.value(cpuTemperature,in:0...150);self.gpuTemperature=Self.value(gpuTemperature,in:0...150);self.storageTemperature=Self.value(storageTemperature,in:0...150);self.cpuUsage=Self.value(cpuUsage,in:0...100)
+        self.memory=Self.value(memory,in:0...100)
+        self.battery=Self.value(battery,in:0...100)
+        self.download=Self.value(download,in:0...Double.greatestFiniteMagnitude)
+        self.upload=Self.value(upload,in:0...Double.greatestFiniteMagnitude)
+        self.layouts=layouts
         var ids=Set<Int>()
         self.fans=Array(fans.prefix(64).filter{(0..<32).contains($0.id) && ids.insert($0.id).inserted}.prefix(8));self.mode=String(mode.prefix(100));self.turbo=String(turbo.prefix(100));self.language=String(language.prefix(20));self.running=running
         self.trends=Dictionary(uniqueKeysWithValues:WidgetMetric.allCases.map{kind in (kind.rawValue,Array((trends[kind.rawValue] ?? []).filter{$0.date.timeIntervalSince1970.isFinite && $0.date<=date && $0.date>=date.addingTimeInterval(-300)}.sorted{$0.date<$1.date}.suffix(120)))})
     }
     private static func value(_ n:Double?,in range:ClosedRange<Double>)->Double? {n.flatMap{$0.isFinite && range.contains($0) ? $0:nil}}
-    public func value(_ metric:WidgetMetric)->Double? {switch metric {case .cpuTemperature:return cpuTemperature;case .gpuTemperature:return gpuTemperature;case .storageTemperature:return storageTemperature;case .cpuUsage:return cpuUsage;case .fan:return fans.compactMap(\.rpm).max()}}
+    public func value(_ metric:WidgetMetric)->Double? {
+        switch metric {
+        case .cpuTemperature:return cpuTemperature
+        case .gpuTemperature:return gpuTemperature
+        case .storageTemperature:return storageTemperature
+        case .cpuUsage:return cpuUsage
+        case .fan:return fans.compactMap(\.rpm).max()
+        case .memory:return memory
+        case .battery:return battery
+        case .download:return download
+        case .upload:return upload
+        }
+    }
     public func freshness(at now:Date)->WidgetFreshness {
         let age=now.timeIntervalSince(date)
         guard date.timeIntervalSince1970.isFinite,age>=(-120),age<=86400 else{return .unavailable}
@@ -48,7 +71,8 @@ public struct WidgetSnapshot:Codable,Equatable,Sendable {
         guard data.count<=262144 else{throw WidgetDataError.invalid}
         let raw=try JSONDecoder().decode(Self.self,from:data)
         guard raw.schema==1,raw.date.timeIntervalSince1970.isFinite else{throw WidgetDataError.invalid}
-        return Self(date:raw.date,cpuTemperature:raw.cpuTemperature,gpuTemperature:raw.gpuTemperature,storageTemperature:raw.storageTemperature,cpuUsage:raw.cpuUsage,fans:raw.fans.map{WidgetFan(id:$0.id,rpm:$0.rpm,maximum:$0.maximum,manual:$0.manual)},mode:raw.mode,turbo:raw.turbo,language:raw.language,running:raw.running,trends:raw.trends.mapValues{$0.map{WidgetPoint(date:$0.date,value:$0.value,segment:$0.segment)}})
+        return Self(date:raw.date,cpuTemperature:raw.cpuTemperature,gpuTemperature:raw.gpuTemperature,storageTemperature:raw.storageTemperature,cpuUsage:raw.cpuUsage,fans:raw.fans.map{WidgetFan(id:$0.id,rpm:$0.rpm,maximum:$0.maximum,manual:$0.manual)},mode:raw.mode,turbo:raw.turbo,language:raw.language,running:raw.running,trends:raw.trends.mapValues{$0.map{WidgetPoint(date:$0.date,value:$0.value,segment:$0.segment)}},
+                    memory:raw.memory,battery:raw.battery,download:raw.download,upload:raw.upload,layouts:raw.layouts)
     }
 }
 public enum WidgetDataError:Error {case invalid}

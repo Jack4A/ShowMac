@@ -1,4 +1,68 @@
 {
+  "硬件管理": {
+    "en": "Hardware",
+    "ja": "ハードウェア",
+    "ko": "하드웨어",
+    "de": "Hardware",
+    "fr": "Matériel",
+    "es": "Hardware"
+  },
+  "维护与清理": {
+    "en": "Care & Cleanup",
+    "ja": "メンテナンスと整理",
+    "ko": "관리 및 정리",
+    "de": "Wartung & Reinigung",
+    "fr": "Entretien et nettoyage",
+    "es": "Mantenimiento y limpieza"
+  },
+  "自定义小组件": {
+    "en": "Customize Widget",
+    "ja": "ウィジェットをカスタマイズ",
+    "ko": "위젯 사용자화",
+    "de": "Widget anpassen",
+    "fr": "Personnaliser le widget",
+    "es": "Personalizar widget"
+  },
+  "显示趋势图": {
+    "en": "Show trends",
+    "ja": "推移グラフを表示",
+    "ko": "추세 그래프 보기",
+    "de": "Verlauf anzeigen",
+    "fr": "Afficher les tendances",
+    "es": "Mostrar tendencias"
+  },
+  "显示温控状态": {
+    "en": "Show cooling status",
+    "ja": "冷却状態を表示",
+    "ko": "냉각 상태 보기",
+    "de": "Kühlstatus anzeigen",
+    "fr": "Afficher l’état du refroidissement",
+    "es": "Mostrar estado de refrigeración"
+  },
+  "添加指标": {
+    "en": "Add Metric",
+    "ja": "指標を追加",
+    "ko": "지표 추가",
+    "de": "Messwert hinzufügen",
+    "fr": "Ajouter un indicateur",
+    "es": "Añadir métrica"
+  },
+  "同尺寸的小组件共用设置，刷新时间由 macOS 决定。": {
+    "en": "Widgets of the same size share settings. macOS schedules updates.",
+    "ja": "同じサイズのウィジェットは設定を共有します。更新は macOS が管理します。",
+    "ko": "같은 크기의 위젯은 설정을 공유합니다. macOS가 새로 고침을 관리합니다.",
+    "de": "Gleich große Widgets teilen die Einstellungen. macOS steuert die Aktualisierung.",
+    "fr": "Les widgets de même taille partagent ces réglages. macOS planifie les mises à jour.",
+    "es": "Los widgets del mismo tamaño comparten ajustes. macOS programa las actualizaciones."
+  },
+  "在 ShowMac 中按尺寸自定义监测指标和趋势图。": {
+    "en": "Choose metrics and trends for each widget size in ShowMac.",
+    "ja": "ShowMac でサイズごとに指標と推移グラフを選択できます。",
+    "ko": "ShowMac에서 크기별로 지표와 추세 그래프를 선택하세요.",
+    "de": "Messwerte und Verläufe je Widgetgröße in ShowMac anpassen.",
+    "fr": "Sélectionnez les indicateurs et les tendances par taille dans ShowMac.",
+    "es": "Elige las métricas y tendencias para cada tamaño en ShowMac."
+  },
   "收起侧边栏": {
     "de": "Seitenleiste einklappen",
     "en": "Collapse sidebar",

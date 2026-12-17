@@ -454,6 +454,22 @@ import WidgetUI
             } catch {print(error.localizedDescription);exit(1)}
             return
         }
+        if args.count==2 && args[1]=="--widget-configurations" {
+            WidgetCenter.shared.getCurrentConfigurations {result in
+                switch result {
+                case .success(let entries):
+                    let families=entries.filter{$0.kind==WidgetStorage.kind}.map{String(describing:$0.family)}
+                    print("Configured ShowMac widgets: \(families.count) \(families.joined(separator:", "))")
+                    exit(0)
+                case .failure(let error):
+                    print("WidgetKit query failed: \(error.localizedDescription)")
+                    exit(1)
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline:.now()+10) {print("WidgetKit query timed out");exit(2)}
+            RunLoop.main.run()
+            return
+        }
         if args.count==2 && args[1]=="--widget-data-check" {
             guard let snapshot=WidgetStorage.read() else{print("No valid widget snapshot");exit(2)}
             print("Widget schema \(snapshot.schema); actual sample \(snapshot.date); \(snapshot.fans.count) fans; no hardware writes.")

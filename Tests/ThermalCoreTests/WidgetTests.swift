@@ -25,6 +25,41 @@ struct WidgetTests {
         var unknown=s;unknown.schema=999;expectThrows(try WidgetSnapshot.decode(JSONEncoder().encode(unknown)))
         expectThrows(try WidgetSnapshot.decode(Data(repeating:0,count:262145)))
     }
+    func testCustomLayoutsAndReadings() throws {
+        let old=sample(at:Date())
+        let legacy=try WidgetSnapshot.decode(JSONEncoder().encode(old))
+        expectNil(legacy.layouts)
+        let defaults=WidgetLayouts()
+        expectEqual(defaults[.small].metrics,[.cpuTemperature,.cpuUsage,.fan])
+        expectEqual(defaults[.large].metrics,[.cpuTemperature,.cpuUsage,.fan,.gpuTemperature,.storageTemperature])
+        let data=Data(#"{"small":{"metrics":["new","download","download","memory","upload","battery"],"showsStatus":false},"medium":{"metrics":["unknown"]},"future":{"metrics":[]}}"#.utf8)
+        var layouts=try JSONDecoder().decode(WidgetLayouts.self,from:data)
+        expectEqual(layouts[.small].metrics,[.download,.memory,.upload])
+        expectFalse(layouts[.small].showsStatus)
+        expectEqual(layouts[.medium],defaults[.medium])
+        layouts[.medium].metrics=[.battery]
+        layouts[.large].showsTrends=false
+        layouts[.small].metrics.swapAt(0,2)
+        expectEqual(layouts[.small].metrics,[.upload,.memory,.download])
+        expectEqual(layouts[.medium].metrics,[.battery])
+        var saved=old
+        saved.layouts=layouts
+        saved.memory=53.4;saved.battery=78;saved.download=0;saved.upload=2097152
+        let restored=try WidgetSnapshot.decode(JSONEncoder().encode(saved))
+        expectEqual(restored,saved)
+        expectEqual(restored.value(.download),0)
+        expectEqual(restored.value(.upload),2097152)
+        expectEqual(restored.value(.battery),78)
+        expectEqual(restored.value(.memory),53.4)
+        saved.memory=101;saved.battery = -1;saved.download = -10
+        let invalid=try WidgetSnapshot.decode(JSONEncoder().encode(saved))
+        expectNil(invalid.memory);expectNil(invalid.battery);expectNil(invalid.download)
+        layouts[.small].metrics=[]
+        expectEqual(layouts[.small].metrics,defaults[.small].metrics)
+        layouts[.small]=WidgetCardSize.small.defaults
+        expectEqual(layouts[.small],defaults[.small])
+        expectFalse(layouts[.large].showsTrends)
+    }
     func testNavigationOnlyURLs() {
         for metric in WidgetMetric.allCases {expectEqual(WidgetRoute(WidgetRoute.metric(metric).url),.metric(metric))}
         expectEqual(WidgetRoute(WidgetRoute.overview.url),.overview);expectEqual(WidgetRoute(WidgetRoute.thermal.url),.thermal)

@@ -1,9 +1,79 @@
 import AppKit
 import SwiftUI
 import ThermalCore
+import WidgetShared
+import WidgetUI
 
 /// Exercise the old-system branches with isolated fixtures on a current runner.
 @MainActor enum CompatibilityUICheck {
+    // Exercise AppKit selection delivery with an isolated window, including
+    // the return trip from preferences and the remembered page of each group.
+    private static func checkSidebar(_ model:AppModel)throws {
+        let host=NSHostingView(rootView:ConsoleSidebar(model:model))
+        let window=NSWindow(contentRect:NSRect(x:-10000,y:-10000,width:ConsoleSidebar.width,height:700),
+                            styleMask:.borderless,backing:.buffered,defer:false)
+        window.contentView=host
+        host.layoutSubtreeIfNeeded()
+        guard let scroll=descendants(host).compactMap({$0 as? SidebarScrollView}).first,
+              let table=scroll.documentView as? NSTableView else {
+            throw ScopeError.message("Missing sidebar table")
+        }
+        func select(_ title:String)throws {
+            guard let index=(0..<table.numberOfRows).first(where:{row in
+                (table.view(atColumn:0,row:row,makeIfNecessary:true) as? NSTableCellView)?.textField?.stringValue==L(title)
+            }) else {throw ScopeError.message("Missing sidebar title: "+title)}
+            table.selectRowIndexes(IndexSet(integer:index),byExtendingSelection:false)
+            host.layoutSubtreeIfNeeded()
+        }
+        for group in ConsoleGroup.allCases {
+            try select(group.title)
+            guard model.tab==0,model.navigation.page==group.pages.first else {
+                throw ScopeError.message("Incorrect initial page in "+group.rawValue)
+            }
+            for page in group.pages {
+                model.navigation.selectPage(page)
+                try select("状态栏与小组件")
+                guard model.tab==1,model.navigation.preferencesSection == .display else {
+                    throw ScopeError.message("Display preferences did not open")
+                }
+                try select(group.title)
+                guard model.tab==0,model.navigation.page==page else {
+                    throw ScopeError.message("Sidebar selection lost "+page.rawValue)
+                }
+            }
+            model.navigation.selectPage(group.pages[0])
+        }
+        try select("设置")
+        guard model.tab==1,model.navigation.preferencesSection == .general else {throw ScopeError.message("Settings did not open")}
+        try select("实时监测")
+        guard model.tab==0,model.navigation.page == .metrics else {throw ScopeError.message("Monitor did not reopen")}
+    }
+
+    private static func checkWidgetPersistence(_ model:AppModel,snapshot:WidgetSnapshot,layouts:WidgetLayouts)throws {
+        let suite="local.showmac.widget-check."+UUID().uuidString
+        let directory=FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        let file=directory.appendingPathComponent("status.json")
+        guard let defaults=UserDefaults(suiteName:suite) else{throw ScopeError.message("No widget test suite")}
+        defer {
+            defaults.removePersistentDomain(forName:suite)
+            try? FileManager.default.removeItem(at:directory)
+        }
+        let publisher=WidgetPublisher(preferences:defaults)
+        guard !publisher.enabled else {throw ScopeError.message("Unexpected live widget publication")}
+        publisher.save(layouts,model:model)
+        guard WidgetPublisher(preferences:defaults).layouts==layouts else {
+            throw ScopeError.message("Widget settings did not survive a new publisher")
+        }
+        try WidgetStorage.write(snapshot,to:file)
+        guard let loaded=WidgetStorage.read(from:file),loaded==snapshot else {
+            throw ScopeError.message("Widget file lost custom readings")
+        }
+        for size in WidgetCardSize.allCases {
+            let view=WidgetStatusContent(snapshot:loaded,date:loaded.date,size:size)
+            guard view.layout==layouts[size] else {throw ScopeError.message("Extension read a different layout")}
+        }
+    }
+
     private static func checkRecentReports() throws {
         var recent=RecentSpaceReports()
         let start=Date()
@@ -53,6 +123,7 @@ import ThermalCore
         do {
             try checkScanMotion()
             try checkRecentReports()
+            try checkSidebar(model)
             guard !GlassPreference.supports(reduced:true,highContrast:false),
                   !GlassPreference.supports(reduced:false,highContrast:true),
                   !GlassPreference.supports(reduced:true,highContrast:true) else {
@@ -64,15 +135,19 @@ import ThermalCore
             guard navigation.page == .processes,navigation.metric==nil,navigation.section == .processes else {
                 throw ScopeError.message("Process shortcut did not open the process tab")
             }
-            navigation.selectDiagnosticPage(.history)
+            navigation.selectPage(.history)
             navigation.page = .tokens
-            navigation.selectDiagnosticPage(navigation.lastDiagnosticPage)
+            navigation.openGroup(.diagnostics)
             guard navigation.page == .history,navigation.section==nil else {
                 throw ScopeError.message("Returning to diagnostics lost the selected tab")
             }
             navigation.go(.findings)
-            guard navigation.lastDiagnosticPage == .optimization,navigation.section == .findings else {
+            guard navigation.page == .optimization,navigation.section == .findings else {
                 throw ScopeError.message("Findings shortcut did not override the selected tab")
+            }
+            let grouped=ConsoleGroup.allCases.flatMap(\.pages)
+            guard grouped.count==ConsolePage.allCases.count-1,Set(grouped)==Set(ConsolePage.allCases.filter{$0 != .metrics}) else {
+                throw ScopeError.message("Every secondary page must belong to exactly one group")
             }
             let end=Calendar.current.date(bySettingHour:16,minute:0,second:0,of:Date())!
             model.statusPanel=StatusPanelConfiguration()
@@ -289,7 +364,7 @@ import ThermalCore
                 model.tokens.setPreview(tokenPreview)
                 model.tokens.setPreviewQuotas(savedQuotas)
                 for page in [ConsolePage.processes,.history] {
-                    model.navigation.selectDiagnosticPage(page)
+                    model.navigation.selectPage(page)
                     _=try render(ConsoleShell(model:model),name:theme+"-"+page.rawValue,size:ConsoleShell.minimumWindowSize)
                     count+=1
                 }
@@ -343,6 +418,31 @@ import ThermalCore
                     _=try render(ConsoleShell(model:model),name:theme+"-display"+suffix,size:dimensions);count+=1
                     model.menuComposition=previousComponents
                 }
+                let publisher=model.widgetPublisher
+                guard !publisher.enabled,let reading=model.readings.snapshot else {
+                    throw ScopeError.message("Widget fixture must remain isolated")
+                }
+                let original=publisher.layouts
+                var custom=original
+                custom[.small]=WidgetLayout(metrics:[.battery],showsTrends:false,showsStatus:false)
+                custom[.medium]=WidgetLayout(metrics:[.memory,.download,.upload],showsStatus:false)
+                custom[.large]=WidgetLayout(metrics:[.cpuUsage,.memory,.fan,.download,.upload])
+                publisher.save(custom,model:model)
+                let widget=WidgetPublisher.snapshot(reading,mode:model.coolingStatus,language:"en",history:model.metricHistory,
+                                                    readings:model.readings,layouts:publisher.layouts)
+                guard widget.layouts==custom,widget.memory != nil,widget.download != nil,widget.battery != nil,
+                      widget.upload != nil,widget.trends["download"]?.isEmpty==false,
+                      WidgetMetric.allCases.allSatisfy({MetricKind(rawValue:$0.rawValue) != nil}) else {
+                    throw ScopeError.message("Custom widget lost local readings, trends or destinations")
+                }
+                try checkWidgetPersistence(model,snapshot:widget,layouts:custom)
+                for size in WidgetCardSize.allCases {
+                    let editor=WidgetLayoutEditor(model:model,size:size,onClose:{_ in})
+                    _=try render(editor.preferredColorScheme(model.colorScheme),name:theme+"-widget-"+size.rawValue+"-popover",
+                                 size:CGSize(width:794,height:WidgetLayoutEditor.previewHeight(size)+144));count+=1
+                }
+                _=try render(ConsoleShell(model:model),name:theme+"-display-custom",size:fullscreen);count+=1
+                publisher.save(original,model:model)
                 model.navigation.preferencesSection = .general
                 model.pinCombinedNetwork()
                 let menuImage=MenuBarAppearanceRenderer.image(tiles:MenuBarAppearanceRenderer.tiles(model:model),ending:end,spacing:18,graphWidth:44,background:false,appearance:NSAppearance(named:theme=="dark" ? .darkAqua:.aqua))
@@ -561,10 +661,14 @@ import ThermalCore
         }
         var sidebarWidth:Double?,sidebarHeight:Double?,sidebarTop:Double?,settingsTop:Double?,selected:[Int]?,background:[Int]?,contentTop:[Int]?
         if let sidebar=descendants(host).compactMap({$0 as? SidebarScrollView}).first,let table=sidebar.documentView as? NSTableView,let row=table.rowView(atRow:table.selectedRow,makeIfNecessary:true) {
-            if ConsolePage.diagnosticPages.contains(where:{name.hasSuffix("-"+$0.rawValue)}) {
-                guard table.selectedRow==table.numberOfRows-3,
-                      (table.view(atColumn:0,row:table.selectedRow,makeIfNecessary:true) as? NSTableCellView)?.textField?.stringValue==L("诊断与记录") else {
-                    throw ScopeError.message("Expected one Diagnostics destination in System tools: "+name)
+            let titles=(0..<table.numberOfRows).compactMap {
+                (table.view(atColumn:0,row:$0,makeIfNecessary:true) as? NSTableCellView)?.textField?.stringValue
+            }
+            let expectedTitles=["实时监测","状态栏与小组件","用量统计","硬件管理","维护与清理","诊断与记录","设置"].map{L($0)}
+            guard titles==expectedTitles else {throw ScopeError.message("Unexpected primary navigation: "+name)}
+            if let group=ConsoleGroup.allCases.first(where:{$0.pages.contains(where:{name.hasSuffix("-"+$0.rawValue)})}) {
+                guard (table.view(atColumn:0,row:table.selectedRow,makeIfNecessary:true) as? NSTableCellView)?.textField?.stringValue==L(group.title) else {
+                    throw ScopeError.message("Wrong sidebar group selected: "+name)
                 }
             }
             if name.contains("-display") {
@@ -576,20 +680,13 @@ import ThermalCore
             let collapsed=name.hasSuffix("-collapsed")
             if collapsed {
                 let cells=(0..<table.numberOfRows).compactMap{table.view(atColumn:0,row:$0,makeIfNecessary:true) as? NSTableCellView}
-                guard cells.count==11,cells.allSatisfy({cell in
+                guard cells.count==expectedTitles.count,cells.allSatisfy({cell in
                     guard let label=cell.textField,let icon=cell.imageView else{return false}
                     return label.isHidden && cell.accessibilityLabel()==label.stringValue &&
                         cell.toolTip==label.stringValue && abs(icon.convert(icon.bounds,to:sidebar).midX-sidebar.bounds.midX)<=1
                 }) else {throw ScopeError.message("Collapsed navigation lost a label or icon: "+name)}
             }
             if name.hasSuffix("-metrics") {
-                let headings=(0..<table.numberOfRows).compactMap {index -> String? in
-                    guard let cell=table.view(atColumn:0,row:index,makeIfNecessary:true),!(cell is NSTableCellView) else{return nil}
-                    return descendants(cell).compactMap{($0 as? NSTextField)?.stringValue}.first
-                }
-                guard headings==[L("用量"),L("硬件"),L("系统工具")] else {
-                    throw ScopeError.message("Missing navigation groups: "+name)
-                }
                 let icons=try (0..<table.numberOfRows).compactMap {index -> NSImage? in
                     guard let cell=table.view(atColumn:0,row:index,makeIfNecessary:true) as? NSTableCellView else{return nil}
                     let fields=descendants(cell).compactMap{$0 as? NSTextField}.filter{!$0.isHidden && !$0.stringValue.isEmpty}
@@ -605,7 +702,7 @@ import ThermalCore
                     }
                     return view.image
                 }
-                guard icons.count==11,icons.allSatisfy({$0.isValid && $0.isTemplate && $0.size.width>0 && $0.size.height>0}),
+                guard icons.count==expectedTitles.count,icons.allSatisfy({$0.isValid && $0.isTemplate && $0.size.width>0 && $0.size.height>0}),
                       Set(icons.map{ObjectIdentifier($0)}).count==icons.count else {
                     throw ScopeError.message("Missing or repeated navigation artwork: "+name)
                 }

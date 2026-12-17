@@ -118,7 +118,7 @@ struct CarePage:View {
                     HStack(spacing:18) {
                         ToolLink(title:"本机概览",symbol:"desktopcomputer"){model.navigation.page = .device}
                         Divider().frame(height:20)
-                        ToolLink(title:"性能诊断",symbol:"stethoscope"){model.navigation.selectDiagnosticPage(.optimization)}
+                        ToolLink(title:"性能诊断",symbol:"stethoscope"){model.navigation.selectPage(.optimization)}
                         Divider().frame(height:20)
                         ToolLink(title:"进程活动",symbol:"list.bullet.rectangle"){model.navigation.go(.processes)}
                     }.subtlePanel(padding:16)

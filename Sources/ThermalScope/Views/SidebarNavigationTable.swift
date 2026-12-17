@@ -7,7 +7,7 @@ import ThermalCore
 struct SidebarNavigationTable:NSViewRepresentable {
     enum Row:Equatable {
         case destination(id:String,title:String,symbol:String,help:String)
-        case heading(String)
+        case divider
         case footerSpace
 
         var id:String? {
@@ -37,16 +37,14 @@ struct SidebarNavigationTable:NSViewRepresentable {
     // Compute all heights from the same proposal. AppKit can still be laying
     // out the previous clip view when the SwiftUI window changes size.
     private var rowHeights:[CGFloat] {
-        let headings=rows.filter {if case .heading=$0 {return true};return false}.count
         let destinations=max(1,rows.filter{$0.id != nil}.count)
-        let sectionHeight=min(40,max(26,floor(height*0.05)))
-        let emphasis:CGFloat=6
-        let remainder=height-CGFloat(headings)*sectionHeight-CGFloat(rows.filter{$0.primary}.count)*emphasis
-        let itemHeight=min(48,max(36,floor((remainder-34)/CGFloat(destinations))))
+        let dividerHeight:CGFloat=22
+        let remainder=height-dividerHeight
+        let itemHeight=min(52,max(38,floor((remainder-26)/CGFloat(destinations))))
         return rows.map {row in
             switch row {
-            case .destination:return itemHeight+(row.primary ? emphasis:0)
-            case .heading:return sectionHeight
+            case .destination:return itemHeight
+            case .divider:return dividerHeight
             case .footerSpace:return max(18,remainder-CGFloat(destinations)*itemHeight)
             }
         }
@@ -135,19 +133,8 @@ struct SidebarNavigationTable:NSViewRepresentable {
 
         func tableView(_ tableView:NSTableView,viewFor tableColumn:NSTableColumn?,row:Int)->NSView? {
             switch rows[row] {
-            case let .heading(title):
-                if collapsed {return SidebarDivider(centered:true)}
-                let header=NSTextField(labelWithString:title)
-                header.font = .systemFont(ofSize:11,weight:.semibold)
-                header.textColor=Palette.navigationIcon(dark:dark,selected:false)
-                header.translatesAutoresizingMaskIntoConstraints=false
-                let view=NSView()
-                view.addSubview(header)
-                NSLayoutConstraint.activate([
-                    header.leadingAnchor.constraint(equalTo:view.leadingAnchor,constant:24),
-                    header.bottomAnchor.constraint(equalTo:view.bottomAnchor,constant:-5)
-                ])
-                return view
+            case .divider:
+                return SidebarDivider(centered:true)
             case .footerSpace:
                 return SidebarDivider(centered:false)
             case let .destination(id,title,symbol,help):
@@ -158,7 +145,7 @@ struct SidebarNavigationTable:NSViewRepresentable {
                 icon.imageScaling = .scaleProportionallyDown
                 cell.primary=rows[row].primary
                 cell.collapsed=collapsed
-                let size:CGFloat=collapsed ? 18:(cell.primary ? 17:15)
+                let size:CGFloat=collapsed ? 18:16
                 icon.image=NSImage(systemSymbolName:AppSymbols.resolve(symbol),accessibilityDescription:nil)?
                     .withSymbolConfiguration(.init(pointSize:size,weight:cell.primary ? .medium:.regular))
                 cell.imageView=icon;cell.textField=label
@@ -236,7 +223,7 @@ private final class SidebarNavigationCell:NSTableCellView {
 
     func applyStyle(selected:Bool) {
         let weight:NSFont.Weight=selected ? .semibold:(primary ? .medium:.regular)
-        textField?.font = .systemFont(ofSize:primary ? 14:13,weight:weight)
+        textField?.font = .systemFont(ofSize:14,weight:weight)
         imageView?.contentTintColor=Palette.navigationIcon(dark:dark,selected:selected)
         textField?.textColor=Palette.navigationText(dark:dark,selected:selected)
         needsLayout=true

@@ -120,6 +120,7 @@ func expectThrows(_ expression:@autoclosure () throws ->Any,file:StaticString=#f
             ("Widget state transitions coalesce without losing confirmation",WidgetTests().testReloadCoalescingKeepsConfirmedState),
             ("Widget freshness, missing readings and bounded fans",WidgetTests().testFreshnessAndMissingValues),
             ("Widget schema, bounded histories and atomic roundtrip",WidgetTests().testBoundedRoundtripAndAtomicStorage),
+            ("Custom widget layouts, legacy defaults and metric bounds",WidgetTests().testCustomLayoutsAndReadings),
             ("Widget URLs only allow safe navigation",WidgetTests().testNavigationOnlyURLs),
             ("Plot preserves extrema and actual segment boundaries",MetricHistoryTests().testPlotPreservesPeaksAndSegments),
             ("Plot inspection rejects missing and distant samples",MetricHistoryTests().testPlotInspectionRejectsGaps),

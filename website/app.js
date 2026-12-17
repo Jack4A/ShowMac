@@ -102,11 +102,15 @@
     preview.setAttribute('aria-label',language==='zh'?'放大截图':'Enlarge screenshot');
     close.setAttribute('aria-label',language==='zh'?'关闭':'Close');
     document.querySelector('.view-switcher').setAttribute('aria-label',language==='zh'?'切换界面预览':'Explore the app');
-    preview.addEventListener('click',()=>{
-      if(!dialog.showModal){location.assign(shot.src);return;}
+    function enlarge(src,alt){
+      if(!dialog.showModal){location.assign(src);return;}
       const image=dialog.querySelector('img');
-      image.src=shot.src;image.alt=shot.alt;
+      image.src=src;image.alt=alt;
       dialog.showModal();
+    }
+    preview.addEventListener('click',()=>enlarge(shot.src,shot.alt));
+    document.querySelector('#zoom-widget-editor')?.addEventListener('click',()=>{
+      enlarge(screenshot('widget-editor'),language==='zh'?'ShowMac 大号小组件编辑器，包含五项指标、排序和趋势图选项':'ShowMac large widget editor with five metrics, order controls and trend options');
     });
     close.addEventListener('click',()=>dialog.close());
     dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});

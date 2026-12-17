@@ -17,7 +17,11 @@ struct StatusWidgetView:View {
     @Environment(\.widgetFamily) private var family
     let entry:StatusEntry
     var size:WidgetCardSize {family == .systemSmall ? .small:(family == .systemMedium ? .medium:.large)}
-    var content:some View {WidgetStatusContent(snapshot:entry.snapshot,date:entry.date,size:size).widgetURL(WidgetRoute.overview.url)}
+    var content:some View {
+        let widget=WidgetStatusContent(snapshot:entry.snapshot,date:entry.date,size:size)
+        let route:WidgetRoute=size == .small ? .metric(widget.layout.metrics[0]):.overview
+        return widget.widgetURL(route.url)
+    }
     @ViewBuilder var body:some View {
         if #available(macOS 14.0,*) {content.containerBackground(for:.widget){Color(.windowBackgroundColor)}}
         else {content.padding().background(Color(.windowBackgroundColor))}
@@ -27,7 +31,7 @@ struct StatusWidgetView:View {
     var body:some WidgetConfiguration {
         StaticConfiguration(kind:WidgetStorage.kind,provider:StatusProvider()){StatusWidgetView(entry:$0)}
             .configurationDisplayName("ShowMac")
-            .description(LocalizedStringKey(WidgetStrings.text("查看温度、CPU、风扇与最近模式。",language:"system")))
+            .description(LocalizedStringKey(WidgetStrings.text("在 ShowMac 中按尺寸自定义监测指标和趋势图。",language:"system")))
             .supportedFamilies([.systemSmall,.systemMedium,.systemLarge])
     }
 }

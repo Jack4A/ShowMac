@@ -6,17 +6,17 @@
 
 **在菜单栏看网速、温度和风扇转速。打开 Token 日历，按天查看各个模型的用量。**
 
-[下载 Apple Silicon 版](https://github.com/Jack4A/ShowMac/releases/download/v1.18.33/showmac-1.18.33-macOS-arm64.zip) · [下载 Intel 版](https://github.com/Jack4A/ShowMac/releases/download/v1.18.33/showmac-1.18.33-macOS-x86_64.zip) · [官网](https://show-mac.cc/zh/) · [更新记录](docs/releases/v1.18.33.md)
+[下载 Apple Silicon 版](https://github.com/Jack4A/ShowMac/releases/download/v1.18.34/showmac-1.18.34-macOS-arm64.zip) · [下载 Intel 版](https://github.com/Jack4A/ShowMac/releases/download/v1.18.34/showmac-1.18.34-macOS-x86_64.zip) · [官网](https://show-mac.cc/zh/) · [更新记录](docs/releases/v1.18.34.md)
 
-**v1.18.33（300）** · macOS 11+ · [MIT 开源](LICENSE) · [@Jack4A](https://github.com/Jack4A)
+**v1.18.34（301）** · macOS 11+ · [MIT 开源](LICENSE) · [@Jack4A](https://github.com/Jack4A)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.33/zh/overview-dark.png"><img src="docs/screenshots/v1.18.33/zh/overview-light.png" width="1000" alt="实时监测中的 CPU 温度、风扇转速、网速和每日用量，使用示例数据"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/zh/overview-dark.png"><img src="docs/screenshots/v1.18.34/zh/overview-light.png" width="1000" alt="实时监测中的 CPU 温度、风扇转速、网速和每日用量，使用示例数据"></picture>
 
-### v1.18.33 有什么变化？
+### v1.18.34 有什么变化？
 
-新版采用玫红色显示器图标。**实时监测**将 CPU、温度、内存和趋势放在上方，网络、用电与 Token 用量在下方。打开**状态栏与小组件**，可同时预览状态栏和桌面小组件，调整弹窗卡片、字体与间距。宽屏下可以直接编辑，小窗口则按标签切换。
+侧栏精简到七个入口。在页面顶部切换同组功能，返回时会记住本次运行中上次打开的子页。打开**状态栏与小组件**，点击预览卡片即可更换读数、调整顺序、开关趋势图和温控状态。小、中、大三种尺寸分别保存设置。
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.33/zh/display-dark.png"><img src="docs/screenshots/v1.18.33/zh/display-light.png" width="1000" alt="状态栏预览、三种尺寸的桌面小组件和弹窗卡片编辑区"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/zh/widget-editor-dark.png"><img src="docs/screenshots/v1.18.34/zh/widget-editor-light.png" width="794" alt="大号桌面小组件预览和五项指标的排序、趋势图与温控状态选项"></picture>
 
 ### 主要功能
 
@@ -37,10 +37,10 @@
 2. 下载适合本机芯片的 ZIP，解压后将 **showmac.app** 拖到“应用程序”。
 3. 打开应用，点击顶部菜单栏项目查看快捷监测；“打开主窗口”进入完整软件。
 
-| Mac 类型 | v1.18.33 安装包 | 控制能力 |
+| Mac 类型 | v1.18.34 安装包 | 控制能力 |
 | --- | --- | --- |
-| Intel | `showmac-1.18.33-macOS-x86_64.zip` | 风扇控制；睿频控制依赖本机已有且获系统批准的扩展 |
-| Apple Silicon | `showmac-1.18.33-macOS-arm64.zip` | 按本机能力开放实验性风扇控制；睿频与电源优化控制不可用；符合条件的 MacBook 支持合盖运行 |
+| Intel | `showmac-1.18.34-macOS-x86_64.zip` | 风扇控制；睿频控制依赖本机已有且获系统批准的扩展 |
+| Apple Silicon | `showmac-1.18.34-macOS-arm64.zip` | 按本机能力开放实验性风扇控制；睿频与电源优化控制不可用；符合条件的 MacBook 支持合盖运行 |
 
 预编译应用不需要 Xcode、Swift、Rust、Node 或 Python。只读监测无需管理员授权，首次需要硬件控制时才会请求授权。当前安装包采用 ad-hoc 签名、未经公证，macOS 可能提示无法验证开发者。详见 [Intel 安装指南](docs/INSTALL.txt) 与 [Apple Silicon 安装指南](docs/INSTALL-arm64.txt)。
 
@@ -57,7 +57,7 @@
 | 查看今日 Token | “实时监测”顶部汇总所有工具的今日用量，按小时展示输入和输出。点击总量查看当天明细，点击可用的额度条跳到额度余量。 |
 | 对照功率和温度 | 在 Token 概览下查看当前功率、今日平均功率和按小时统计的用电量。功率趋势标题旁显示最近 2 分钟的实测范围。把指针移到任一曲线上，可同时查看两侧的采样时间和读数。点击图表标题进入详情。 |
 | 查看历史曲线 | 在“实时监测”点击指标卡片，或在温度与风扇读数下方展开 **温度趋势**。时间轴默认按已有采样展开，最多显示最近 10 分钟。也可固定为 5、10 或 30 分钟，调整纵轴刻度、线条或面积样式。悬停或点击温度曲线查看采样，使用“暂停图表”固定曲线和区间统计，实时读数仍会更新。CPU 和内存详情下方各列出占用最高的五个进程。 |
-| 查找传感器 | 打开**传感器**，在**常用读数**对照同一时刻的多路温度。点击读数查看单项趋势，点击图钉固定到菜单栏。切换到**全部传感器**，可按名称、编号或类型筛选。 |
+| 查找传感器 | 打开**硬件管理 → 传感器**，在**常用读数**对照同一时刻的多路温度。点击读数查看单项趋势，点击图钉固定到菜单栏。切换到**全部传感器**，可按名称、编号或类型筛选。 |
 | 排查卡顿或异常 | 打开侧栏底部的 **诊断与记录**。在 **性能诊断** 查看结论与依据，在 **进程活动** 查看 CPU、内存与磁盘活动。 |
 | 查看或导出记录 | 打开 **诊断与记录 → 操作记录**，查看近期操作或导出采样。 |
 | 保持后台监测 | 关闭主窗口后 Dock 图标隐藏，菜单栏继续运行。使用“退出showmac”才能完全退出。 |
@@ -72,7 +72,7 @@ showmac处于当前应用时，**⌘P** 打开菜单栏面板，**⌘0** 打开�
 
 选择 **固定到菜单栏 → 上传 + 下载**，就能在一个菜单栏组件里分两行查看 ↑ 上传和 ↓ 下载。已固定的单行网速读数会合并到原位置，独立趋势图保留。在同一菜单里还能单独固定下载或上传，或取消固定。也可以在 **状态栏与小组件 → 状态栏组件** 搜索“网速”，点按或拖动双行预览添加。
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.33/zh/network-dark.png"><img src="docs/screenshots/v1.18.33/zh/network-light.png" width="900" alt="上传和下载速率与历史趋势，使用示例数据"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/zh/network-dark.png"><img src="docs/screenshots/v1.18.34/zh/network-light.png" width="900" alt="上传和下载速率与历史趋势，使用示例数据"></picture>
 
 要在弹窗中单独查看某个方向，打开 **状态栏与小组件 → 弹窗卡片 → 添加卡片**，搜索“网速”。
 
@@ -80,11 +80,11 @@ ShowMac 按 2 秒或 5 秒的采样间隔读取本机 Wi-Fi 和以太网接口�
 
 ### 风扇档位与曲线
 
-打开“温度控制”，选择 **自动、安静、均衡、强劲或自定义**。选档立即应用。曲线左侧列出每个温度点对应的转速。点 **编辑曲线** 后可点击表格选中控制点，也可直接在图上拖动调整。编辑时原有模式保持运行，确认应用后更改生效，点 **取消** 可丢弃草稿。上下拖动最右侧的点可设置曲线最高转速，范围不超过风扇额定转速。调低时，前面的点也会受此上限约束。方向键可按 0.1°C 或额定转速范围的 1% 微调选中点。曲线上方可勾选 **CPU、GPU 或两者**。同时勾选时取最高温度，仍共用一条曲线，并显示各自实时温度和当前控制温度。触发高温保护时，转速可以超过曲线上限。
+打开“硬件管理 → 温度控制”，选择 **自动、安静、均衡、强劲或自定义**。选档立即应用。曲线左侧列出每个温度点对应的转速。点 **编辑曲线** 后可点击表格选中控制点，也可直接在图上拖动调整。编辑时原有模式保持运行，确认应用后更改生效，点 **取消** 可丢弃草稿。上下拖动最右侧的点可设置曲线最高转速，范围不超过风扇额定转速。调低时，前面的点也会受此上限约束。方向键可按 0.1°C 或额定转速范围的 1% 微调选中点。曲线上方可勾选 **CPU、GPU 或两者**。同时勾选时取最高温度，仍共用一条曲线，并显示各自实时温度和当前控制温度。触发高温保护时，转速可以超过曲线上限。
 
 随时选择“自动”即可将控制交回 macOS，由系统决定风扇转速，应用曲线及其温度阈值不再生效。应用接管默认持续运行；需要时点击“定时关闭…”，选择 15/30/60/120 分钟或输入 1–1440 分钟。取消定时会继续持续运行。定时仅本次有效，切换档位或应用不会重新计时，重启后仍默认持续运行；退出软件、控制传感器缺失或控制检查失败时交回系统，高温保护始终有效。风扇模式旁会显示持续控制状态或剩余时间。高温且风扇接近最低转速时会明确提示，不会擅自切换控制模式。“风扇测试…”会先确认，再进行 5 秒满速测试。
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.33/zh/thermal-control-dark.png"><img src="docs/screenshots/v1.18.33/zh/thermal-control-light.png" width="1000" alt="最新版温度控制界面：五个等宽档位与可拖动的温度—RPM 曲线，当前选择系统自动"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/zh/thermal-control-dark.png"><img src="docs/screenshots/v1.18.34/zh/thermal-control-light.png" width="1000" alt="最新版温度控制界面：五个等宽档位与可拖动的温度—RPM 曲线，当前选择系统自动"></picture>
 
 ### 保存自己的场景
 
@@ -98,7 +98,7 @@ ShowMac 按 2 秒或 5 秒的采样间隔读取本机 Wi-Fi 和以太网接口�
 
 ### 按应用自动切换
 
-<img src="docs/screenshots/v1.18.33/zh/scene-manager.png" width="520" alt="场景与应用界面预览：命名场景、关联应用与自动切换开关">
+<img src="docs/screenshots/v1.18.34/zh/scene-manager.png" width="520" alt="场景与应用界面预览：命名场景、关联应用与自动切换开关">
 
 从温度控制或菜单栏风扇设置进入“场景与应用”，点击场景旁的应用图标，关联正在运行的应用，也可选择其他已安装应用。每个应用对应一个场景。配置好后打开“按应用切换”；此功能默认关闭。
 
@@ -143,17 +143,17 @@ ShowMac 会先建立仅用于恢复休眠的开机保护，再启用系统 `disa
 
 按住弹窗卡片拖动：放到其他卡片上可排序，拖入底部删除区即可移除。点击仍打开详情；取消或拖到外面不改变配置，至少保留一个指标卡片。有用量记录或有效余量时，Token 摘要默认排在弹窗顶部，无需先固定菜单栏组件。可以单独移除，再从弹窗卡片设置的**显示 Token 用量与余量**恢复。
 
-<img src="docs/screenshots/v1.18.33/zh/status-drag-light.png" width="390" alt="模拟拖动状态预览：卡片抬起，底部显示删除区">
+<img src="docs/screenshots/v1.18.34/zh/status-drag-light.png" width="390" alt="模拟拖动状态预览：卡片抬起，底部显示删除区">
 
 顶部菜单栏组件与弹窗卡片分别配置。下方界面预览展示四张示例卡片和精简后的风扇控制；使用示例读数，隐藏进程排行。
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.33/zh/status-panel-dark.png"><img src="docs/screenshots/v1.18.33/zh/status-panel-light.png" width="390" alt="菜单栏弹窗展示监测卡片、今日 Token、账户余量和风扇档位"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/zh/status-panel-dark.png"><img src="docs/screenshots/v1.18.34/zh/status-panel-light.png" width="390" alt="菜单栏弹窗展示监测卡片、今日 Token、账户余量和风扇档位"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.33/zh/settings-dark.png"><img src="docs/screenshots/v1.18.33/zh/settings-light.png" width="1000" alt="设置中的外观与语言、运行与监测和关于与更新"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/zh/settings-dark.png"><img src="docs/screenshots/v1.18.34/zh/settings-light.png" width="1000" alt="设置中的外观与语言、运行与监测和关于与更新"></picture>
 
 ### 用电与 Token 统计
 
-从侧栏、**实时监测** 首页或状态栏的「更多」菜单打开 **Token 统计** 或 **用电统计**。两个页面各自保留日期和周期。
+从侧栏的**用量统计**、**实时监测** 首页或状态栏的「更多」菜单打开 **Token 统计** 或 **用电统计**。两个页面各自保留日期和周期。
 
 在 **用电统计** 右上角选择来源，按日、周、月或年查看电量、电费、平均功率和记录时长。点击近 18 周日历中的日期查看分时用电。点击当天的柱子或明细行可查看该小时的实测功率，再点一次恢复自动范围。也可以选择 **全天**，悬停或点击曲线查看采样时间和瓦数。
 
@@ -161,7 +161,7 @@ ShowMac 会先建立仅用于恢复休眠的开机保护，再启用系统 `disa
 
 设备总功耗、直流输入功耗和电池放电量在可读时分别记录，选择来源查看，不相加。这是设备内部读数，不能替代插座电表或实际电费账单。页面会显示已记录时长。隐藏主窗口后仍会记录，睡眠、退出软件及读数中断的时段不补算。历史定期保存到本机，正常睡眠或退出时也会保存，重启后保留。实测功率明细保留每分钟的首值、最低、最高和末值，七天后按小时保留上述真实采样点；时间戳与瓦数不改写，读取中断保持断线。旧的电量汇总不能补出当时未保存的功率明细。
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.33/zh/electricity-dark.png"><img src="docs/screenshots/v1.18.33/zh/electricity-light.png" width="1000" alt="用电详情界面预览：电量、电费与实测功率曲线，使用示例读数与示例电价"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/zh/electricity-dark.png"><img src="docs/screenshots/v1.18.34/zh/electricity-light.png" width="1000" alt="用电详情界面预览：电量、电费与实测功率曲线，使用示例读数与示例电价"></picture>
 
 **Token 用量**覆盖 **Tokscale 全部 60 类来源**，包括 Codex、Claude Code、Cursor、Gemini、OpenCode、Cline、Roo Code、Kiro、Zed 和 GitHub Copilot。从侧栏首次打开时显示本月，点击首页的「今日 Token」可直达当天。右上角的滑杆按钮可搜索来源、修改日志路径和暂停统计。缓存与推理已包含在输入／输出内，不重复相加。部分上游来源缺少精确计数时使用估算值；这不是账户额度或实际账单。
 
@@ -179,11 +179,13 @@ ShowMac 会先建立仅用于恢复休眠的开机保护，再启用系统 `disa
 
 **账户余量。** 点击 **Token 统计** 右上角的仪表盘图标，打开 **管理额度**。Codex 自动读取本机报告，Claude Code 可选择开启状态行同步。全部 60 个 Agent 都能接入持续更新的 JSON 报告，也可选用 CodexBar 共享缓存中匹配的报告。有效报告到期后，账户余量自动隐藏。可另设单独标记的本机 Token 预算。[接入方法和文件格式](docs/AGENT-QUOTAS.md)。
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.33/zh/token-usage-dark.png"><img src="docs/screenshots/v1.18.33/zh/token-usage-light.png" width="960" alt="Token 统计，展示用量趋势、活跃记录、模型占比和明细，使用示例数据"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/zh/token-usage-dark.png"><img src="docs/screenshots/v1.18.34/zh/token-usage-light.png" width="960" alt="Token 统计，展示用量趋势、活跃记录、模型占比和明细，使用示例数据"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.33/zh/allowance-settings-dark.png"><img src="docs/screenshots/v1.18.33/zh/allowance-settings-light.png" width="696" alt="为每个 Agent 选择额度报告并单独设置本机预算"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/zh/allowance-settings-dark.png"><img src="docs/screenshots/v1.18.34/zh/allowance-settings-light.png" width="696" alt="为每个 Agent 选择额度报告并单独设置本机预算"></picture>
 
 ### 精简设置
+
+**实时监测**和**状态栏与小组件**可以直接打开。**用量统计**包含 Token 和用电，**硬件管理**包含本机概览、传感器和温度控制，**维护与清理**包含系统维护和空间透视，**诊断与记录**包含性能诊断、进程活动和操作记录。点击窗口顶部的标签切换子页。在同一次运行中，返回分组时会打开上次查看的子页。
 
 点击 ShowMac 旁的侧栏按钮，或按 **⌃⌘S**，可在完整导航和图标栏之间切换。悬停图标可查看名称。ShowMac 会记住你的选择。
 
@@ -199,7 +201,11 @@ ShowMac 会先建立仅用于恢复休眠的开机保护，再启用系统 `disa
 
 下拉选择与分段选项使用中性灰高亮，覆盖风扇档位、图表选项、字体、图标、颜色和状态栏弹窗时间范围。展开选择列表后，可用方向键和回车选择，Esc 取消且保留主弹窗。自定义颜色和图片仍使用系统面板。
 
-在“运行与监测”中选择 2 秒或 5 秒的采样间隔，或点击“刷新读数”。在“关于与更新”中点击 ShowMac 版本信息，可查看开发者、许可证和 GitHub 链接。从侧栏进入**状态栏与小组件**查看三种尺寸。点按“如何添加”可查看添加步骤，宽屏下会直接显示步骤。小组件支持 macOS 11+ 通知中心和 macOS 14+ 桌面。
+在“运行与监测”中选择 2 秒或 5 秒的采样间隔，或点击“刷新读数”。在“关于与更新”中点击 ShowMac 版本信息，可查看开发者、许可证和 GitHub 链接。
+
+打开**状态栏与小组件 → 自定义**，分别编辑小、中、大三种尺寸。点击指标名可替换读数，用上下箭头排序，点减号移除，有空位时可添加。小号和中号各可选 1–3 项，大号可选 1–5 项。可选指标包括 CPU、GPU 和存储温度、CPU 使用率、内存、电池电量、风扇转速、下载速度和上传速度。可以单独开关趋势图和温控状态。小号以第一项为主，点击它可打开对应详情。
+
+点**保存**会应用所有尺寸的更改，同尺寸的组件共用设置。**恢复默认**仅重置当前尺寸。点问号可查看添加步骤，宽屏下直接显示步骤。小组件支持 macOS 11+ 通知中心和 macOS 14+ 桌面。macOS 决定刷新时间，读数以卡片上的采样时间为准。
 
 ## 检查更新
 
@@ -207,19 +213,19 @@ ShowMac 会先建立仅用于恢复休眠的开机保护，再启用系统 `disa
 
 ## 更多截图
 
-截图来自 **v1.18.33 / build 300** 中文界面的隔离示例渲染，不包含个人用量、账户或进程数据。[截图记录](docs/screenshots/v1.18.33/README.md)。
+截图来自 **v1.18.34 / build 301** 中文界面的隔离示例渲染，不包含个人用量、账户或进程数据。[截图记录](docs/screenshots/v1.18.34/README.md)。
 
 <details>
 <summary>可读传感器名称与近期趋势</summary>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.33/zh/sensors-dark.png"><img src="docs/screenshots/v1.18.33/zh/sensors-light.png" width="1000" alt="常用传感器的可读名称、真实历史趋势、搜索和全部读数入口"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/zh/sensors-dark.png"><img src="docs/screenshots/v1.18.34/zh/sensors-light.png" width="1000" alt="常用传感器的可读名称、真实历史趋势、搜索和全部读数入口"></picture>
 
 </details>
 
 <details>
 <summary>CPU 历史与图表操作</summary>
 
-<img src="docs/screenshots/v1.18.33/zh/cpu-history.png" width="1000" alt="CPU 使用率详情：时间范围、暂停、纵轴刻度、线条/面积与真实采样统计">
+<img src="docs/screenshots/v1.18.34/zh/cpu-history.png" width="1000" alt="CPU 使用率详情：时间范围、暂停、纵轴刻度、线条/面积与真实采样统计">
 
 </details>
 

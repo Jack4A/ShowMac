@@ -27,13 +27,6 @@ struct ConsoleShell:View {
                 if monitoring {
                     DeviceTabs(monitor:model.device).consolePageContent().padding(.bottom,14)
                 }
-                if model.tab==0,navigation.page.isDiagnostic {
-                    AppSegmentedPicker(title:L("诊断与记录"),selection:navigation.page,
-                        choices:ConsolePage.diagnosticPages.map{AppChoice($0,L($0.title),help:L($0.subtitle))},
-                        expands:true,onSelect:navigation.selectDiagnosticPage)
-                        .accessibilityIdentifier("diagnosticPages")
-                        .consolePageContent().padding(.bottom,14)
-                }
                 if model.noticeVisible,(model.messageIsError || (model.tab==0 && navigation.page != .thermal)) {OperationNotice(model:model).consolePageContent().padding(.bottom,12)}
                 if model.tab==0,navigation.page == .thermal {
                     FanControlPage(model:model)
@@ -132,7 +125,6 @@ struct ConsoleShell:View {
     private var pageTitle:String {
         if model.tab==1 {return navigation.preferencesSection.title}
         if navigation.page == .care {return care.screen.title}
-        if navigation.page.isDiagnostic {return "诊断与记录"}
         if navigation.metric?.isNetwork==true {return "网速"}
         return navigation.metric?.title ?? navigation.page.title
     }
@@ -146,9 +138,14 @@ struct ConsoleShell:View {
             if model.tab==0,navigation.page == .care,care.screen != .home {
                 AppIconButton(title:L("系统维护"),symbol:"chevron.left"){care.screen = .home}.keyboardShortcut("[",modifiers:.command)
             }
-            Text(L(pageTitle))
-                .modifier(ConsoleHeading())
-                .fixedSize(horizontal:true,vertical:false)
+            if model.tab==0,let group=navigation.page.group,
+               navigation.page != .care || care.screen == .home {
+                ConsolePageTabs(group:group,navigation:navigation)
+            } else {
+                Text(L(pageTitle))
+                    .modifier(ConsoleHeading())
+                    .fixedSize(horizontal:true,vertical:false)
+            }
             if model.tab==1 {
                 Spacer(minLength:4)
                 switch navigation.preferencesSection {
@@ -189,11 +186,8 @@ struct ConsoleShell:View {
             } else if model.tab==0,navigation.page == .sensors {
                 Spacer(minLength:4)
                 SensorTimestamp(readings:model.readings)
-            } else if model.tab==0,navigation.page == .thermal {
-                Spacer(minLength:4)
-                Button {navigation.page = .sensors} label:{
-                    Label(L("查看传感器"),systemImage:AppSymbols.resolve("sensor"))
-                }.buttonStyle(AppChoiceButtonStyle())
+            } else {
+                Spacer(minLength:0)
             }
         }
     }
@@ -214,5 +208,39 @@ private struct ConsoleNavigation<Sidebar:View,Detail:View>:View {
                 detail.environment(\.consoleLayout,ConsoleLayout(size:pane.size))
             }.frame(minWidth:620,maxWidth:.infinity,maxHeight:.infinity)
         }
+    }
+}
+
+/// Keep primary navigation in the title row. Device filters remain a separate control.
+private struct ConsolePageTabs:View {
+    let group:ConsoleGroup
+    @ObservedObject var navigation:DiagnosticNavigation
+    @State private var hovered:ConsolePage?
+
+    var body:some View {
+        HStack(spacing:18) {
+            ForEach(group.pages) {page in
+                let selected=navigation.page==page
+                Button {navigation.selectPage(page)} label:{
+                    Text(L(page.title))
+                        .font(.system(size:15,weight:selected ? .semibold:.medium))
+                        .foregroundColor(selected || hovered==page ? Palette.primaryText:Palette.secondaryText)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .padding(.horizontal,2).frame(minHeight:34)
+                        .overlay(Capsule().fill(selected ? Palette.violet:Color.clear).frame(height:2),alignment:.bottom)
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                    .onHover {inside in hovered=inside ? page:nil}
+                    .help(L(page.subtitle))
+                    .accessibilityIdentifier("consolePage."+page.rawValue)
+                    .accessibilityAddTraits(selected ? .isSelected:[])
+            }
+        }.accessibilityElement(children:.contain).accessibilityLabel(L(group.title))
+            .accessibilityIdentifier(group == .diagnostics ? "diagnosticPages":group.rawValue+"Pages")
+            .onMoveCommand {direction in
+                guard let index=group.pages.firstIndex(of:navigation.page) else{return}
+                let step=direction == .left || direction == .up ? -1:1
+                navigation.selectPage(group.pages[(index+step+group.pages.count)%group.pages.count])
+            }
     }
 }

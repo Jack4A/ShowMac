@@ -258,8 +258,13 @@ struct TimelineEvent: Identifiable {
         schedule()
         let center=NSWorkspace.shared.notificationCenter
         for notification in [NSWorkspace.didLaunchApplicationNotification,NSWorkspace.didTerminateApplicationNotification,NSWorkspace.didActivateApplicationNotification] {
-            observers.append(center.addObserver(forName:notification,object:nil,queue:.main) { [weak self] _ in
-                MainActor.assumeIsolated {self?.scheduleFanAutomation()}
+            observers.append(center.addObserver(forName:notification,object:nil,queue:.main) { [weak self] note in
+                let replaced = note.name == NSWorkspace.didTerminateApplicationNotification
+                    && (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier == Bundle.main.bundleIdentifier
+                MainActor.assumeIsolated {
+                    if replaced {self?.widgetPublisher.previousInstanceExited()}
+                    self?.scheduleFanAutomation()
+                }
             })
         }
         observers.append(center.addObserver(forName:NSWorkspace.willSleepNotification,object:nil,queue:.main) { [weak self] _ in
@@ -312,7 +317,7 @@ struct TimelineEvent: Identifiable {
         metricHistory.record(sample,telemetry:telemetry,network:network,publish:visualUpdatesEnabled)
         sensorHistory.record(sample,menuSensors:retainedSensorReferences,publish:visualUpdatesEnabled)
         if !isFanControlPreview {electricity.record(sample,telemetry:telemetry,publish:visualUpdatesEnabled)}
-        widgetPublisher.record(sample,mode:coolingStatus,language:AppLocalization.shared.resolvedLanguage,history:metricHistory)
+        widgetPublisher.record(sample,mode:coolingStatus,language:AppLocalization.shared.resolvedLanguage,history:metricHistory,readings:readings)
         optimization.record(sample,telemetry:telemetry)
         clamshell.refresh()
         diagnostics.receive(sample,telemetry:telemetry,processes:processes,power:optimization)

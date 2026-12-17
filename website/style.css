@@ -145,3 +145,5 @@ body:has(dialog[open]){overflow:hidden}
 #cleanup-guide details{margin:18px 0}
 #cleanup-guide summary{cursor:pointer;font-weight:600;color:var(--accent)}
 #cleanup-guide img{display:block;margin:10px 0 18px;border-radius:14px}
+#zoom-widget-editor{border:0;background:none;margin-top:4px;padding:6px 0;color:var(--accent-strong);font-size:14px;font-weight:550}
+#zoom-widget-editor:hover{text-decoration:underline;text-underline-offset:4px}
