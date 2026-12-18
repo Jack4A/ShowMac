@@ -35,6 +35,7 @@ struct MenuIconOption:Identifiable {
     var id:String {symbol}
     static func options(_ metric:MenuMetric)->[Self] {
         switch metric {
+        case .power:return [.init(symbol:"bolt.fill",title:"实时功率"),.init(symbol:"bolt",title:"闪电")]
         case .tokens:return [.init(symbol:metric.symbol,title:"Token 统计"),.init(symbol:"number.circle",title:"Token"),.init(symbol:"sparkles",title:"AI"),.init(symbol:"chart.bar",title:"柱状图")]
         case .tokenQuota:return [.init(symbol:"chart.pie",title:"额度"),.init(symbol:"gauge",title:"余量"),.init(symbol:"hourglass",title:"重置时间")]
         case .network:return [.init(symbol:metric.symbol,title:"上传 + 下载"),.init(symbol:"network",title:"网速")]

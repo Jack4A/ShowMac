@@ -9,6 +9,7 @@ struct MonitorOverview:View {
 
     var body:some View {
         VStack(spacing:layout.gap) {
+            TokenOverviewCard(model:model)
             MonitorFocus(model:model,readings:model.readings,history:model.metricHistory,onOpen:onOpen)
             if navigation.showTemperatureTrend {
                 TemperaturePanel(timeline:model.timeline,initialArea:true).equatable()
@@ -23,7 +24,6 @@ struct MonitorOverview:View {
             OverviewTrends(model:model,expanded:navigation.showTemperatureTrend,onOpen:onOpen)
             MetricsDashboard(model:model,onOpen:onOpen)
             NetworkOverview(readings:model.readings,history:model.metricHistory,onOpen:onOpen)
-            TokenOverviewCard(model:model)
             OverviewRecommendations(store:model.diagnostics,readings:model.readings,onAction:model.follow,onReview:{navigation.go(.findings)})
             LiveThermalDetails(readings:model.readings)
         }

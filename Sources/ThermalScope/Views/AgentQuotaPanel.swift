@@ -54,7 +54,7 @@ struct AgentQuotaPanel:View {
         if !sections.isEmpty {
             VStack(alignment:.leading,spacing:12) {
                 HStack(spacing:6) {
-                    Text(L("额度余量")).font(AppTypography.section)
+                    Text(L("当前剩余额度")).font(AppTypography.section)
                     Image(systemName:"info.circle").foregroundColor(Palette.secondaryText)
                         .help(quotaHelp).accessibilityLabel(quotaHelp)
                 }
@@ -145,60 +145,5 @@ struct ClaudeQuotaConnectionSheet:View {
                 }.buttonStyle(AppChoiceButtonStyle()).disabled(preview)
             }
         }.font(AppTypography.body).padding(24).frame(width:520).fixedSize(horizontal:false,vertical:true).appBackground{Palette.canvas}
-    }
-}
-/// Sharing the same snapshot with the popover sizing code avoids reserving an empty row.
-struct StatusTokenContent {
-    let period:ElectricityPeriod
-    let usage:TokenMenuReading?
-    let allowance:TokenMenuReading?
-    @MainActor init?(model:AppModel,at now:Date=Date()) {
-        guard model.showsStatusTokenSummary,model.tokens.enabled else{return nil}
-        let components=model.effectiveMenuComponents
-        let config=components.first{$0.metric == .tokens}?.token ?? TokenMenuConfiguration()
-        period=config.period
-        usage=model.tokens.recordedUsage(config,at:now).map{_ in model.tokenMenuReading(metric:.tokens,configuration:config,at:now)}
-        let fallback=model.tokens.overviewQuotas(preferred:config,at:now).first?.provider ?? model.tokens.quotaGroups(at:now).first?.provider ?? .codex
-        let quota=components.first{$0.metric == .tokenQuota}?.token ?? TokenMenuConfiguration(provider:fallback.rawValue)
-        let reading=model.tokenMenuReading(metric:.tokenQuota,configuration:quota,at:now)
-        allowance=reading.number==nil ? nil:reading
-        guard usage != nil || allowance != nil else{return nil}
-    }
-}
-
-struct StatusTokenSummary:View {
-    let content:StatusTokenContent
-    let onOpen:()->Void
-    var body:some View {
-        let description=[content.usage,content.allowance].compactMap{$0}.map{$0.title+" · "+$0.text}.joined(separator:" · ")
-        return Button(action:onOpen) {
-            HStack(spacing:12) {
-                if let count=content.usage {
-                    ToolEmblem(symbol:ConsolePage.tokens.symbol,tint:MonitorAppearance.accent,size:32)
-                    VStack(alignment:.leading,spacing:4) {
-                        Text(content.period == .day ? L("今日 Token"):L(content.period.currentTitle)+" Token")
-                            .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-                        Text(count.text).font(AppTypography.number(18,weight:.semibold))
-                    }
-                    Spacer(minLength:4)
-                }
-                if let remaining=content.allowance,let window=remaining.quotaWindow {
-                    VStack(alignment:content.usage==nil ? .leading:.trailing,spacing:4) {
-                        HStack(spacing:4) {
-                            AgentProviderBadge(provider:window.provider,size:15,background:false)
-                            Text(AgentProviderArtwork.title(window.provider)+" · "+QuotaFormat.window(window,compact:true))
-                                .lineLimit(1).minimumScaleFactor(0.85)
-                        }.font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-                        HStack(alignment:.firstTextBaseline,spacing:5) {
-                            Text(L(window.origin == .budget ? "本机预算":"余量")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-                            Text(remaining.text).font(AppTypography.number(18,weight:.semibold))
-                                .foregroundColor(QuotaFormat.color(remaining.number))
-                        }
-                    }
-                    if content.usage==nil {Spacer(minLength:4)}
-                }
-                Image(systemName:"chevron.right").font(.system(size:10)).foregroundColor(Palette.secondaryText)
-            }.padding(12).contentShape(Rectangle()).modifier(StatusCardSurface())
-        }.buttonStyle(.plain).help(description).accessibilityLabel(description)
     }
 }

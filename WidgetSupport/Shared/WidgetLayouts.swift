@@ -6,8 +6,8 @@ public enum WidgetCardSize:String,CaseIterable,Identifiable,Sendable {
     public var id:String {rawValue}
     public var capacity:Int {self == .large ? 5:3}
     public var defaults:WidgetLayout {
-        let primary:[WidgetMetric]=[.cpuTemperature,.cpuUsage,.fan]
-        return WidgetLayout(metrics:self == .large ? primary + [.gpuTemperature,.storageTemperature]:primary)
+        let primary:[WidgetMetric]=[.cpuTemperature,.cpuUsage,.power]
+        return WidgetLayout(metrics:self == .large ? primary + [.fan,.gpuTemperature]:primary)
     }
 }
 

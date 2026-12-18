@@ -3345,14 +3345,6 @@
     "ja": "表示項目",
     "ko": "표시 항목"
   },
-  "显示风扇控制": {
-    "de": "Lüftersteuerung anzeigen",
-    "en": "Show fan controls",
-    "es": "Mostrar controles de ventilador",
-    "fr": "Afficher les commandes des ventilateurs",
-    "ja": "ファン操作を表示",
-    "ko": "팬 제어 표시"
-  },
   "暂不可用": {
     "de": "Nicht verfügbar",
     "en": "Unavailable",
@@ -7395,6 +7387,9 @@
   "仅计算已记录时段": {
     "en": "Recorded intervals only"
   },
+  "%@ 余量": {
+    "en": "Left · %@"
+  },
   "余量": {
     "en": "Remaining"
   },
@@ -7457,6 +7452,41 @@
   },
   "长周期额度": {
     "en": "Long-period allowance"
+  },
+  "昨日同期": {
+    "en": "Yesterday"
+  },
+  "前一天": {
+    "en": "Previous day"
+  },
+  "上周同期": {
+    "en": "Last week"
+  },
+  "前一周": {
+    "en": "Previous week"
+  },
+  "上月同期": {
+    "en": "Last month"
+  },
+  "前一月": {
+    "en": "Previous month"
+  },
+  "去年同期": {
+    "en": "Last year"
+  },
+  "前一年": {
+    "en": "Previous year"
+  },
+  "当前剩余额度": {
+    "en": "Current remaining quota"
+  },
+  "剩余额度": {
+    "de": "Verbleibendes Kontingent",
+    "en": "Remaining quota",
+    "es": "Cuota restante",
+    "fr": "Quota restant",
+    "ja": "残りの利用枠",
+    "ko": "남은 할당량"
   },
   "额度余量": {
     "en": "Allowance remaining"

@@ -63,7 +63,6 @@ struct StatusCardEditor:View {
     }
     @ViewBuilder private var visibilityControls:some View {
         Toggle(L("显示 Token 用量与余量"),isOn:Binding(get:{model.showsStatusTokenSummary},set:{model.statusPanel.showTokenSummary=$0}))
-        Toggle(L("显示风扇控制"),isOn:$model.statusPanel.showFanControls)
         Toggle(L("显示 CPU 占用排行"),isOn:$model.statusPanel.showProcesses)
     }
     private var cardRows:some View {

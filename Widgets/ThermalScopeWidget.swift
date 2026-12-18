@@ -9,8 +9,17 @@ struct StatusProvider:TimelineProvider {
     func getSnapshot(in context:Context,completion:@escaping(StatusEntry)->Void){completion(StatusEntry(date:Date(),snapshot:WidgetStorage.read()))}
     func getTimeline(in context:Context,completion:@escaping(Timeline<StatusEntry>)->Void) {
         let now=Date(),snapshot=WidgetStorage.read()
-        let dates=[now,now.addingTimeInterval(300),now.addingTimeInterval(1800)]
-        completion(Timeline(entries:dates.map{StatusEntry(date:$0,snapshot:snapshot)},policy:.after(now.addingTimeInterval(1800))))
+        let next=now.addingTimeInterval(1800)
+        var dates:Set<Date>=[now,now.addingTimeInterval(300),next]
+        var refresh=next
+        if let snapshot {
+            let midnight=Calendar.current.dateInterval(of:.day,for:snapshot.date)?.end
+            for deadline in [snapshot.allowance?.expiresAt,snapshot.tokens==nil ? nil:midnight].compactMap({$0}) where deadline>now && deadline<next {
+                dates.insert(deadline)
+                refresh=min(refresh,deadline)
+            }
+        }
+        completion(Timeline(entries:dates.sorted().map{StatusEntry(date:$0,snapshot:snapshot)},policy:.after(refresh)))
     }
 }
 struct StatusWidgetView:View {

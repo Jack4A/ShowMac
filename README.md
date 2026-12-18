@@ -14,9 +14,11 @@
 
 ### What’s new in v1.18.34
 
+Today’s tokens and remaining quota appear first in Live metrics and the menu bar popover. Whole-device power in watts is included in the default menu bar, popover and widget layouts. Saved custom layouts stay intact.
+
 The sidebar now has seven destinations. Switch between related pages in the top row. Each group remembers the last page you viewed until you quit. In **Menu & Widgets**, click a preview to choose readings, change their order and toggle trends or cooling status. Small, medium and large widgets each have their own settings.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/en/widget-editor-dark.png"><img src="docs/screenshots/v1.18.34/en/widget-editor-light.png" width="794" alt="ShowMac large widget preview, five selected readings and controls for order, trends and cooling status"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/en/widget-editor-dark.png"><img src="docs/screenshots/v1.18.34/en/widget-editor-light.png" width="794" alt="Widget editor with power, today’s token usage and remaining quota"></picture>
 
 ### Features
 
@@ -88,7 +90,7 @@ Choose **Auto** to return control to macOS at any time. macOS then decides fan s
 
 Use **Thermal control → Choose scene** to switch between **Video editing**, **Gaming**, **Office**, **Media** and **Coding** templates. Each stores its own curve, CPU/GPU source and maximum-speed point. These scenes change fan control only; they do not change Turbo Boost or system power settings.
 
-Choose **Create or manage scenes…** to open **Scenes & apps**. Use **New scene** to save the displayed curve under a new name; each scene has a menu for renaming or deleting it. Deleting the active scene returns fans to Auto. To update a selected scene, choose **Edit curve**, adjust its points, then click **Save and apply to scene**. The menu bar popover combines presets and saved scenes in one **Fan mode** selector.
+Choose **Create or manage scenes…** to open **Scenes & apps**. Use **New scene** to save the displayed curve under a new name; each scene has a menu for renaming or deleting it. Deleting the active scene returns fans to Auto. To update a selected scene, choose **Edit curve**, adjust its points, then click **Save and apply to scene**. Click the fan icon at the bottom of the menu bar popover to open **Thermal control** in the main window.
 
 **Restore on launch** is enabled by default. After relaunch or wake, ShowMac restores the last successfully confirmed mode; selecting Auto remembers Auto. macOS may ask for authorization again. If a fan controller already owns the fans or required readings are unavailable, ShowMac reports the problem instead of claiming that the scene resumed. Disable the checkbox to stop automatic restoration.
 
@@ -96,7 +98,7 @@ Choose **Create or manage scenes…** to open **Scenes & apps**. Use **New scene
 
 <img src="docs/screenshots/v1.18.34/en/scene-manager.png" width="520" alt="Scenes and apps UI preview with named scenes, app associations and an opt-in automation switch">
 
-Open **Scenes & apps** from Thermal control or the menu bar fan-control settings. Click the app icon beside a scene to link running apps, or choose another installed app. Each app maps to one scene. Turn on **Switch by app** when ready; it starts off.
+Open **Scenes & apps** from Thermal control. Click the app icon beside a scene to link running apps, or choose another installed app. Each app maps to one scene. Turn on **Switch by app** when ready; it starts off.
 
 A matching foreground app takes priority. Switching to an unrelated app keeps the matched workload scene while that app is running. When all linked apps quit, ShowMac returns to the mode selected before enabling automation. Rules and the enabled state survive relaunch; matching still depends on which apps are running. Choosing a mode or editing a curve manually pauses automation. Re-enable the switch to resume. A timed session ending or rejected control also pauses switching; it does not repeatedly request authorization. Only application identities are read—no window contents or Accessibility permission.
 
@@ -139,15 +141,15 @@ ShowMac prepares a boot recovery job before changing the system `disablesleep` s
 
 ### Choose the popover cards
 
-Open **Menu & Widgets → Popover cards → Add card**, or click the **pencil** at the bottom of the menu bar popover. Keep 1–8 metric or sensor cards; use the arrows to reorder and the remove button to delete. Fan controls and top CPU processes can be shown independently. Changes save automatically.
+Open **Menu & Widgets → Popover cards → Add card**, or click the **pencil** at the bottom of the menu bar popover. Keep 1–8 metric or sensor cards; use the arrows to reorder and the remove button to delete. The Token summary and top CPU processes can be shown independently. Changes save automatically.
 
 Hold and drag a popover card: drop onto another card to reorder, or into the removal zone at the bottom to remove. Clicking still opens details. Cancelling or dropping outside preserves the layout; at least one metric card stays. The Token summary appears first when usage or current allowance is available, even without a pinned item. It can be removed independently and restored with **Show Token usage and allowance** in Popover cards.
 
 <img src="docs/screenshots/v1.18.34/en/status-drag-light.png" width="390" alt="Synthetic drag-state preview showing a lifted card and the bottom removal zone">
 
-Menu bar components and popover cards are configured separately. The UI preview below shows four example cards and the simplified fan controls. These previews use sample readings; process rankings are hidden.
+Menu bar components and popover cards are configured separately. The preview below shows sample readings from v1.18.34. In the new layout, fan modes, timers and scenes are in the main window.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/en/status-panel-dark.png"><img src="docs/screenshots/v1.18.34/en/status-panel-light.png" width="390" alt="Menu bar preview with four sample cards and unified fan mode, one-shot timer and app switching controls"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/en/status-panel-dark.png"><img src="docs/screenshots/v1.18.34/en/status-panel-light.png" width="390" alt="Menu bar preview with Token usage, remaining quota, system readings and a power trend"></picture>
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/en/settings-dark.png"><img src="docs/screenshots/v1.18.34/en/settings-light.png" width="1000" alt="Appearance, monitoring and updates in Settings"></picture>
 
@@ -163,7 +165,7 @@ Device power, DC input power and battery discharge are recorded separately where
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/en/electricity-dark.png"><img src="docs/screenshots/v1.18.34/en/electricity-light.png" width="1000" alt="Electricity details UI preview: recorded energy, estimated cost and measured power curve, using sample data and an example rate"></picture>
 
-The **Token usage** chart supports the full **60-source Tokscale catalog**, including Codex, Claude Code, Cursor, Gemini, OpenCode, Cline, Roo Code, Kiro, Zed and GitHub Copilot. The sidebar opens the current month by default. The **Today’s tokens** shortcut in Live metrics opens the hourly chart. Use the sliders button at the top right to search sources, change log folders or pause collection. Cache and reasoning categories are included in input/output once. Some upstream sources estimate tokens when exact counters are absent. These totals are not account quota or actual bills.
+The **Token usage** chart supports the full **60-source Tokscale catalog**, including Codex, Claude Code, Cursor, Gemini, OpenCode, Cline, Roo Code, Kiro, Zed and GitHub Copilot. The sidebar opens today by default. The previous day, week, month or year is compared through the same local time. Completed periods use the full prior period. Missing records have no comparison and a zero baseline has no percentage. The **Today’s tokens** shortcut in Live metrics opens the hourly chart. Use the sliders button at the top right to search sources, change log folders or pause collection. Cache and reasoning categories are included in input/output once. Some upstream sources estimate tokens when exact counters are absent. These totals are not account quota or actual bills.
 
 The stacked bars show input, output and unclassified tokens. Hover over a bar for exact counts, click to pin them and click again to release. The **Activity** calendar shows the last 18 weeks including this week. Hover for daily totals and click a day to see hourly usage. **Model mix** combines identically named models across the selected agents.
 
@@ -175,7 +177,7 @@ The **Cache hit rate** is recorded cache-read tokens ÷ input tokens. Input alre
 
 The native engine reads local logs/databases/exports in offline mode, checks changes every minute and reuses cached metadata. Cursor requires a previously synced local Tokscale cache; ShowMac does not log in or sync accounts. Missing logs, web chats and other devices are outside coverage. Source settings allow pausing scans and adding folders where supported. No transcript text or credentials are cached or uploaded. [All sources and implementation](docs/TOKEN_USAGE.md).
 
-Use the **pin** beside Token usage or an allowance card to show it in the menu bar. Open **Menu & Widgets**, then click that component to choose the tool, Day/Week/Month/Year period, allowance window, style, icon and color. Components default to monochrome. With a Token component added, the menu bar popover also shows a compact usage/allowance summary.
+Use the **pin** beside Token usage or an allowance card to show it in the menu bar. Open **Menu & Widgets**, then click that component to choose the tool, Day/Week/Month/Year period, allowance window, style, icon and color. Components default to monochrome. The dashboard and popover summarize today’s usage across all tools. Click the total for usage details or the remaining quota for each tool’s allowance windows. If no current reading is available, the quota shortcut opens allowance settings.
 
 **Account allowances.** Open **Token usage → Manage allowances** using the gauge button. Codex reads local reports automatically. Claude Code offers optional status line sync. All 60 agents accept regularly updated JSON reports, and matching CodexBar shared reports can be enabled. Account percentages require a valid report. You can also set a separately labeled local budget based on recorded tokens. [Setup and file format](docs/AGENT-QUOTAS.md).
 
@@ -189,7 +191,7 @@ Use the **pin** beside Token usage or an allowance card to show it in the menu b
 
 Click the sidebar button next to ShowMac or press **⌃⌘S** to switch between labels and icons only. Hover over an icon to see its name. ShowMac remembers your choice.
 
-Open **Menu & Widgets** in the sidebar to preview the menu bar and widgets together. In a compact window, switch between Menu bar, Popover cards, and Font and spacing. Wider windows show the preview next to the editor. At full width, you can adjust font and spacing alongside popover cards. In the popover, use the bottom pencil to edit cards; the top status opens diagnosis. Fan mode, timer, app switching and scene management stay together. Hover the live indicator for the exact sampling time.
+Open **Menu & Widgets** in the sidebar to preview the menu bar and widgets together. In a compact window, switch between Menu bar, Popover cards, and Font and spacing. Wider windows show the preview next to the editor. At full width, you can adjust font and spacing alongside popover cards. In the popover, use the bottom pencil to edit cards; the top status opens diagnosis. The fan icon opens Thermal control in the main window. Hover the live indicator for the exact sampling time.
 
 On **Intel Macs**, **Settings → Monitoring & power → Turbo Boost** controls whether boosting is allowed. Off means the disable extension is confirmed loaded; unknown states cannot be toggled. It requires the existing macOS-approved extension described above. It does not indicate instantaneous CPU frequency. The Intel menu bar actions remain available; Apple Silicon does not show this setting.
 
@@ -203,7 +205,7 @@ Selection menus and segmented controls use neutral highlights in both appearance
 
 Under **Monitoring & power**, choose a 2- or 5-second sampling interval or click **Refresh readings**. Under **About & updates**, click the ShowMac version to see the developer, license and GitHub links.
 
-Open **Menu & Widgets** and choose **Custom** to edit each size. Click a metric to replace it, use the arrows to reorder it, or remove it with the minus button. Choose **Add Metric** when a slot is free. Small and medium widgets fit 1–3 readings and large widgets fit 1–5. Choose from CPU, GPU and storage temperatures, CPU usage, memory, battery level, fan speed, download and upload speeds. Toggle trends and cooling status separately. A small widget highlights its first metric and opens its details when clicked.
+Open **Menu & Widgets** and choose **Custom** to edit each size. Click a metric to replace it, use the arrows to reorder it, or remove it with the minus button. Choose **Add Metric** when a slot is free. Small and medium widgets fit 1–3 readings and large widgets fit 1–5. Choose from CPU, GPU and storage temperatures, CPU usage, memory, battery level, fan speed, download and upload speeds, whole-device power, today’s tokens and remaining quota. Token readings are opt-in. The quota widget favors a pinned account window, then the lowest remaining percentage in the first available account group. Toggle trends and cooling status separately. A small widget highlights its first metric and opens its details when clicked.
 
 **Save** applies changes to all edited sizes. Widgets of the same size share settings. Resetting defaults affects only the current size. Click the question mark for setup instructions. In wide windows the instructions appear below the preview. Widgets support Notification Center on macOS 11+ and the desktop on macOS 14+. macOS schedules updates, so check the sample time on the widget.
 

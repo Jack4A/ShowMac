@@ -1,7 +1,45 @@
 import SwiftUI
 import ThermalCore
 
-/// The overview always reports today's total across tools, independently of filters in Token usage.
+/// The same local day and live allowance windows in both places, regardless of
+/// the history filters or the period chosen for the small menu bar counter.
+struct TokenOverviewContent {
+    let now:Date
+    let usage:TokenUsageReport?
+    let groups:[TokenUsageStore.QuotaGroup]
+    let extraGroups:Int
+
+    @MainActor init?(model:AppModel,at now:Date=Date()) {
+        let pinned=model.effectiveMenuComponents.first{$0.metric == .tokenQuota}?.token
+        let available=model.tokens.quotaGroups(preferred:pinned,at:now)
+        usage=model.tokens.recordedUsage(at:now)
+        guard usage != nil || !available.isEmpty else{return nil}
+        self.now=now
+        // Prefer two different tools over two pools for the same account.
+        var visible=Array(available.prefix(2))
+        if visible.count==2,visible[0].provider==visible[1].provider,
+           let other=available.first(where:{$0.provider != visible[0].provider}) {visible[1]=other}
+        groups=visible.map {group in
+            var rows=Array(group.rows.prefix(2))
+            if let pinned=group.rows.dropFirst(2).first(where:{$0.id==pinned?.quotaID}) {rows[1]=pinned}
+            return TokenUsageStore.QuotaGroup(first:group.first,rows:rows)
+        }
+        extraGroups=available.count-groups.count
+    }
+
+    @MainActor static func status(_ model:AppModel,at now:Date=Date())->Self? {
+        model.showsStatusTokenSummary ? Self(model:model,at:now):nil
+    }
+}
+
+extension AppModel {
+    func showTokenAllowance() {
+        navigation.showTokens(period:.day)
+        if tokens.quotaGroups().isEmpty {navigation.showQuotaSettings=true}
+        else {navigation.go(.quota)}
+    }
+}
+
 struct TokenOverviewCard:View {
     @Environment(\.consoleLayout) private var layout
     let model:AppModel
@@ -9,150 +47,149 @@ struct TokenOverviewCard:View {
     init(model:AppModel) {self.model=model;store=model.tokens}
 
     var body:some View {
-        let now=Date()
-        let pinned=model.effectiveMenuComponents.first{$0.metric == .tokenQuota}?.token
-        let groups=store.quotaGroups(preferred:pinned,at:now)
-        let report=store.recordedUsage(at:now)
-        if report != nil || !groups.isEmpty {
-            let split=layout.width>=900 && report != nil && !groups.isEmpty
-            let height:CGFloat=layout.wide ? 126:108
-            HStack(spacing:split ? layout.gap:(layout.width<720 ? 12:20)) {
-                if let report {
-                    HStack(spacing:layout.width<720 ? 12:20) {
-                        usage(report.counts)
-                        TokenUsageChart(buckets:report.buckets,period:.day,now:now,compact:true)
-                            .id(ElectricityPeriod.day.interval(containing:now).start).frame(maxWidth:.infinity)
-                    }.frame(minHeight:split ? height:nil).modifier(TokenSurface(active:split))
+        if let content=TokenOverviewContent(model:model) {
+            let narrow=layout.width<760
+            let height:CGFloat=layout.wide || (content.usage?.counts.unclassified ?? 0)>0 ? 132:112
+            let inset:CGFloat=narrow ? 14:18
+            let padding:CGFloat=layout.short ? 12:16
+            HStack(spacing:layout.gap) {
+                if let report=content.usage {
+                    HStack(spacing:narrow ? 16:24) {
+                        Button {model.navigation.showTokens(period:.day)} label:{
+                            VStack(alignment:.leading,spacing:5) {
+                                TokenHeadline(counts:report.counts,size:layout.wide ? 42:36)
+                                TokenBreakdownLines(counts:report.counts)
+                            }.frame(width:narrow ? 134:164,alignment:.leading).contentShape(Rectangle())
+                        }.buttonStyle(OverviewButtonStyle())
+                            .help(L("今日 Token")+" · "+TokenFormat.number(report.counts.total))
+                            .accessibilityHint(L("用量明细")).accessibilityIdentifier("openTodayTokens")
+                        TokenUsageChart(buckets:report.buckets,period:.day,now:content.now,compact:true)
+                            .id(ElectricityPeriod.day.interval(containing:content.now).start).frame(maxWidth:.infinity)
+                    }.frame(minHeight:height).padding(.horizontal,inset).padding(.vertical,padding)
+                        .modifier(NeutralPanelSurface(glassTint:Palette.accent))
                 }
-                if let first=groups.first {
-                    if report != nil && !split {Divider().frame(height:92).opacity(0.55)}
-                    Group {
-                        if groups.count==1 {
-                            allowance(first.first,windows:first.rows,now:now,standalone:report==nil)
-                        } else {
-                            multiple(groups,now:now,standalone:report==nil)
-                        }
-                    }.frame(width:split ? layout.width*0.32-36:nil)
-                        .frame(minHeight:split ? height:nil).modifier(TokenSurface(active:split))
-                }
-            }.modifier(TokenSurface(active:!split))
-                .accessibilityElement(children:.contain).accessibilityIdentifier("tokenOverview")
+                Button(action:model.showTokenAllowance) {
+                    TokenAllowanceSummary(content:content)
+                        .frame(maxWidth:.infinity,minHeight:height).contentShape(Rectangle())
+                }.buttonStyle(OverviewButtonStyle())
+                    .accessibilityIdentifier("openTokenAllowance")
+                    .padding(.horizontal,inset).padding(.vertical,padding)
+                    .frame(width:content.usage==nil ? nil:max(260,layout.width*0.39))
+                    .modifier(NeutralPanelSurface(glassTint:Palette.accent))
+            }.accessibilityElement(children:.contain).accessibilityIdentifier("tokenOverview")
         }
     }
-    private func openToday() {model.navigation.showTokens(period:.day)}
-    private var title:some View {
-        HStack(spacing:7) {
-            AppGlyph(ConsolePage.tokens.symbol,tint:MonitorAppearance.accent,size:22)
-            Text(L("今日 Token")).font(AppTypography.section)
-            OverviewChevron()
-        }
-    }
-    private func usage(_ counts:TokenCounts)->some View {
+}
+
+struct TokenHeadline:View {
+    let counts:TokenCounts
+    let size:CGFloat
+    var body:some View {
         let total=TokenFormat.compactParts(counts.total)
-        return Button(action:openToday) {
-            VStack(alignment:.leading,spacing:5) {
-                title
-                MetricValue(value:total.value,unit:total.unit,size:34,unitSize:17,weight:.semibold)
-                    .padding(.bottom,2)
-                usageLine("输入",counts.input,TokenUsageChart.inputColor)
-                usageLine("输出",counts.output,TokenUsageChart.outputColor)
-                if counts.unclassified>0 {usageLine("未细分 Token",counts.unclassified,TokenUsageChart.otherColor)}
-            }.frame(width:148,alignment:.leading).contentShape(Rectangle())
-        }.buttonStyle(OverviewButtonStyle())
-            .help(L("今日 Token")+" · "+TokenFormat.number(counts.total))
+        VStack(alignment:.leading,spacing:3) {
+            HStack(spacing:6) {
+                AppGlyph(ConsolePage.tokens.symbol,tint:MonitorAppearance.accent,size:19)
+                Text(L("今日 Token")).font(AppTypography.section).lineLimit(1).minimumScaleFactor(0.8)
+                OverviewChevron()
+            }
+            MetricValue(value:total.value,unit:total.unit,size:size,unitSize:size*0.46,weight:.semibold)
+        }.accessibilityElement(children:.ignore)
             .accessibilityLabel(L("今日 Token")+" · "+TokenFormat.number(counts.total))
-            .accessibilityHint(L("用量明细")).accessibilityIdentifier("openTodayTokens")
     }
-    private func usageLine(_ label:String,_ count:Int64,_ color:Color)->some View {
+}
+
+struct TokenBreakdownLines:View {
+    let counts:TokenCounts
+    var body:some View {
+        VStack(spacing:4) {
+            line("输入",counts.input,TokenUsageChart.inputColor)
+            line("输出",counts.output,TokenUsageChart.outputColor)
+            if counts.unclassified>0 {line("未细分 Token",counts.unclassified,TokenUsageChart.otherColor)}
+        }
+    }
+    private func line(_ label:String,_ count:Int64,_ color:Color)->some View {
         HStack(spacing:6) {
             Circle().fill(color).frame(width:7,height:7)
             Text(L(label)).foregroundColor(Palette.secondaryText)
             Spacer(minLength:3)
             Text(TokenFormat.compact(count)).appMonospacedDigit()
-        }.font(AppTypography.caption).lineLimit(1).minimumScaleFactor(0.85)
-    }
-    private func multiple(_ groups:[TokenUsageStore.QuotaGroup],now:Date,standalone:Bool)->some View {
-        var rows=Array(groups.prefix(2))
-        if let other=groups.first(where:{$0.provider != groups.first?.provider}) {rows[1]=other}
-        return Button {
-            openToday();model.navigation.go(.quota)
-        } label:{
-            VStack(alignment:.leading,spacing:7) {
-                HStack {
-                    Text(L("额度余量")).fontWeight(.semibold)
-                    Spacer()
-                    if groups.count>rows.count {Text("+\(groups.count-rows.count)").foregroundColor(Palette.violet)}
-                    OverviewChevron()
-                }.font(AppTypography.caption)
-                ForEach(rows) {group in
-                    HStack(spacing:7) {
-                        AgentProviderBadge(provider:group.provider,size:15,background:false)
-                        Text(AgentProviderArtwork.title(group.provider)).font(AppTypography.caption).fontWeight(.medium)
-                            .lineLimit(1).minimumScaleFactor(0.8)
-                        Spacer(minLength:0)
-                        if group.isBudget {Text(L("本机预算")).font(.system(size:11)).foregroundColor(Palette.secondaryText)}
-                        else if !group.isStandard {Text(group.first.poolName ?? group.pool).font(.system(size:11)).lineLimit(1)}
-                    }
-                    HStack(spacing:12) {
-                        ForEach(group.rows.prefix(2)) {row in
-                            if let remaining=row.remaining(at:now) {
-                                quotaBar(row,remaining:remaining,compact:true)
-                            }
-                        }
-                    }
-                }
-            }.frame(width:standalone || layout.width>=900 ? nil:208,alignment:.leading).contentShape(Rectangle())
-        }.buttonStyle(OverviewButtonStyle()).help(L("额度余量")).accessibilityIdentifier("openTokenAllowance")
-    }
-    private func allowance(_ first:AgentQuotaWindow,windows:[AgentQuotaWindow],now:Date,standalone:Bool)->some View {
-        let provider=AgentProviderArtwork.title(first.provider)
-        let name=["codex","default","local-budget"].contains(first.pool) ? provider:provider+" · "+(first.poolName ?? first.pool)
-        let bars=ForEach(windows.prefix(2)) {row in
-            if let remaining=row.remaining(at:now) {quotaBar(row,remaining:remaining)}
-        }
-        return Button {
-            openToday()
-            model.navigation.go(.quota)
-        } label:{
-            VStack(alignment:.leading,spacing:10) {
-                HStack(spacing:6) {
-                    AgentProviderBadge(provider:first.provider,size:16,background:false)
-                    Text(name).fontWeight(.semibold).lineLimit(1)
-                    Text(L(first.origin == .budget ? "本机预算":"余量")).foregroundColor(Palette.secondaryText).fixedSize()
-                    Spacer(minLength:0)
-                    OverviewChevron()
-                }.font(AppTypography.caption)
-                if standalone {HStack(spacing:24) {bars}}
-                else {bars}
-            }.frame(width:standalone || layout.width>=900 ? nil:172,alignment:.leading).contentShape(Rectangle())
-        }.buttonStyle(OverviewButtonStyle())
-            .help(([name]+windows.map{QuotaFormat.window($0)+" · "+QuotaFormat.reset($0)}).joined(separator:"\n"))
-            .accessibilityIdentifier("openTokenAllowance")
-    }
-    private func quotaBar(_ row:AgentQuotaWindow,remaining:Double,compact:Bool=false)->some View {
-        let color=QuotaFormat.color(remaining)
-        let label=row.origin == .budget ? L(ElectricityPeriod(rawValue:row.window)?.currentTitle ?? "本机预算"):QuotaFormat.window(row,compact:true)
-        return VStack(spacing:compact ? 2:4) {
-            HStack(alignment:.firstTextBaseline,spacing:3) {
-                Text(label).font(.system(size:compact ? 11:12)).foregroundColor(Palette.secondaryText).lineLimit(1).minimumScaleFactor(0.8)
-                Spacer(minLength:0)
-                Text(QuotaFormat.percent(remaining)).font(AppTypography.number(compact ? 12:14,weight:.semibold)).foregroundColor(color).fixedSize()
-            }
-            GeometryReader {geometry in
-                Capsule().fill(color.opacity(0.12))
-                Capsule().fill(color).frame(width:geometry.size.width*CGFloat(remaining/100))
-            }.frame(height:compact ? 3:5)
-        }.accessibilityElement(children:.combine)
+        }.font(AppTypography.caption).lineLimit(1).minimumScaleFactor(0.8)
     }
 }
 
-private struct TokenSurface:ViewModifier {
+struct TokenAllowanceSummary:View {
     @Environment(\.consoleLayout) private var layout
-    let active:Bool
-    @ViewBuilder func body(content:Content)->some View {
-        if active {
-            content.padding(.horizontal,18).padding(.vertical,layout.short ? 11:16)
-                .modifier(NeutralPanelSurface(glassTint:Palette.accent))
-        } else {content}
+    let content:TokenOverviewContent
+    var body:some View {
+        VStack(alignment:.leading,spacing:layout.wide ? 12:7) {
+            HStack(spacing:6) {
+                AppGlyph("gauge",tint:MonitorAppearance.accent,size:19)
+                Text(L("剩余额度")).font(AppTypography.section).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength:0)
+                if content.extraGroups>0 {Text("+\(content.extraGroups)").font(AppTypography.caption).foregroundColor(Palette.secondaryText)}
+                OverviewChevron()
+            }
+            if content.groups.isEmpty {
+                Text(L("暂不可用")).font(AppTypography.body).foregroundColor(Palette.secondaryText)
+                Text(L("管理额度")).font(AppTypography.caption).foregroundColor(MonitorAppearance.accent)
+            } else {
+                HStack(alignment:.top,spacing:layout.wide ? 26:16) {
+                    ForEach(content.groups) {group in
+                        VStack(alignment:.leading,spacing:6) {
+                            provider(group)
+                            if content.groups.count==1 {
+                                HStack(spacing:18) {windows(group,large:true)}
+                            } else {
+                                windows(group,large:false)
+                            }
+                        }.frame(maxWidth:.infinity,alignment:.leading)
+                    }
+                }
+            }
+        }.help(helpText)
+    }
+
+    private func provider(_ group:TokenUsageStore.QuotaGroup)->some View {
+        HStack(spacing:5) {
+            AgentProviderBadge(provider:group.provider,size:16,background:false)
+            if group.isBudget {
+                Text(AgentProviderArtwork.title(group.provider)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(L("本机预算")).foregroundColor(Palette.secondaryText).lineLimit(1)
+                    .minimumScaleFactor(0.8).layoutPriority(1)
+            } else {
+                Text(name(group)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+        }.font(AppTypography.caption.weight(.medium))
+    }
+    private func name(_ group:TokenUsageStore.QuotaGroup)->String {
+        let title=AgentProviderArtwork.title(group.provider)
+        if group.isBudget {return title+" · "+L("本机预算")}
+        return group.isStandard ? title:title+" · "+(group.first.poolName ?? group.pool)
+    }
+    private var helpText:String {
+        if content.groups.isEmpty {return L("管理额度")}
+        return content.groups.map {group in
+            ([name(group)]+group.rows.map{QuotaFormat.window($0)+" · "+QuotaFormat.reset($0,at:content.now)}).joined(separator:"\n")
+        }.joined(separator:"\n")
+    }
+    private func windows(_ group:TokenUsageStore.QuotaGroup,large:Bool)->some View {
+        ForEach(group.rows) {row in
+            if let remaining=row.remaining(at:content.now) {
+                let color=QuotaFormat.color(remaining)
+                let label=row.origin == .budget ? L(ElectricityPeriod(rawValue:row.window)?.currentTitle ?? "本机预算"):QuotaFormat.window(row,compact:true)
+                VStack(spacing:large ? 6:3) {
+                    HStack(alignment:.firstTextBaseline,spacing:3) {
+                        Text(label).font(.system(size:12)).foregroundColor(Palette.secondaryText).lineLimit(1).minimumScaleFactor(0.78)
+                        Spacer(minLength:0)
+                        Text(QuotaFormat.percent(remaining)).font(AppTypography.number(large ? 22:(layout.wide ? 19:16),weight:.semibold))
+                            .foregroundColor(color).fixedSize()
+                    }
+                    GeometryReader {geometry in
+                        Capsule().fill(color.opacity(0.12))
+                        Capsule().fill(color).frame(width:geometry.size.width*CGFloat(remaining/100))
+                    }.frame(height:large ? 6:4)
+                }.accessibilityElement(children:.combine)
+            }
+        }
     }
 }

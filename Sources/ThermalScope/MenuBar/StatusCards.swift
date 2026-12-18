@@ -61,6 +61,7 @@ enum StatusCardSource:Codable,Hashable,Identifiable {
     }
     func valueText(_ value:Double?)->String {
         guard let value else{return "—"}
+        if case .metric(.power)=self {return String(format:"%.1f",value)}
         if case .sensor(let ref)=self {
             switch ref.kind {
             case .power:return String(format:"%.2f",value)
@@ -78,8 +79,7 @@ enum StatusCardSource:Codable,Hashable,Identifiable {
 
 struct StatusPanelConfiguration:Codable,Equatable {
     static let limit=8
-    var cards:[StatusCardSource]=[.metric(.cpuTemperature),.metric(.cpuUsage),.metric(.fan),.metric(.memory)]
-    var showFanControls=true
+    var cards:[StatusCardSource]=[.metric(.cpuUsage),.metric(.cpuTemperature),.metric(.memory),.metric(.fan),.metric(.power)]
     var showProcesses=true
     var showTokenSummary:Bool?=nil
     static func decode(_ data:Data?)->Self {

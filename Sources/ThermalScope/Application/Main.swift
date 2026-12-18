@@ -207,18 +207,8 @@ import WidgetUI
             info(L("CPU 占用排行")+"  "+process.name+"  "+String(format:"%.1f%%",process.reading.cpu),MetricKind.cpuUsage.rawValue)
         }
         menu.addItem(.separator())
-        let modes=NSMenu(title:L("温度控制"))
-        modes.autoenablesItems=false
-        for mode in FanStrategy.presets {
-            let item=NSMenuItem(title:L(mode.title),action:#selector(selectMode(_:)),keyEquivalent:"")
-            item.target=self;item.representedObject=mode.rawValue;item.isEnabled = AppDistribution.hardwareControlAvailable && !model.busy && (mode == .system || ControlAvailability.fansAvailable(model.snapshot))
-            item.state=model.activeFanStrategy==mode ? .on:.off
-            modes.addItem(item)
-        }
-        let modeItem=NSMenuItem(title:model.busy ? L("温度控制 · 操作中…"):L("温度控制"),action:nil,keyEquivalent:"")
-        modeItem.submenu=modes;menu.addItem(modeItem)
+        info(L("温度控制")+"…","thermal")
         if AppDistribution.hardwareControlAvailable {
-        action(L("恢复系统自动风扇"),#selector(restoreFans))
         action(L("风扇故障排查")+"…",#selector(testFans),nil,!model.busy)
         if !ControlAvailability.isAppleSilicon {
         action(L("关闭睿频"),#selector(disableTurbo),nil,!model.busy)
@@ -244,8 +234,9 @@ import WidgetUI
     func navigateStatusDestination(_ value:String) {
         model.tab=0
         if value=="tokenSummary" {
-            let pinned=model.effectiveMenuComponents.first{$0.metric == .tokens}?.token
-            model.navigation.showTokens(period:pinned?.period ?? .day,provider:pinned?.provider ?? "all")
+            model.navigation.showTokens(period:.day)
+        } else if value=="tokenAllowance" {
+            model.showTokenAllowance()
         } else if let kind=MetricKind(rawValue:value) {
             model.navigation.showMetric(kind)
             if let sensor=kind.sensor {model.timeline.sensor=sensor}
@@ -256,16 +247,11 @@ import WidgetUI
     }
     func application(_ application:NSApplication,open urls:[URL]) {
         guard let url=urls.first,let route=WidgetRoute(url) else{return}
-        switch route {case .overview:navigateStatusDestination("metrics");case .thermal:navigateStatusDestination("thermal");case .metric(let kind):navigateStatusDestination(kind.rawValue)}
-    }
-    @objc func selectMode(_ sender:NSMenuItem) {
-        guard let value=sender.representedObject as? String,let mode=FanStrategy(rawValue:value) else{return}
-        model.applyFanStrategy(mode)
+        switch route {case .overview:navigateStatusDestination("metrics");case .thermal:navigateStatusDestination("thermal");case .metric(let kind):navigateStatusDestination(kind == .tokens ? "tokenSummary":(kind == .tokenQuota ? "tokenAllowance":kind.rawValue))}
     }
     @objc func testFans() {model.navigation.showFanTroubleshooting=true;navigateStatusDestination("thermal")}
     @objc func disableTurbo() { model.changeTurbo(disable:true) }
     @objc func enableTurbo() { model.changeTurbo(disable:false) }
-    @objc func restoreFans() { model.restoreAuto() }
     @objc func showPreferences() { model.tab=1;showWindow() }
     @objc func showIssue() { model.tab=0;model.navigation.page = .thermal;showWindow() }
     @objc func showWindow() {

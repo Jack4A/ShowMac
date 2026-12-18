@@ -117,7 +117,7 @@ struct LiveMetricSummary:View {
         let kind=reading.kind
         let title=reading.level > .normal ? MetricWarningBands.title(reading.level,kind:kind):"当前读数"
         if let value=reading.value {
-            StatisticHeadline(title:L(title),value:valueText(value,kind.sensor == nil ? "%.0f":"%.1f"),
+            StatisticHeadline(title:L(title),value:valueText(value,kind.sensor == nil && kind != .power ? "%.0f":"%.1f"),
                               unit:kind.unit.trimmingCharacters(in:.whitespaces),color:reading.level.readingColor())
         }
         RangeStatistics(values:values,format:reading.format,meanTitle:kind.sensor == nil ? "采样均值":"区间均温")

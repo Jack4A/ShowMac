@@ -423,16 +423,22 @@ import WidgetUI
                     throw ScopeError.message("Widget fixture must remain isolated")
                 }
                 let original=publisher.layouts
+                let defaults=WidgetPublisher.snapshot(reading,mode:model.coolingStatus,language:"en",model:model)
+                guard defaults.power==reading.systemWatts,defaults.tokens==nil,defaults.allowance==nil else{
+                    throw ScopeError.message("Default widget must include system watts without exposing Token statistics")
+                }
                 var custom=original
                 custom[.small]=WidgetLayout(metrics:[.battery],showsTrends:false,showsStatus:false)
-                custom[.medium]=WidgetLayout(metrics:[.memory,.download,.upload],showsStatus:false)
+                custom[.medium]=WidgetLayout(metrics:[.power,.tokens,.tokenQuota],showsStatus:false)
                 custom[.large]=WidgetLayout(metrics:[.cpuUsage,.memory,.fan,.download,.upload])
                 publisher.save(custom,model:model)
                 let widget=WidgetPublisher.snapshot(reading,mode:model.coolingStatus,language:"en",history:model.metricHistory,
-                                                    readings:model.readings,layouts:publisher.layouts)
+                                                    readings:model.readings,model:model,layouts:publisher.layouts)
                 guard widget.layouts==custom,widget.memory != nil,widget.download != nil,widget.battery != nil,
                       widget.upload != nil,widget.trends["download"]?.isEmpty==false,
-                      WidgetMetric.allCases.allSatisfy({MetricKind(rawValue:$0.rawValue) != nil}) else {
+                      widget.power==reading.systemWatts,widget.power != nil,widget.trends["power"]?.isEmpty==false,
+                      widget.tokens?.total==model.tokens.recordedUsage()?.counts.total,widget.allowance != nil,
+                      WidgetMetric.allCases.allSatisfy({$0 == .tokens || $0 == .tokenQuota || MetricKind(rawValue:$0.rawValue) != nil}) else {
                     throw ScopeError.message("Custom widget lost local readings, trends or destinations")
                 }
                 try checkWidgetPersistence(model,snapshot:widget,layouts:custom)
@@ -451,7 +457,10 @@ import WidgetUI
                 model.pinTokenMetric(.tokenQuota,provider:"codex")
                 let previousProcesses=model.statusPanel.showProcesses
                 model.statusPanel.showProcesses=false
-                let previewHeight:CGFloat=StatusCardLayout.chromeHeight+78+StatusCardLayout.height(count:model.statusPanel.cards.count)+94
+                guard let summary=TokenOverviewContent.status(model),summary.usage != nil,summary.groups.count==2 else {
+                    throw ScopeError.message("Missing usage or provider in status preview")
+                }
+                let previewHeight=StatusCardLayout.chromeHeight+StatusTokenSummary.height(summary)+10+StatusCardLayout.height(count:model.statusPanel.cards.count)
                 evidence[theme+"-popover"]=try render(StatusOverview(model:model,height:previewHeight,onNavigate:{_ in},onSettings:{},onActions:{},onResize:{_ in}),name:theme+"-popover",size:CGSize(width:390,height:previewHeight));count+=1
                 let originalCards=model.statusPanel.cards
                 model.statusPanel.cards += [.metric(.download),.metric(.upload)]
@@ -521,7 +530,6 @@ import WidgetUI
         model.tab=0;model.navigation.metric=nil;model.navigation.page = .metrics
         model.statusPanel=StatusPanelConfiguration()
         model.statusPanel.showProcesses=false
-        model.statusPanel.showFanControls=false
         let configured=model.statusPanel.cards
         func recommendations()->OverviewRecommendations {
             OverviewRecommendations(store:model.diagnostics,readings:model.readings,onAction:{_ in},onReview:{})
@@ -558,7 +566,7 @@ import WidgetUI
         guard occupied(electricitySummary()) else{throw ScopeError.message("Initial zero watts was hidden")}
         model.electricity.selectSource(.system)
         model.tokens.setPreview([])
-        guard StatusTokenContent(model:model)?.usage==nil,StatusTokenContent(model:model)?.allowance != nil,
+        guard TokenOverviewContent.status(model)?.usage==nil,TokenOverviewContent.status(model)?.groups.isEmpty==false,
               occupied(TokenOverviewCard(model:model)) else{throw ScopeError.message("Allowance-only overview was hidden")}
         model.tokens.setPreviewQuotas([])
         // The initial CPU load may still be pending, and a GPU sensor must
@@ -582,7 +590,7 @@ import WidgetUI
         let height=100+StatusCardLayout.height(count:2)
         let popup=StatusOverview(model:model,height:height,onNavigate:{_ in},onSettings:{},onActions:{},onResize:{_ in})
         guard popup.visibleCards == [.metric(.cpuUsage),.metric(.memory)],model.statusPanel.cards==configured,
-              StatusTokenContent(model:model)==nil,!occupied(TokenOverviewCard(model:model)),!occupied(AgentQuotaPanel(model:model)),
+              TokenOverviewContent.status(model)==nil,!occupied(TokenOverviewCard(model:model)),!occupied(AgentQuotaPanel(model:model)),
               !occupied(NetworkOverview(readings:model.readings,history:model.metricHistory,onOpen:{_ in})),
               !occupied(ThermalOverview(model:model,readings:model.readings,onOpen:{_ in})),
               !occupied(MonitorThermalControls(model:model,readings:model.readings,expanded:.constant(false))),
@@ -748,7 +756,7 @@ import WidgetUI
             // number, title and thermometer. A bare label on the canvas fails.
             if ["-metrics-compact","-metrics-sparse","-metrics-gpu-only"].contains(where:name.hasSuffix) {
                 let x=(size.width+sidebar.bounds.width)/2
-                let y:CGFloat=124
+                let y:CGFloat=name.hasSuffix("-metrics-compact") ? 269:124
                 guard let surface=color(CGPoint(x:x,y:host.isFlipped ? y:size.height-y)),
                       zip(surface,expectedTop).contains(where:{abs($0-$1)>5}) else {
                     throw ScopeError.message("CPU temperature card lost its surface: "+name)

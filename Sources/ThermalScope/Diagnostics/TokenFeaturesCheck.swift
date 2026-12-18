@@ -34,6 +34,22 @@ import ThermalCore
                 TokenUsageEvent(id:"other",provider:.claude,date:range.start,model:"two",counts:TokenCounts(unclassified:15)),
                 TokenUsageEvent(id:"before",provider:.codex,date:range.start.addingTimeInterval(-1),model:"earlier",counts:TokenCounts(output:30))]
             try verifyDashboard(model.navigation)
+            let yesterday=Calendar.current.date(byAdding:.day,value:-1,to:range.start)!
+            let cutoff=Calendar.current.date(bySettingHour:12,minute:0,second:0,of:range.start)!
+            let priorCutoff=Calendar.current.date(byAdding:.day,value:-1,to:cutoff)!
+            model.tokens.setPreview([
+                TokenUsageEvent(id:"early",provider:.codex,date:yesterday,model:"a",counts:TokenCounts(input:40)),
+                TokenUsageEvent(id:"second",provider:.claude,date:yesterday,model:"b",counts:TokenCounts(output:10)),
+                TokenUsageEvent(id:"late",provider:.codex,date:priorCutoff,model:"a",counts:TokenCounts(output:80))
+            ])
+            let beforeNoon=model.tokens.comparison(for:range,period:.day,provider:nil,at:cutoff)
+            guard beforeNoon?.previous==50,beforeNoon?.change(from:75)==0.5,
+                  model.tokens.comparison(for:range,period:.day,provider:.codex,at:cutoff)?.previous==40,
+                  model.tokens.comparison(for:range,period:.day,provider:.cursor,at:cutoff)==nil,
+                  model.tokens.comparison(for:range,period:.day,provider:nil,at:range.end)?.previous==130,
+                  TokenComparison(previous:0,period:.day,partial:false).change(from:80)==nil else{
+                throw ScopeError.message("Prior-period comparisons must match elapsed time and tool without inventing a baseline")
+            }
             model.navigation.go(.quota)
             guard model.navigation.page == .tokens,model.navigation.section == .quota else{throw ScopeError.message("Quota shortcut")}
             model.navigation.showTokens(period:.day)
@@ -45,9 +61,25 @@ import ThermalCore
             let overview=model.tokens.overviewQuotas(preferred:nil,at:now)
             guard model.tokens.unavailableTitle()==nil,overview.map(\.minutes)==[300,10080],
                   overview.map({$0.remaining(at:now)})==[68,42] else{throw ScopeError.message("Dashboard allowance periods or values")}
+            let menu=model.menuComposition
+            model.menuComposition=[MenuBarComponent(metric:.cpu,style:.iconValue)]
+            model.pinTokenMetric(.tokens,provider:"codex",period:.month)
+            model.pinTokenMetric(.tokenQuota,provider:"claude")
+            let secondary=AgentQuotaWindow(provider:.claude,window:"primary",minutes:300,usedPercent:100,resetsAt:now.addingTimeInterval(300),observedAt:now)
+            model.tokens.setPreviewQuotas(overview+[secondary])
+            guard let home=TokenOverviewContent(model:model,at:now),let status=TokenOverviewContent.status(model,at:now),
+                  home.usage?.counts.total==65,status.usage?.counts==home.usage?.counts,
+                  home.groups.map({$0.provider})==[.claude,.codex],status.groups.map({$0.rows})==[[secondary],overview],
+                  status.groups.first?.first.remaining(at:now)==0 else{throw ScopeError.message("Home and status must agree on today's usage, pinned priority and exhausted quotas")}
+            model.statusPanel.showTokenSummary=false
+            guard TokenOverviewContent.status(model,at:now)==nil,TokenOverviewContent(model:model,at:now) != nil else{throw ScopeError.message("Hiding the popover summary hid the dashboard")}
+            model.statusPanel.showTokenSummary=nil
+            model.menuComposition=menu
+            model.showTokenAllowance()
+            guard model.navigation.section == .quota,model.navigation.tokenProvider=="all" else{throw ScopeError.message("Live allowance did not open its detail")}
             model.tokens.enabled=false
             guard model.tokens.unavailableTitle()=="Token 统计已暂停",model.tokens.overviewQuotas(preferred:nil).isEmpty,
-                  model.tokens.recordedUsage(at:now)==nil,StatusTokenContent(model:model,at:now)==nil,
+                  model.tokens.recordedUsage(at:now)==nil,TokenOverviewContent.status(model,at:now)==nil,
                   model.tokenMenuReading(metric:.tokenQuota).number==nil else{throw ScopeError.message("Paused statistics leaked the previous allowance")}
             model.tokens.enabled=true
             let scoped=model.tokens.report(in:range)
@@ -87,6 +119,10 @@ import ThermalCore
             guard model.tokenMenuReading(metric:.tokenQuota,configuration:TokenMenuConfiguration(provider:"codex",quotaID:"codex:missing:primary")).number==nil else{throw ScopeError.message("Missing explicit quota silently fell back to another pool")}
             model.tokens.setPreviewQuotas([AgentQuotaWindow(provider:.codex,pool:"codex",window:"primary",minutes:300,usedPercent:42,resetsAt:now.addingTimeInterval(-1),observedAt:now.addingTimeInterval(-2))])
             guard model.tokenMenuReading(metric:.tokenQuota).number==nil else{throw ScopeError.message("Expired quota shown as fresh")}
+            model.showTokenAllowance()
+            guard model.navigation.section==nil,model.navigation.showQuotaSettings,
+                  TokenOverviewContent.status(model,at:now)?.groups.isEmpty==true else{throw ScopeError.message("Expired allowance did not offer settings")}
+            model.navigation.showQuotaSettings=false
             let everyAgent=TokenProvider.allCases.map{AgentQuotaWindow(provider:$0,window:"primary",minutes:300,
                 usedPercent:23,resetsAt:now.addingTimeInterval(900),observedAt:now,origin:.report)}
             model.tokens.setPreviewQuotas(everyAgent)

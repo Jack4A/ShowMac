@@ -19,7 +19,7 @@ import ThermalCore
     var onChange:(()->Void)?
     @Published private(set) var hasScanned=false
     @Published private(set) var isScanning=false
-    @Published var enabled:Bool {didSet{guard persistent else{return};defaults.set(enabled,forKey:"tokenUsageEnabled");generation+=1;if enabled {refresh()}}}
+    @Published var enabled:Bool {didSet{guard persistent else{return};defaults.set(enabled,forKey:"tokenUsageEnabled");generation+=1;if enabled {refresh()}else{onChange?()}}}
     private let defaults:UserDefaults
     private let persistent:Bool
     private let queue=DispatchQueue(label:"local.showmac.token-usage",qos:.utility)
@@ -68,6 +68,11 @@ import ThermalCore
     func report(in range:DateInterval,provider:TokenProvider?=nil,period:ElectricityPeriod = .day)->TokenUsageReport {
         let query=Query(start:range.start,end:range.end,provider:provider,period:period)
         if let report=reports[query] {return report}
+        let window=events(in:range)
+        let result=TokenUsageReport(events:window,in:range,provider:provider,intervals:period.chartIntervals(containing:range.start))
+        if reports.count>=8 {reports.removeAll(keepingCapacity:true)};reports[query]=result;return result
+    }
+    private func events(in range:DateInterval)->ArraySlice<TokenUsageEvent> {
         // The engine sorts events by date. Only visit the requested half-open window on a cache miss.
         let events=snapshot.events
         func lowerBound(_ date:Date)->Int {
@@ -78,9 +83,25 @@ import ThermalCore
             }
             return low
         }
-        let window=events[lowerBound(range.start)..<lowerBound(range.end)]
-        let result=TokenUsageReport(events:window,in:range,provider:provider,intervals:period.chartIntervals(containing:range.start))
-        if reports.count>=8 {reports.removeAll(keepingCapacity:true)};reports[query]=result;return result
+        return events[lowerBound(range.start)..<lowerBound(range.end)]
+    }
+    /// Match local wall time in the prior calendar period. Completed periods use the entire prior period.
+    func comparison(for range:DateInterval,period:ElectricityPeriod,provider:TokenProvider?,at now:Date=Date(),
+                    calendar:Calendar = .current)->TokenComparison? {
+        guard enabled,hasScanned,now>=range.start,
+              let start=calendar.date(byAdding:period.component,value:-1,to:range.start) else{return nil}
+        let current=now<range.end
+        let cutoff=current ? calendar.date(byAdding:period.component,value:-1,to:now) ?? start:range.start
+        guard cutoff>start else{return nil}
+        let end=min(range.start,cutoff)
+        let lastDay=calendar.startOfDay(for:end)
+        var total=activity.total(from:start,until:lastDay,provider:provider)
+        let partial=DateInterval(start:lastDay,end:end)
+        for event in events(in:partial) where provider==nil || provider==event.provider {
+            total=(total ?? 0)+event.counts.total
+        }
+        guard let total else{return nil}
+        return TokenComparison(previous:total,period:period,partial:current)
     }
     /// A valid zero-token event is different from an empty reporting period.
     func recordedUsage(_ configuration:TokenMenuConfiguration=TokenMenuConfiguration(),at now:Date=Date())->TokenUsageReport? {
@@ -197,4 +218,23 @@ import ThermalCore
     }
     func setPreviewQuotas(_ rows:[AgentQuotaWindow]) {guard !persistent else{return};quotas=rows}
     func shutdown(){stopped=true;timer?.cancel();timer=nil}
+}
+
+struct TokenComparison {
+    let previous:Int64
+    let period:ElectricityPeriod
+    let partial:Bool
+
+    var title:String {
+        switch period {
+        case .day:return partial ? "昨日同期":"前一天"
+        case .week:return partial ? "上周同期":"前一周"
+        case .month:return partial ? "上月同期":"前一月"
+        case .year:return partial ? "去年同期":"前一年"
+        }
+    }
+    func change(from current:Int64)->Double? {
+        guard previous>0 else{return nil}
+        return (Double(current)-Double(previous))/Double(previous)
+    }
 }

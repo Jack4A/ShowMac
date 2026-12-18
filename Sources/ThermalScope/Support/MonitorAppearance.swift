@@ -13,7 +13,7 @@ enum MonitorAppearance {
     static func color(_ kind:MetricKind)->Color {
         switch kind {
         case .cpuTemperature,.gpuTemperature,.storageTemperature,.fan,.download:return Palette.cool
-        case .battery:return energy
+        case .battery,.power:return energy
         case .cpuUsage,.upload:return accent
         case .memory:return Palette.teal
         }
@@ -28,6 +28,7 @@ enum MonitorAppearance {
 
     static func symbol(_ kind:MetricKind)->String {
         switch kind {
+        case .power:return "bolt.fill"
         case .cpuTemperature:return "thermometer.medium"
         case .gpuTemperature:return graphicsSymbol
         case .storageTemperature:return "internaldrive"

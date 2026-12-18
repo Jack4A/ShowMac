@@ -23,25 +23,23 @@ struct StatusOverview:View {
     var visibleCards:[StatusCardSource] {
         model.statusPanel.cards.filter{$0.value(readings) != nil}
     }
-    private var showFans:Bool {
-        model.statusPanel.showFanControls && (ControlAvailability.fansAvailable(readings.snapshot)
-            || model.coolingToken != nil || model.fanStopTimer != nil || model.fanAutomation.enabled
-            || model.systemFanHeatWarning || control.status?.protectionActive==true)
+    private var thermalWarning:String? {
+        if control.status?.protectionActive==true {return L("高温保护中")}
+        return model.systemFanHeatWarning ? L("温度较高，系统风扇仍接近最低转速"):nil
     }
-    private func panelHeight(cardCount:Int,hasTokens:Bool,hasFans:Bool)->CGFloat {
+    private func panelHeight(cardCount:Int,summary:TokenOverviewContent?)->CGFloat {
         if editing {return height}
-        let fanHeight:CGFloat=hasFans ? 94+(model.systemFanHeatWarning || control.status?.protectionActive==true ? 30:0):0
-        let tokenHeight:CGFloat=hasTokens ? 78:0
+        let warningHeight:CGFloat=thermalWarning==nil ? 0:42
+        let tokenHeight:CGFloat=summary.map{StatusTokenSummary.height($0)+10} ?? 0
         let rows=model.statusPanel.showProcesses ? StatusCPUContributor.visibleRows(processes).count:0
         let processHeight:CGFloat=rows>0 ? 28+CGFloat(rows)*24:0
-        let contents:CGFloat=StatusCardLayout.chromeHeight+tokenHeight+StatusCardLayout.height(count:cardCount)+fanHeight+processHeight+(model.messageIsError ? 48:0)
+        let contents:CGFloat=StatusCardLayout.chromeHeight+tokenHeight+StatusCardLayout.height(count:cardCount)+warningHeight+processHeight+(model.messageIsError ? 48:0)
         return min(height,contents)
     }
     var body:some View {
         let cards=visibleCards
-        let summary=StatusTokenContent(model:model)
-        let fans=showFans
-        let panelHeight=panelHeight(cardCount:cards.count,hasTokens:summary != nil,hasFans:fans)
+        let summary=TokenOverviewContent.status(model)
+        let panelHeight=panelHeight(cardCount:cards.count,summary:summary)
         VStack(spacing:0) {
             header(hasCards:!cards.isEmpty).padding(.bottom,10)
             if editing {
@@ -50,9 +48,15 @@ struct StatusOverview:View {
                 ScrollView(showsIndicators:false) {
                     VStack(spacing:10) {
                         if let summary {
-                            StatusTokenSummary(content:summary,onOpen:{onNavigate("tokenSummary")})
+                            StatusTokenSummary(content:summary,drag:drag,onNavigate:onNavigate)
                                 .opacity(drag.sourceID==StatusCardDragController.tokenSummary ? 0.45:1)
-                                .appOverlay {StatusCardDragSurface(controller:drag,id:StatusCardDragController.tokenSummary,title:L("Token 用量与余量"),onOpen:{onNavigate("tokenSummary")})}
+                        }
+                        if let warning=thermalWarning {
+                            Button {onNavigate("thermal")} label:{
+                                Label(warning,systemImage:AppSymbols.resolve("exclamationmark.triangle"))
+                                    .font(AppTypography.caption).foregroundColor(Palette.warmReading)
+                                    .frame(maxWidth:.infinity,minHeight:32,alignment:.leading).contentShape(Rectangle())
+                            }.buttonStyle(.plain)
                         }
                         if !cards.isEmpty {
                             LazyVStack(spacing:StatusCardLayout.spacing) {
@@ -67,9 +71,6 @@ struct StatusOverview:View {
                                     }
                                 }
                             }.padding(.top,2).padding(.horizontal,1)
-                        }
-                        if fans {
-                            StatusFanControl(model:model,onManage:{model.navigation.showFanSceneManager=true;onNavigate("thermal")})
                         }
                         if model.statusPanel.showProcesses {StatusCPUContributor(observer:model.processes,onOpen:{onNavigate(MetricKind.cpuUsage.rawValue)})}
                         if model.messageIsError {
@@ -137,6 +138,9 @@ struct StatusOverview:View {
             Spacer(minLength:4)
             AppUpdateBadge(updates:model.updates)
             freshness
+            Button {onNavigate("thermal")} label:{Image(systemName:AppSymbols.resolve("fanblades"))}
+                .help(L("打开主窗口")+" · "+L("温度控制")).accessibilityLabel(L("温度控制"))
+                .accessibilityIdentifier("openThermalControls")
             ClamshellStatusButton(mode:model.clamshell,busy:model.busy)
             if !editing {
                 Button {editing=true} label:{Image(systemName:AppSymbols.resolve("square.and.pencil"))}

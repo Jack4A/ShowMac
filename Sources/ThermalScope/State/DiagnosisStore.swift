@@ -70,8 +70,9 @@ struct UsageSelection {
 }
 @MainActor final class DiagnosticNavigation:ObservableObject {
     @Published var energySelection=UsageSelection()
-    @Published var tokenSelection=UsageSelection(period:.month)
+    @Published var tokenSelection=UsageSelection(period:.day)
     @Published var showTokenSources=false
+    @Published var showQuotaSettings=false
     @Published var tokenProvider="all"
     func showTokens(period:ElectricityPeriod,provider:String="all") {
         tokenSelection=UsageSelection(period:period)

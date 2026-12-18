@@ -48,7 +48,7 @@ struct TimelineEvent: Identifiable {
     var isFanControlPreview:Bool {fanPreview != nil}
     @Published var authorizationReady=false
     private var lastHelperPoll=Date.distantPast
-    @Published var menuItems:[MenuMetric]=(UserDefaults.standard.stringArray(forKey:"menuItems") ?? ["temperature","cpu"]).compactMap(MenuMetric.init(rawValue:)) {
+    @Published var menuItems:[MenuMetric]=(UserDefaults.standard.stringArray(forKey:"menuItems") ?? ["temperature","cpu","power"]).compactMap(MenuMetric.init(rawValue:)) {
         didSet { persistMenuSetting(menuItems.map(\.rawValue),forKey:"menuItems");updateMenu() }
     }
     @Published var menuStyle=UserDefaults.standard.string(forKey:"menuStyle") ?? "custom" {
@@ -234,7 +234,11 @@ struct TimelineEvent: Identifiable {
     private var observers:[NSObjectProtocol]=[]
 
     init() {
-        tokens.onChange={ [weak self] in self?.updateMenu() }
+        tokens.onChange={ [weak self] in
+            guard let self else{return}
+            self.updateMenu()
+            self.widgetPublisher.tokensChanged(self)
+        }
         optimization.perform={ [weak self] request,completion in
             self?.control(request,completion:completion)
         }
@@ -317,7 +321,7 @@ struct TimelineEvent: Identifiable {
         metricHistory.record(sample,telemetry:telemetry,network:network,publish:visualUpdatesEnabled)
         sensorHistory.record(sample,menuSensors:retainedSensorReferences,publish:visualUpdatesEnabled)
         if !isFanControlPreview {electricity.record(sample,telemetry:telemetry,publish:visualUpdatesEnabled)}
-        widgetPublisher.record(sample,mode:coolingStatus,language:AppLocalization.shared.resolvedLanguage,history:metricHistory,readings:readings)
+        widgetPublisher.record(sample,mode:coolingStatus,language:AppLocalization.shared.resolvedLanguage,history:metricHistory,readings:readings,model:self)
         optimization.record(sample,telemetry:telemetry)
         clamshell.refresh()
         diagnostics.receive(sample,telemetry:telemetry,processes:processes,power:optimization)

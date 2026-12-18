@@ -43,7 +43,7 @@ struct MetricDetailView:View {
     private var fans:[FanReading] {readings.snapshot?.fans.filter{$0.rpm != nil} ?? []}
     private var hasFacts:Bool {
         switch kind {
-        case .cpuUsage,.download,.upload:return false
+        case .cpuUsage,.download,.upload,.power:return false
         case .memory:return memoryText != nil || readings.snapshot?.memoryPressure != nil
         case .battery:return readings.snapshot?.acPower != nil || readings.snapshot?.temperature(.battery) != nil || readings.telemetry?.cycles != nil
         case .fan:return !fans.isEmpty

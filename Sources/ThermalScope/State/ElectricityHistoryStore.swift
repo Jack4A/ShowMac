@@ -65,10 +65,9 @@ import ThermalCore
     }
     func record(_ sample:Snapshot,telemetry:SystemTelemetry?,publish:Bool=true) {
         guard !suspended else{return}
-        for (source,key) in [(ElectricitySource.system,"PSTR"),(.dcInput,"PDTR")] {
-            let value=sample.additionalSensors?.first{$0.key==key && $0.kind == .power}?.value
-            recordPower(value,source:source,at:sample.date,publish:false)
-        }
+        recordPower(sample.systemWatts,source:.system,at:sample.date,publish:false)
+        let input=sample.additionalSensors?.first{$0.key=="PDTR" && $0.kind == .power}?.value
+        recordPower(input,source:.dcInput,at:sample.date,publish:false)
         if sample.acPower==false,let telemetry,abs(sample.date.timeIntervalSince(telemetry.date))<=35,
            telemetry.charging != true,let value=telemetry.batteryWatts,value<=0 {
             recordPower(-value,source:.battery,at:telemetry.date,publish:false)

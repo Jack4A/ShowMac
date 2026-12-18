@@ -14,6 +14,7 @@ struct WidgetSettings:View {
     @ObservedObject private var model:AppModel
     @ObservedObject private var publisher:WidgetPublisher
     @ObservedObject private var readings:LiveReadings
+    @ObservedObject private var tokens:TokenUsageStore
     @State private var size:WidgetCardSize = .medium
     @State private var adding=false
     @State private var editing:WidgetCardSize?
@@ -21,12 +22,12 @@ struct WidgetSettings:View {
     let showsGuide:Bool
 
     init(model:AppModel,width:CGFloat,showsGuide:Bool) {
-        self.model=model;publisher=model.widgetPublisher;readings=model.readings
+        self.model=model;publisher=model.widgetPublisher;readings=model.readings;tokens=model.tokens
         self.width=width;self.showsGuide=showsGuide
     }
     private var snapshot:WidgetSnapshot? {
         readings.snapshot.map{WidgetPublisher.snapshot($0,mode:model.coolingStatus,
-            language:AppLocalization.shared.resolvedLanguage,history:model.metricHistory,readings:readings,layouts:publisher.layouts)}
+            language:AppLocalization.shared.resolvedLanguage,history:model.metricHistory,readings:readings,model:model,layouts:publisher.layouts)}
     }
     private var sizes:[AppChoice<WidgetCardSize>] {
         WidgetCardSize.allCases.map{AppChoice($0,$0.previewTitle)}
@@ -167,12 +168,13 @@ private struct WidgetCardPreview:View {
 struct WidgetLayoutEditor:View {
     let model:AppModel
     @ObservedObject private var readings:LiveReadings
+    @ObservedObject private var tokens:TokenUsageStore
     @State private var size:WidgetCardSize
     @State private var draft:WidgetLayouts
     let onClose:(WidgetCardSize?)->Void
 
     init(model:AppModel,size:WidgetCardSize,onClose:@escaping(WidgetCardSize?)->Void) {
-        self.model=model;readings=model.readings
+        self.model=model;readings=model.readings;tokens=model.tokens
         _size=State(initialValue:size)
         _draft=State(initialValue:model.widgetPublisher.layouts)
         self.onClose=onClose
@@ -182,7 +184,7 @@ struct WidgetLayoutEditor:View {
     private var metrics:[WidgetMetric] {draft[size].metrics}
     private var sample:WidgetSnapshot? {
         readings.snapshot.map{WidgetPublisher.snapshot($0,mode:model.coolingStatus,
-            language:AppLocalization.shared.resolvedLanguage,history:model.metricHistory,readings:readings,layouts:draft)}
+            language:AppLocalization.shared.resolvedLanguage,history:model.metricHistory,readings:readings,model:model,layouts:draft)}
     }
     var body:some View {
         VStack(spacing:18) {
@@ -261,7 +263,12 @@ struct WidgetLayoutEditor:View {
 
     private func metricPicker(_ current:WidgetMetric?)->some View {
         let choices=WidgetMetric.allCases.filter{$0==current || !metrics.contains($0)}.map {kind in
-            let missing=MetricKind(rawValue:kind.rawValue).flatMap{readings.value($0)}==nil
+            let missing:Bool
+            switch kind {
+            case .tokens:missing=tokens.recordedUsage()==nil
+            case .tokenQuota:missing = !tokens.quotaGroups().contains{!$0.isBudget}
+            default:missing=MetricKind(rawValue:kind.rawValue).flatMap{readings.value($0)}==nil
+            }
             let name=L(kind.title)+(missing ? " · "+L("暂无读数"):"")
             return AppChoice<WidgetMetric?>(kind,name,symbol:kind.symbol)
         }

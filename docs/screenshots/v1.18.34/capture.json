@@ -8,11 +8,11 @@
   "images": {
     "en/overview-dark.png": {
       "fixture": "dark-metrics",
-      "sha256": "9daf640550e26c9e66b8847abef5d37ec0e1afc06ec57fe2702dd62298eea350"
+      "sha256": "8dc1e2059edf2135f01501e0c19e37f8ab708ef014fab4e80abc3234c0e4bab5"
     },
     "en/overview-light.png": {
       "fixture": "light-metrics",
-      "sha256": "5b89234d575083632b6a83608e3a17da1fb3498dda3ec74beb63fbcaeaee7082"
+      "sha256": "994fcbb239084e2d1404e561af5df30c1b435dd8d0db75ed6ac40e24b042b082"
     },
     "en/thermal-control-dark.png": {
       "fixture": "dark-thermal",
@@ -52,15 +52,15 @@
     },
     "en/status-panel-dark.png": {
       "fixture": "dark-popover",
-      "sha256": "74a66b7c4ca3ca2ce17d9c36c24b92a959bce1ee6641741666840c47cb31918a"
+      "sha256": "0f600e2b7895d2e3a878ce66fb3b990a3d20d1e0086d1a5555d5e7de5e7bb2ce"
     },
     "en/status-panel-light.png": {
       "fixture": "light-popover",
-      "sha256": "8d0344a6840a94bfc8243d3a131eb708044b2f3de047a704d560d2e1b0a80347"
+      "sha256": "b775eeaffe532e0015e9e2a2a9478b21d1354c0f1fc45dfbe3f6a62d781170b0"
     },
     "en/status-drag-light.png": {
       "fixture": "light-card-drag-popover",
-      "sha256": "f8a4c04d9c9d8963a666dae5b3fa2b7ed4260bbd6f4a6386bebd2f25a951457d"
+      "sha256": "84bbaa1e7ec98d432742fb93b05c4b7be29eb1ea0f499cc5b5aa40d14566ff8c"
     },
     "en/scene-manager.png": {
       "fixture": "light-scene-manager-popover",
@@ -76,11 +76,11 @@
     },
     "en/token-usage-dark.png": {
       "fixture": "dark-tokens-detail",
-      "sha256": "35925e2fa5186c97eff5eaa77cbe3af07c306c3b6ec48699c44d7daf49d361c7"
+      "sha256": "0548d129b4decbd0dbcac28c877838745f2622b4e7f1be83e51328078da20e8e"
     },
     "en/token-usage-light.png": {
       "fixture": "light-tokens-detail",
-      "sha256": "2427c3a5cfc10b3521219e0e0235cc2f27888ca39f59106a391d2f2730cccffa"
+      "sha256": "68e29981dbe8052fb08bf810894e6b3da4a4d8762534f7d8acea7e3db3379282"
     },
     "en/cpu-history.png": {
       "fixture": "light-metric",
@@ -148,7 +148,7 @@
     },
     "en/display-dark.png": {
       "fixture": "dark-display-custom",
-      "sha256": "fb9dbe4f6ec38b49b1deed8a9194c8e03954859daa844a0887e6b7b0d91f3ab2"
+      "sha256": "51af68b01f74d7fd0905bb29a132b9faaf20e8457c7e96d3080639440e48e6f6"
     },
     "en/device-dark.png": {
       "fixture": "dark-device-0",
@@ -156,27 +156,27 @@
     },
     "en/display-light.png": {
       "fixture": "light-display-custom",
-      "sha256": "de58b7ea1f02b0ace9e0d834cd8ddafa1d07dd4740337c0d3913bdbfe7d69412"
+      "sha256": "40804dcc89f70ffe63f431dbfca16a77a62dbe2a472184ad2a3216ca2a7eb928"
     },
     "en/device-light.png": {
       "fixture": "light-device-0",
       "sha256": "7a6762bd141ba42c972fd86c8e3018f9e01440ca5a9b56c313566dc17faf527c"
     },
     "en/widget-editor-dark.png": {
-      "fixture": "dark-widget-large-popover",
-      "sha256": "ebc774da1a40f5d68b9593101565c224347b8d86c28628bf67700a010c651718"
+      "fixture": "dark-widget-medium-popover",
+      "sha256": "2371c390ced1c53982cb002e232f39fa81a03410be3e9daf86fe9f346a8980c9"
     },
     "en/widget-editor-light.png": {
-      "fixture": "light-widget-large-popover",
-      "sha256": "8f49fc75c2006dda0bbe261054dad383ff783cd209b4d9d7eb70ac055ce25454"
+      "fixture": "light-widget-medium-popover",
+      "sha256": "138b71759117c9e55fa12180efd5852bb921fd79e2441cccac73b94685912f70"
     },
     "zh/overview-dark.png": {
       "fixture": "dark-metrics",
-      "sha256": "94b6a38741fd46789c2e478fb6b15b8df11f30a59093951f59c8244750083f6f"
+      "sha256": "204e48be8f6c6db4f5bd3da8d9beb0649c865be31650bfa6bddbc8af444e01d1"
     },
     "zh/overview-light.png": {
       "fixture": "light-metrics",
-      "sha256": "953fa27930672207883a93a064cef5fea9df034b06859c757164fb92f3911473"
+      "sha256": "2420feb9d4ca3a160fcc5e38b51060e0e08b13e29f36cc3d251a20421a127eda"
     },
     "zh/thermal-control-dark.png": {
       "fixture": "dark-thermal",
@@ -216,15 +216,15 @@
     },
     "zh/status-panel-dark.png": {
       "fixture": "dark-popover",
-      "sha256": "6f25d9bbc57bb62972d9ca25804e23c71ab771f5b7abd06c349efc6efc9da3bd"
+      "sha256": "49443e3b1764d4ff1598b09ee0a4d1b1aaea76b1a99a447c6ac2cf9171e8abb6"
     },
     "zh/status-panel-light.png": {
       "fixture": "light-popover",
-      "sha256": "39277b26bbc40cee300c312b144ac009edd738953a61cda738ee1e167cd19601"
+      "sha256": "c9f36fe163582ccafaf009bc4e13790bb482471b9e210d78f26dac7d04ae202c"
     },
     "zh/status-drag-light.png": {
       "fixture": "light-card-drag-popover",
-      "sha256": "12adfac4564cb277c54704ea0713afeb6bcc7c699834a571d3ad9913ffd32716"
+      "sha256": "0e235a623fc485e7620e8fb54848a3660c5f95c836370c0ad3f499de333b5854"
     },
     "zh/scene-manager.png": {
       "fixture": "light-scene-manager-popover",
@@ -240,11 +240,11 @@
     },
     "zh/token-usage-dark.png": {
       "fixture": "dark-tokens-detail",
-      "sha256": "cab9a3efe6ac47cca88231fb73faec1b36c133eb8fa5f03fcb509be0d9538294"
+      "sha256": "ee885528da781a5c230547a72c2b64d6bce980f0b3b7f75ac99ab12784819a5b"
     },
     "zh/token-usage-light.png": {
       "fixture": "light-tokens-detail",
-      "sha256": "9aef36fc1ee3c24b8913a155c5806f92ae3f372e9431f3c155360c440cfbe6ae"
+      "sha256": "57c87a9f698342228f39d3584a9fd83eccc8fa3a29b717744bb9093cdc82bcac"
     },
     "zh/cpu-history.png": {
       "fixture": "light-metric",
@@ -312,7 +312,7 @@
     },
     "zh/display-dark.png": {
       "fixture": "dark-display-custom",
-      "sha256": "a6c70e001c0828a643cbbd632e9d7cd147b9a33c640fb034f5b048f4adf791c7"
+      "sha256": "ba8c6a53eac89a701911fd12e334efd93c5f9d92745601a2449c79762d3ad013"
     },
     "zh/device-dark.png": {
       "fixture": "dark-device-0",
@@ -320,19 +320,19 @@
     },
     "zh/display-light.png": {
       "fixture": "light-display-custom",
-      "sha256": "044a39fa1666a584864c72a5bb0391aee873e9bb522c8e5da5d66f2eb54c7bd4"
+      "sha256": "e355b127934e079094fefcd364699769acf4df96cfde7ab364b038c2ac9ec5ca"
     },
     "zh/device-light.png": {
       "fixture": "light-device-0",
       "sha256": "8333988ed92454d874fabb8864ccd479a4761176467f1bd11c6404a244549f0b"
     },
     "zh/widget-editor-dark.png": {
-      "fixture": "dark-widget-large-popover",
-      "sha256": "da4f9eba0ccdc53dffbeb72c09627972f9cd6fb4d6dafe38b0a2a94e7d714d69"
+      "fixture": "dark-widget-medium-popover",
+      "sha256": "794519ac759ea2d0139a22bbd9ec6c17798618a2418fe705c4c538be02eb6bb0"
     },
     "zh/widget-editor-light.png": {
-      "fixture": "light-widget-large-popover",
-      "sha256": "c3473d192ba4d0e858643c0188ef3e2d95dbb9199706baf58bf38052602ee24b"
+      "fixture": "light-widget-medium-popover",
+      "sha256": "a75abcc5c90a4b3a388393e1bc647d6890daaf391512143076aff8afcd62f1ea"
     }
   }
 }

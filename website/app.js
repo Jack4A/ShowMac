@@ -62,7 +62,7 @@
       const name=img.dataset.productImage;
       img.src=screenshot(name);
       const descriptions={
-        'status-panel':['ShowMac menu bar panel with live cards and fan controls','ShowMac 状态栏弹窗、指标卡片和风扇控制'],
+        'status-panel':['ShowMac menu bar panel with token usage, quota and real-time power','ShowMac 状态栏弹窗、Token 用量、剩余额度和实时功率'],
         'care-selection':['Cleanup with one item selected and the Review button enabled','垃圾清理已勾选一项，右下角可点检查所选'],
         'space-start':['Storage scan locations and file comparison shortcuts','空间透视的扫描位置和文件比对入口']
       };
@@ -110,7 +110,7 @@
     }
     preview.addEventListener('click',()=>enlarge(shot.src,shot.alt));
     document.querySelector('#zoom-widget-editor')?.addEventListener('click',()=>{
-      enlarge(screenshot('widget-editor'),language==='zh'?'ShowMac 大号小组件编辑器，包含五项指标、排序和趋势图选项':'ShowMac large widget editor with five metrics, order controls and trend options');
+      enlarge(screenshot('widget-editor'),language==='zh'?'ShowMac 小组件编辑器，展示实时功率、今日 Token 和剩余额度':'ShowMac widget editor showing current power, today’s tokens and remaining quota');
     });
     close.addEventListener('click',()=>dialog.close());
     dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});

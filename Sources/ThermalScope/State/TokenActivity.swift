@@ -37,6 +37,15 @@ struct TokenActivity {
     private func dailyTotals(for provider:TokenProvider?)->[Date:Int64] {
         provider.map{byProvider[$0] ?? [:]} ?? totals
     }
+    /// Reuse indexed daily totals for complete days in a comparison.
+    func total(from start:Date,until end:Date,provider:TokenProvider?)->Int64? {
+        guard start<end else{return nil}
+        var sum:Int64?
+        for (date,count) in dailyTotals(for:provider) where date>=start && date<end {
+            sum=(sum ?? 0)+count
+        }
+        return sum
+    }
     func budgetWindows(_ budgets:[String:AgentTokenBudget],at now:Date)->[AgentQuotaWindow] {
         budgets.compactMap{key,budget in
             guard let agent=TokenProvider(rawValue:key),let days=byProvider[agent] else{return nil}

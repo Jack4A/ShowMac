@@ -14,10 +14,10 @@ import ThermalCore
             try require(TurboSettingsRow.allowed(.unknown)==nil && TurboSettingsRow.allowed(.unsupported)==nil && TurboSettingsRow.allowed(nil)==nil,"Unknown/unsupported Turbo state became a confirmed choice")
             defer {model.shutdown()}
             let menu=model.effectiveMenuComponents,spacing=model.menuSpacing
-            func sample(_ seconds:Double,missing:Bool=false)->Snapshot {
+            func sample(_ seconds:Double,missing:Bool=false,powerKey:String="PSTR",watts:Double = -2.125)->Snapshot {
                 Snapshot(date:base.addingTimeInterval(seconds),cpuUsage:0,sensors:[SensorReading(key:"TC0P",label:"CPU",celsius:81)],
                     fans:[FanReading(id:0,rpm:0,minimum:0,maximum:6000,manual:false,controllable:true)],speedLimit:100,schedulerLimit:100,availableCPUs:4,totalCPUs:4,thermalState:0,thermalWarning:nil,turbo:.unsupported,acPower:true,lowPower:false,smcAvailable:true,
-                    additionalSensors:missing ? []:[HardwareSensorReading(key:"PSTR",label:"PSTR",kind:.power,value:-2.125),HardwareSensorReading(key:"ID0R",label:"ID0R",kind:.current,value:-1.25),HardwareSensorReading(key:"VD0R",label:"VD0R",kind:.voltage,value:12.125)])
+                    additionalSensors:missing ? []:[HardwareSensorReading(key:powerKey,label:powerKey,kind:.power,value:watts),HardwareSensorReading(key:"ID0R",label:"ID0R",kind:.current,value:-1.25),HardwareSensorReading(key:"VD0R",label:"VD0R",kind:.voltage,value:12.125)])
             }
             let initial=sample(0)
             model.readings.update(initial,publish:false)
@@ -30,9 +30,18 @@ import ThermalCore
             model.readings.update(telemetry,publish:false)
             model.statusPanel=StatusPanelConfiguration()
             try require(model.showsStatusTokenSummary,"Token summary must be available without a menu bar pin")
-            try require(model.statusPanel.cards.count==4 && Set(model.statusPanel.cards.map(\.id)).count==4,"Default cards missing/duplicated")
+            try require(model.statusPanel.cards.count==5 && Set(model.statusPanel.cards.map(\.id)).count==5 && model.statusPanel.cards.contains(.metric(.power)),"Default cards missing/duplicated")
             try require(StatusCardSource.metric(.memory).value(model.readings)==50 && StatusCardSource.metric(.battery).value(model.readings)==65,"Telemetry cards reused CPU usage")
             try require(StatusCardSource.metric(.cpuUsage).value(model.readings)==0 && StatusCardSource.metric(.fan).value(model.readings)==0,"Zero reading became unavailable")
+            try require(initial.systemWatts==nil && model.readings.value(.power)==nil,"Negative rail used as whole-device watts")
+            try require(sample(0,powerKey:"PDTR",watts:90).systemWatts==nil,"DC input substituted for whole-device power")
+            let probe=LiveReadings()
+            for watts in [0.0,27.8] {
+                let device=sample(0,watts:watts)
+                probe.update(device,publish:false)
+                let expected=String(format:"%.1f W",watts)
+                try require(MenuMetric.power.value(probe)==expected && StatusCardSource.metric(.power).displayText(probe.value(.power))==expected,"Power measurements differ between menu and popover")
+            }
             let download=StatusCardSource.metric(.download),upload=StatusCardSource.metric(.upload)
             let original=model.statusPanel
             try require(model.addStatusCard(download) && model.addStatusCard(upload),"Network cards failed to insert")
@@ -123,8 +132,9 @@ import ThermalCore
                 model.sensorHistory.record(sample(195),menuSensors:model.retainedSensorReferences,publish:false)
                 try require(model.sensorHistory.points(for:power.sensor!,minutes:5).isEmpty,"Unselected physical sensor history retained")
             }
-            func checkHitAreas(_ expected:[StatusCardSource])throws {
-                let popup=StatusOverview(model:model,height:640,onNavigate:{_ in},onSettings:{},onActions:{},onResize:{_ in})
+            func checkHitAreas(_ expected:[StatusCardSource],tokenDestinations:[String]=[])throws {
+                var opened:[String]=[]
+                let popup=StatusOverview(model:model,height:640,onNavigate:{opened.append($0)},onSettings:{},onActions:{},onResize:{_ in})
                 try require(popup.visibleCards==expected,"Popover ordering changed or an unavailable sensor remained visible")
                 let controller=NSHostingController(rootView:popup)
                 let window=NSWindow(contentRect:NSRect(x:0,y:0,width:390,height:640),styleMask:.borderless,backing:.buffered,defer:false)
@@ -134,15 +144,32 @@ import ThermalCore
                 controller.view.layoutSubtreeIfNeeded()
                 func descendants(_ view:NSView)->[NSView] {view.subviews.flatMap{[$0]+descendants($0)}}
                 let surfaces=descendants(controller.view).compactMap{$0 as? StatusCardDragView}.filter{$0.cardID != nil}
-                let ids=surfaces.compactMap(\.cardID)
+                let summaryID=StatusCardDragController.tokenSummary
+                let targets=surfaces.filter{$0.cardID==summaryID}.sorted {
+                    $0.convert($0.bounds,to:nil).midY > $1.convert($1.bounds,to:nil).midY
+                }
+                try require(targets.count==tokenDestinations.count,"Wrong number of clickable Token sections")
+                for target in targets {
+                    let rect=target.convert(target.bounds,to:nil)
+                    try require(rect.width>=300 && rect.height>=24,"Token link does not fill its row")
+                    let center=NSPoint(x:rect.midX,y:rect.midY)
+                    for type in [NSEvent.EventType.leftMouseDown,.leftMouseUp] {
+                        guard let event=NSEvent.mouseEvent(with:type,location:center,modifierFlags:[],timestamp:0,
+                                windowNumber:window.windowNumber,context:nil,eventNumber:1,clickCount:1,pressure:1)
+                            else{throw ScopeError.message("Unable to prepare a local click")}
+                        if type == .leftMouseDown {target.mouseDown(with:event)} else {target.mouseUp(with:event)}
+                    }
+                }
+                try require(opened==tokenDestinations,"Usage and allowance clicks opened the wrong details")
+                let ids=surfaces.compactMap(\.cardID).filter{$0 != summaryID}
                 try require(ids.sorted()==expected.map(\.id).sorted(),"Native drag hit areas must match visible cards exactly")
-                try require(surfaces.allSatisfy{$0.bounds.width>=100 && $0.bounds.height>=40},"Native drag hit areas do not fill visible cards")
+                try require(surfaces.filter{$0.cardID != summaryID}.allSatisfy{$0.bounds.width>=100 && $0.bounds.height>=40},"Native drag hit areas do not fill visible cards")
             }
             let retained=model.statusPanel.cards
             try require(retained.contains(current) && current.value(model.readings)==nil,"Missing-current fixture lost")
-            try checkHitAreas(retained.filter{$0 != current})
+            try checkHitAreas(retained.filter{$0 != current && $0 != .metric(.power)})
             model.readings.update(sample(200),publish:false)
-            try checkHitAreas(retained)
+            try checkHitAreas(retained.filter{$0 != .metric(.power)})
             try require(model.statusPanel.cards==retained,"Missing and restored readings changed saved cards")
             while model.statusPanel.cards.count>1 {model.removeStatusCard(model.statusPanel.cards[0])}
             drag.begin(model.statusPanel.cards[0].id)
@@ -150,10 +177,19 @@ import ThermalCore
             drag.end()
             model.removeStatusCard(model.statusPanel.cards[0])
             try require(model.statusPanel.cards.count==1,"Removed the last card")
-            model.statusPanel.showProcesses=false;model.statusPanel.showFanControls=false
+            model.statusPanel.showProcesses=false
+            let oneCard=model.statusPanel.cards.filter{$0.value(model.readings) != nil}
+            model.tokens.setPreview([TokenUsageEvent(id:"status",provider:.codex,date:Date(),model:"fixture",counts:TokenCounts(input:8,output:2))])
+            try checkHitAreas(oneCard,tokenDestinations:["tokenSummary","tokenAllowance"])
+            model.tokens.setPreviewQuotas([])
+            try checkHitAreas(oneCard,tokenDestinations:["tokenSummary","tokenAllowance"])
+            model.tokens.setPreview([])
+            try checkHitAreas(oneCard,tokenDestinations:["tokenAllowance"])
+            model.statusPanel.showTokenSummary=false
+            try checkHitAreas(oneCard)
             try require(StatusPanelConfiguration.decode(try JSONEncoder().encode(model.statusPanel))==model.statusPanel,"Section visibility lost on reload")
             try require(model.effectiveMenuComponents==menu && model.menuSpacing==spacing && before.isEqual(preferences()),"Popover editing changed the menu configuration or saved preferences during checks")
-            print("PASS: native drag commit/cancel isolation, reorder, independent Token visibility, legacy configuration, compact-card defaults, bounded configuration, stable sensor identity/order, network units, menu width and gaps, all source kinds, telemetry vs CPU, zero/signed/missing values, units/precision, range/gap preservation, shared history retention/release, section visibility, reload and isolated preferences. No hardware writes.")
+            print("PASS: native drag commit/cancel isolation, reorder, separate usage/allowance clicks, independent Token visibility, legacy configuration, compact-card defaults, bounded configuration, stable sensor identity/order, network units, menu width and gaps, all source kinds, telemetry vs CPU, zero/signed/missing values, units/precision, range/gap preservation, shared history retention/release, section visibility, reload and isolated preferences. No hardware writes.")
         } catch {print("FAIL: "+error.localizedDescription);exit(1)}
     }
 }

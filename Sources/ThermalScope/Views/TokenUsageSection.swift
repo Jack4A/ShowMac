@@ -7,7 +7,6 @@ struct TokenToolbar:View {
     @ObservedObject var store:TokenUsageStore
     init(model:AppModel) {self.model=model;navigation=model.navigation;store=model.tokens}
 
-    @State private var connecting=false
     private var agentChoices:[AppChoice<String>] {
         var available=store.availableProviders.union(store.quotas.filter{$0.remaining() != nil}.map(\.provider))
         if let selected=TokenProvider(rawValue:navigation.tokenProvider) {available.insert(selected)}
@@ -24,13 +23,13 @@ struct TokenToolbar:View {
                 AppIconButton(title:L("刷新 Token 统计"),symbol:"arrow.clockwise"){store.refresh()}
                     .disabled(store.isScanning || !store.enabled)
                 if store.enabled {
-                    AppIconButton(title:L("管理额度"),symbol:"gauge"){connecting=true}
+                    AppIconButton(title:L("管理额度"),symbol:"gauge"){navigation.showQuotaSettings=true}
                         .accessibilityIdentifier("agentQuotaSettings")
                 }
                 AppIconButton(title:L("数据来源与统计口径"),symbol:"slider.horizontal.3"){navigation.showTokenSources=true}
                     .accessibilityIdentifier("tokenSources")
             }
-            .sheet(isPresented:$connecting){
+            .sheet(isPresented:$navigation.showQuotaSettings){
                 AgentQuotaSettings(store:store,initial:TokenProvider(rawValue:navigation.tokenProvider),preview:model.isFanControlPreview)
                     .preferredColorScheme(model.colorScheme)
             }
@@ -89,17 +88,20 @@ struct TokenDashboard:View {
                     UsagePanels(paired:showCalendar && distribution.modelCount>0) {
                         VStack(alignment:.leading,spacing:16) {
                             controls
-                            TokenSummary(report:report,period:selection.period)
+                            TokenSummary(report:report,period:selection.period,comparison:store.comparison(for:range,period:selection.period,provider:provider))
                                 .id(navigation.tokenProvider+selection.period.rawValue+String(range.start.timeIntervalSince1970))
                         }.padding(18).modifier(NeutralPanelSurface())
                     } insights:{
                         if showCalendar {activity}
                         if distribution.modelCount>0 {TokenModelShare(distribution:distribution)}
                     }
+                }
+                AgentQuotaPanel(model:model)
+                if !report.events.isEmpty {
                     TokenBreakdown(report:report,provider:$navigation.tokenProvider)
                 }
             }
-            if store.enabled {AgentQuotaPanel(model:model)}
+            if store.enabled,store.unavailableTitle() != nil {AgentQuotaPanel(model:model)}
         }.accessibilityElement(children:.contain).accessibilityIdentifier("tokenUsageSection")
     }
 }
@@ -107,6 +109,7 @@ struct TokenDashboard:View {
 private struct TokenSummary:View {
     let report:TokenUsageReport
     let period:ElectricityPeriod
+    let comparison:TokenComparison?
     private var cacheHitHelp:String {
         [L("缓存命中率 = 缓存读取 Token ÷ 输入 Token；输入已包含缓存读取与写入。"),
          TokenFormat.number(report.counts.cacheRead)+" / "+TokenFormat.number(report.counts.input),
@@ -119,6 +122,19 @@ private struct TokenSummary:View {
             StatisticHeadline(title:L("总 Token"),value:total.value,unit:total.unit)
                 .help(TokenFormat.number(counts.total)+" tokens")
                 .accessibilityLabel(L("总 Token")+" "+TokenFormat.number(counts.total))
+            if let comparison {
+                HStack(spacing:4) {
+                    Text(L(comparison.title)).foregroundColor(Palette.secondaryText).layoutPriority(1)
+                    Spacer(minLength:0)
+                    Text(TokenFormat.compact(comparison.previous))
+                    if let delta=comparison.change(from:counts.total) {
+                        Text(changeText(delta)).fontWeight(.medium).foregroundColor(MonitorAppearance.accent)
+                    }
+                }.font(AppTypography.caption).appMonospacedDigit().lineLimit(1).minimumScaleFactor(0.78)
+                    .help(L(comparison.title)+" · "+TokenFormat.number(comparison.previous))
+                    .accessibilityElement(children:.combine).accessibilityIdentifier("tokenComparison")
+                Divider().opacity(0.55)
+            }
             tokenStat("输入",counts.input,tint:TokenUsageChart.inputColor)
             tokenStat("输出",counts.output,tint:TokenUsageChart.outputColor)
             if counts.unclassified>0 {tokenStat("未细分 Token",counts.unclassified,tint:TokenUsageChart.otherColor)}
@@ -130,6 +146,14 @@ private struct TokenSummary:View {
         } chart:{
             TokenUsageChart(buckets:report.buckets,period:period)
         }
+    }
+    private func changeText(_ value:Double)->String {
+        let format=NumberFormatter()
+        format.locale=ElectricityFormat.locale
+        format.numberStyle = .percent
+        format.maximumFractionDigits=1
+        let text=format.string(from:NSNumber(value:value)) ?? "—"
+        return value>0 ? "+"+text:text
     }
     private func tokenStat(_ title:String,_ count:Int64,tint:Color)->some View {
         StatisticLine(title,TokenFormat.compact(count),tint:tint).help(TokenFormat.number(count)+" tokens")

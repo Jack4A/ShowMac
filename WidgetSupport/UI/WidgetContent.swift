@@ -26,6 +26,9 @@ public extension WidgetMetric {
         case .battery:return "电池电量"
         case .download:return "下载速度"
         case .upload:return "上传速度"
+        case .power:return "实时功率"
+        case .tokens:return "今日 Token"
+        case .tokenQuota:return "剩余额度"
         }
     }
     var symbol:String {
@@ -39,6 +42,9 @@ public extension WidgetMetric {
         case .battery:return "battery.75percent"
         case .download:return "arrow.down.to.line"
         case .upload:return "arrow.up.to.line"
+        case .power:return "bolt.fill"
+        case .tokens:return "chart.bar.fill"
+        case .tokenQuota:return "gauge"
         }
     }
 }
@@ -61,8 +67,9 @@ public struct WidgetStatusContent:View {
         scheme == .dark ? Color(red:0.706,green:0.796,blue:0.902):Color(red:0.255,green:0.424,blue:0.769)
     }
     private func tint(_ kind:WidgetMetric)->Color {
-        if kind == .cpuUsage || kind == .upload {return accent}
-        if kind == .memory || kind == .battery {
+        if kind == .tokenQuota,let remaining=data?.value(kind,at:date),remaining<=20 {return remaining<=5 ? .red:.orange}
+        if kind == .cpuUsage || kind == .upload || kind == .tokens || kind == .tokenQuota {return accent}
+        if kind == .memory || kind == .battery || kind == .power {
             return scheme == .dark ? Color(red:0.35,green:0.82,blue:0.76):Color(red:0.08,green:0.51,blue:0.48)
         }
         return scheme == .dark ? Color(red:0.478,green:0.796,blue:1):Color(red:0.020,green:0.467,blue:0.667)
@@ -71,8 +78,6 @@ public struct WidgetStatusContent:View {
     var badge:String {switch state {case .recent:return "最近状态";case .previous:return "上次状态";case .paused:return "监测已暂停";case .unavailable:return "等待状态数据"}}
     public var body:some View {
         VStack(alignment:.leading,spacing:size == .small ? 4:7) {
-            HStack {Label {Text(t("ShowMac"))} icon:{symbol("waveform.path.ecg",size:12)}
-                    .font(.system(size:11,weight:.semibold));Spacer(minLength:0);if size != .small {Text(t(badge)).font(.system(size:9)).foregroundColor(state == .recent ? Color.secondary:Color.orange)}}
             if size == .small {small}
             else if size == .medium {medium}
             else {large}
@@ -86,12 +91,12 @@ public struct WidgetStatusContent:View {
     private var small:some View {
         let first=layout.metrics[0]
         return VStack(alignment:.leading,spacing:3) {
-            heading(first,font:10)
-            reading(first,font:layout.metrics.count==1 ? 34:25)
-            if layout.showsTrends {trend(first).frame(minHeight:10,maxHeight:44)}
+            heading(first,font:11)
+            reading(first,font:layout.metrics.count==1 ? 36:27)
+            if layout.showsTrends {trend(first).frame(minHeight:10,maxHeight:52)}
             ForEach(Array(layout.metrics.dropFirst()),id:\.self) {kind in
                 HStack(spacing:4) {
-                    Text(t(kind.title)).font(.system(size:10)).lineLimit(1).minimumScaleFactor(0.75)
+                    Text(title(kind)).font(.system(size:10)).lineLimit(1).minimumScaleFactor(0.75)
                     Spacer(minLength:0)
                     reading(kind,font:11).layoutPriority(1)
                 }
@@ -105,7 +110,7 @@ public struct WidgetStatusContent:View {
                     VStack(alignment:.leading,spacing:5) {
                         heading(kind,font:11)
                         reading(kind,font:layout.metrics.count==3 ? 22:28)
-                        if layout.showsTrends {trend(kind).frame(minHeight:14,maxHeight:32)}
+                        if layout.showsTrends {trend(kind).frame(minHeight:14,maxHeight:44)}
                     }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
                 }
             }
@@ -130,10 +135,16 @@ public struct WidgetStatusContent:View {
             }
         }
     }
+    private func title(_ kind:WidgetMetric)->String {
+        if kind == .tokenQuota,let info=data?.allowance,date<info.expiresAt {
+            return String(format:t("%@ 余量"),info.title)
+        }
+        return t(kind.title)
+    }
     private func heading(_ kind:WidgetMetric,font:CGFloat)->some View {
         HStack(spacing:5) {
             symbol(kind.symbol,size:font,metric:kind)
-            Text(t(kind.title)).font(.system(size:font,weight:.medium)).lineLimit(1).minimumScaleFactor(0.75)
+            Text(title(kind)).font(.system(size:font,weight:.medium)).lineLimit(1).minimumScaleFactor(0.75)
         }
     }
     private func reading(_ kind:WidgetMetric,font:CGFloat)->some View {
@@ -143,9 +154,17 @@ public struct WidgetStatusContent:View {
             .appMonospacedDigit().lineLimit(1).minimumScaleFactor(0.62)
     }
     private func formatted(_ kind:WidgetMetric)->(String,String) {
-        guard let value=data?.value(kind) else{return ("—","")}
+        guard let value=data?.value(kind,at:date) else{return ("—","")}
         let number=String(format:"%.0f",value)
         switch kind {
+        case .power:return (String(format:"%.1f",value)," W")
+        case .tokens:
+            let lang=language=="system" ? Locale.current.identifier:language
+            let parts=TokenMagnitude.parts(data?.tokens?.total ?? 0,language:lang)
+            return (parts.value,parts.unit)
+        case .tokenQuota:
+            if value>0,value<0.1 {return ("<0.1","%")}
+            return (value>0 && value<1 ? String(format:"%.1f",value):number,"%")
         case .fan:return (number," RPM")
         case .cpuUsage,.battery,.memory:return (number,"%")
         case .cpuTemperature,.gpuTemperature,.storageTemperature:return (number,"°C")
@@ -156,12 +175,38 @@ public struct WidgetStatusContent:View {
             return (number," B/s")
         }
     }
-    private func trend(_ kind:WidgetMetric)->some View {
+    @ViewBuilder private func trend(_ kind:WidgetMetric)->some View {
+        if kind == .tokens {
+            if data?.value(kind,at:date) != nil,let hours=data?.tokens?.hourly {
+                GeometryReader {geometry in
+                    let peak=CGFloat(max(1,hours.max() ?? 0))
+                    HStack(alignment:.bottom,spacing:1) {
+                        ForEach(hours.indices,id:\.self) {i in
+                            RoundedRectangle(cornerRadius:1.5).fill(tint(kind).opacity(hours[i]>0 ? 0.9:0.12))
+                                .frame(maxWidth:12).frame(height:max(1,geometry.size.height*CGFloat(hours[i])/peak))
+                        }
+                    }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.bottomLeading)
+                }.accessibilityHidden(true)
+            }
+        } else if kind == .tokenQuota {
+            if let remaining=data?.value(kind,at:date) {
+                GeometryReader {geometry in
+                    ZStack(alignment:.leading) {
+                        Capsule().fill(tint(kind).opacity(0.14))
+                        Capsule().fill(tint(kind)).frame(width:geometry.size.width*CGFloat(remaining/100))
+                    }.frame(height:5).frame(maxHeight:.infinity)
+                }.accessibilityHidden(true)
+            }
+        } else {
+            sparkline(kind)
+        }
+    }
+    private func sparkline(_ kind:WidgetMetric)->some View {
         let points=data?.trends[kind.rawValue] ?? []
         let upper:Double
         switch kind {
         case .cpuUsage,.battery,.memory:upper=100
-        case .download,.upload:upper=max(1,points.compactMap(\.value).max() ?? 0)
+        case .download,.upload,.power,.tokens,.tokenQuota:upper=max(1,points.compactMap(\.value).max() ?? 0)
         case .fan:upper=max(6000,points.compactMap(\.value).max() ?? 0)
         case .cpuTemperature,.gpuTemperature,.storageTemperature:upper=130
         }
@@ -184,7 +229,7 @@ public struct WidgetStatusContent:View {
                 }.font(.system(size:9))
             }
             HStack(spacing:3) {
-                Text(t(size == .small ? badge:"采样时间"))
+                Text(t(badge)).foregroundColor(state == .recent ? Color.secondary:Color.orange)
                 if let snapshot {
                     if linksEnabled {Text(snapshot.date,style:.relative).appMonospacedDigit()}
                     else {Text(snapshot.date,style:.time).appMonospacedDigit()}

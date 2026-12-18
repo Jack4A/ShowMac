@@ -14,6 +14,7 @@ import ThermalCore
     func value(_ kind:MetricKind)->Double? {
         if let sensor=kind.sensor {return snapshot?.temperature(sensor)}
         switch kind {
+        case .power:return snapshot?.systemWatts
         case .cpuUsage:return snapshot?.cpuUsage.flatMap{$0<=100 ? $0:nil}
         case .download:return network?.download
         case .upload:return network?.upload
@@ -29,6 +30,12 @@ import ThermalCore
     func resumeVisualUpdates(){objectWillChange.send()}
 }
 extension Snapshot {
+    /// PSTR reports the whole device. Input power and individual rails are separate readings.
+    var systemWatts:Double? {
+        guard let value=additionalSensors?.first(where:{$0.key=="PSTR" && $0.kind == .power})?.value,
+              value.isFinite,(0...10000).contains(value) else{return nil}
+        return value
+    }
     var needsStatusDetails:Bool {limited || (1...3).contains(thermalState)}
 }
 
