@@ -55,6 +55,21 @@ class ReleaseAssetsTests(unittest.TestCase):
         self.rename_product("x86_64", "")
         self.assertEqual(len(assets.verify(self.folder, self.version, self.commit)), 8)
 
+    def test_public_release_rejects_ci_pair(self):
+        with self.assertRaisesRegex(ValueError, "Public releases require Developer ID"):
+            assets.verify(self.folder, self.version, self.commit, require_developer_id=True)
+
+    def test_mixed_signing_methods_fail(self):
+        from developer_id import TEAM, CHECKS
+        path = self.folder / "release-manifest-arm64.json"
+        data = json.loads(path.read_text())
+        data.update(signing="developer-id", notarized=True, team_id=TEAM)
+        data["checks"].extend(CHECKS)
+        path.write_text(json.dumps(data))
+        self.refresh("-arm64")
+        with self.assertRaisesRegex(ValueError, "one signing method"):
+            assets.verify(self.folder, self.version, self.commit)
+
     def test_mixed_product_names_fail(self):
         self.rename_product("arm64", "-arm64")
         with self.assertRaisesRegex(ValueError, "one product name"):

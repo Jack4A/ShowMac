@@ -6,17 +6,17 @@
 
 **Check network speeds, temperature and fans in the Mac menu bar. Pick a day on the token calendar to compare usage by model.**
 
-[Download for Apple Silicon](https://github.com/Jack4A/ShowMac/releases/download/v1.18.34/showmac-1.18.34-macOS-arm64.zip) · [Download for Intel](https://github.com/Jack4A/ShowMac/releases/download/v1.18.34/showmac-1.18.34-macOS-x86_64.zip) · [Website](https://show-mac.cc/en/) · [Release notes](docs/releases/v1.18.34.md)
+[Download for Apple Silicon](https://github.com/Jack4A/ShowMac/releases/download/v1.18.35/showmac-1.18.35-macOS-arm64.zip) · [Download for Intel](https://github.com/Jack4A/ShowMac/releases/download/v1.18.35/showmac-1.18.35-macOS-x86_64.zip) · [Website](https://show-mac.cc/en/) · [Release notes](docs/releases/v1.18.35.md)
 
-**v1.18.34 (301)** · macOS 11+ · [MIT license](LICENSE) · [@Jack4A](https://github.com/Jack4A)
+**v1.18.35 (302)** · macOS 11+ · [MIT license](LICENSE) · [@Jack4A](https://github.com/Jack4A)
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/en/overview-dark.png"><img src="docs/screenshots/v1.18.34/en/overview-light.png" width="1000" alt="Live CPU temperature, fan speed, network rates and daily usage with sample data"></picture>
 
-### What’s new in v1.18.34
+### What’s new in v1.18.35
 
-Today’s tokens and remaining quota appear first in Live metrics and the menu bar popover. Whole-device power in watts is included in the default menu bar, popover and widget layouts. Saved custom layouts stay intact.
+The public download now requires both the Intel and Apple Silicon apps to pass Developer ID signature checks, Apple notarization and Gatekeeper assessment. macOS may still ask you to confirm the first launch.
 
-The sidebar now has seven destinations. Switch between related pages in the top row. Each group remembers the last page you viewed until you quit. In **Menu & Widgets**, click a preview to choose readings, change their order and toggle trends or cooling status. Small, medium and large widgets each have their own settings.
+This update keeps the same bundle identifier, settings, token reports, menu bar and desktop widget layouts as 1.18.34.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/en/widget-editor-dark.png"><img src="docs/screenshots/v1.18.34/en/widget-editor-light.png" width="794" alt="Widget editor with power, today’s token usage and remaining quota"></picture>
 
@@ -37,12 +37,12 @@ The sidebar now has seven destinations. Switch between related pages in the top 
 2. Download the ZIP for your Mac, extract it, and move **showmac.app** to **Applications**.
 3. Launch the app and click its menu bar item for quick monitoring. Use Open main window for the full app.
 
-| Mac | v1.18.34 archive | Control support |
+| Mac | v1.18.35 archive | Control support |
 | --- | --- | --- |
-| Intel | `showmac-1.18.34-macOS-x86_64.zip` | Fan controls; Turbo Boost depends on an existing approved extension |
-| Apple Silicon | `showmac-1.18.34-macOS-arm64.zip` | Experimental, capability-gated fan controls; Turbo Boost and power-optimization controls are unavailable; closed-lid mode is supported on eligible MacBooks |
+| Intel | `showmac-1.18.35-macOS-x86_64.zip` | Fan controls; Turbo Boost depends on an existing approved extension |
+| Apple Silicon | `showmac-1.18.35-macOS-arm64.zip` | Experimental, capability-gated fan controls; Turbo Boost and power-optimization controls are unavailable; closed-lid mode is supported on eligible MacBooks |
 
-The prebuilt app needs no Xcode, Swift or Python. Read-only monitoring does not require administrator authorization. Hardware control requests authorization when first needed. Packages are currently ad-hoc signed and not notarized; macOS may report an unverified developer. See the [Intel install guide](docs/INSTALL.txt) and [Apple Silicon guide](docs/INSTALL-arm64.txt).
+The prebuilt app needs no Xcode, Swift or Python. Read-only monitoring does not require administrator authorization. Hardware control requests authorization when first needed. For the public release, use the notarized ZIP in GitHub Releases or on the website. CI build artifacts are for testing only. See the [Intel install guide](docs/INSTALL.txt) and [Apple Silicon guide](docs/INSTALL-arm64.txt).
 
 Both packages target macOS 11. The same app build is checked on macOS 26 and 27; older systems have not all received physical-device validation. Sensor and fan capabilities depend on the Mac. See [Apple Silicon validation scope](docs/APPLE_SILICON_FANS.txt).
 

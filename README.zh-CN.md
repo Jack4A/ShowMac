@@ -6,17 +6,17 @@
 
 **在菜单栏看网速、温度和风扇转速。打开 Token 日历，按天查看各个模型的用量。**
 
-[下载 Apple Silicon 版](https://github.com/Jack4A/ShowMac/releases/download/v1.18.34/showmac-1.18.34-macOS-arm64.zip) · [下载 Intel 版](https://github.com/Jack4A/ShowMac/releases/download/v1.18.34/showmac-1.18.34-macOS-x86_64.zip) · [官网](https://show-mac.cc/zh/) · [更新记录](docs/releases/v1.18.34.md)
+[下载 Apple Silicon 版](https://github.com/Jack4A/ShowMac/releases/download/v1.18.35/showmac-1.18.35-macOS-arm64.zip) · [下载 Intel 版](https://github.com/Jack4A/ShowMac/releases/download/v1.18.35/showmac-1.18.35-macOS-x86_64.zip) · [官网](https://show-mac.cc/zh/) · [更新记录](docs/releases/v1.18.35.md)
 
-**v1.18.34（301）** · macOS 11+ · [MIT 开源](LICENSE) · [@Jack4A](https://github.com/Jack4A)
+**v1.18.35（302）** · macOS 11+ · [MIT 开源](LICENSE) · [@Jack4A](https://github.com/Jack4A)
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/zh/overview-dark.png"><img src="docs/screenshots/v1.18.34/zh/overview-light.png" width="1000" alt="实时监测中的 CPU 温度、风扇转速、网速和每日用量，使用示例数据"></picture>
 
-### v1.18.34 有什么变化？
+### v1.18.35 有什么变化？
 
-首页和菜单栏弹窗优先展示今日 Token 和剩余额度。状态栏、弹窗和桌面小组件默认显示设备实时功率（W），保留已保存的自定义布局。
+公开下载版新增签名与公证检查。Apple Silicon 和 Intel 安装包都必须通过 Developer ID 签名、Apple 公证和 Gatekeeper 验证。首次打开时，macOS 仍可能要求确认。
 
-侧栏精简到七个入口。在页面顶部切换同组功能，返回时会记住本次运行中上次打开的子页。打开**状态栏与小组件**，点击预览卡片即可更换读数、调整顺序、开关趋势图和温控状态。小、中、大三种尺寸分别保存设置。
+本次更新沿用 1.18.34 的应用标识，保留设置、Token 统计、状态栏和桌面小组件布局。
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.34/zh/widget-editor-dark.png"><img src="docs/screenshots/v1.18.34/zh/widget-editor-light.png" width="794" alt="桌面小组件编辑器展示实时功率、今日 Token 与剩余额度"></picture>
 
@@ -39,12 +39,12 @@
 2. 下载适合本机芯片的 ZIP，解压后将 **showmac.app** 拖到“应用程序”。
 3. 打开应用，点击顶部菜单栏项目查看快捷监测；“打开主窗口”进入完整软件。
 
-| Mac 类型 | v1.18.34 安装包 | 控制能力 |
+| Mac 类型 | v1.18.35 安装包 | 控制能力 |
 | --- | --- | --- |
-| Intel | `showmac-1.18.34-macOS-x86_64.zip` | 风扇控制；睿频控制依赖本机已有且获系统批准的扩展 |
-| Apple Silicon | `showmac-1.18.34-macOS-arm64.zip` | 按本机能力开放实验性风扇控制；睿频与电源优化控制不可用；符合条件的 MacBook 支持合盖运行 |
+| Intel | `showmac-1.18.35-macOS-x86_64.zip` | 风扇控制；睿频控制依赖本机已有且获系统批准的扩展 |
+| Apple Silicon | `showmac-1.18.35-macOS-arm64.zip` | 按本机能力开放实验性风扇控制；睿频与电源优化控制不可用；符合条件的 MacBook 支持合盖运行 |
 
-预编译应用不需要 Xcode、Swift、Rust、Node 或 Python。只读监测无需管理员授权，首次需要硬件控制时才会请求授权。当前安装包采用 ad-hoc 签名、未经公证，macOS 可能提示无法验证开发者。详见 [Intel 安装指南](docs/INSTALL.txt) 与 [Apple Silicon 安装指南](docs/INSTALL-arm64.txt)。
+预编译应用不需要 Xcode、Swift、Rust、Node 或 Python。只读监测无需管理员授权，首次需要硬件控制时才会请求授权。请从官网或 GitHub Releases 下载通过公证的公开版本。CI 构建附件仅用于测试。详见 [Intel 安装指南](docs/INSTALL.txt) 与 [Apple Silicon 安装指南](docs/INSTALL-arm64.txt)。
 
 两个包最低均为 macOS 11。同一份应用已在 macOS 26、27 上执行检查，旧系统尚未逐版真机验证；传感器和风扇能力取决于具体机型。详见 [Apple Silicon 验证范围](docs/APPLE_SILICON_FANS.txt)。
 

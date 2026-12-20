@@ -33,7 +33,15 @@ if has_widget_editor:dashboard_views.append('widget-editor')
 has_dashboard_views=tuple(map(int,screenshot_version.split('.'))) >= (1,18,33)
 storage_views=['care','space','care-selection','space-start']
 has_storage=tuple(map(int,screenshot_version.split('.'))) >= (1,18,32)
-subprocess.run(['python3',str(ROOT/'scripts/verify-release-assets.py'),str(release),'--version',arm['version'],'--commit',arm['source_commit']],check=True)
+verification=['python3',str(ROOT/'scripts/verify-release-assets.py'),str(release),'--version',arm['version'],'--commit',arm['source_commit']]
+if release_version >= (1,18,35):verification.append('--require-developer-id')
+subprocess.run(verification,check=True)
+if arm['signing']=='developer-id' and arm['notarized']:
+ signing_en="Signed with Developer ID and notarized by Apple. macOS may ask for confirmation on first launch."
+ signing_zh="已使用 Developer ID 签名并通过 Apple 公证。首次打开时，macOS 可能要求确认。"
+else:
+ signing_en="This build uses ad-hoc signing without Apple notarization. macOS may report an unverified developer."
+ signing_zh="采用临时签名，未经 Apple 公证，macOS 可能提示无法验证开发者。"
 dist=SITE/'dist'
 if dist.exists():shutil.rmtree(dist)
 dist.mkdir()
@@ -43,6 +51,7 @@ translation=re.compile(r'<([a-z0-9]+)([^>]*\bdata-en="([^"]*)"[^>]*\bdata-zh="([
 for lang in ['en','zh']:
  for page in ['', 'support', 'privacy']:
   source=SITE/(page+'/index.html' if page else 'index.html');text=source.read_text()
+  text=text.replace('__SIGNING_EN__',signing_en).replace('__SIGNING_ZH__',signing_zh)
   if not has_widget_editor:
    text=re.sub(r'<button [^>]*id="zoom-widget-editor"[^>]*>.*?</button>', '', text)
   if not has_dashboard_views:

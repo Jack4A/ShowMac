@@ -7,6 +7,7 @@ import plistlib
 import re
 import zipfile
 from pathlib import Path
+from developer_id import check_manifest, verify_signed_package
 from macos_compatibility import MINIMUM_MACOS, verify_app, version_tuple
 
 
@@ -14,7 +15,7 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def verify(folder, version, commit):
+def verify(folder, version, commit, require_developer_id=False):
     folder = Path(folder)
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise ValueError("Expected a three-part release version")
@@ -23,6 +24,8 @@ def verify(folder, version, commit):
     expected = set()
     builds = set()
     products = set()
+    signing_modes = set()
+    signed_packages = []
     for arch, suffix in [("arm64", "-arm64"), ("x86_64", "")]:
         manifest_path = folder / f"release-manifest{suffix}.json"
         if not manifest_path.is_file():
@@ -63,6 +66,10 @@ def verify(folder, version, commit):
         required = {"deep_strict_signature", "target_architecture_all_executables", "executable_permissions", "zip_extract_signature", "static_english_localization", "system_only_dynamic_dependencies", "minimum_macos_all_executables", "weak_linked_new_frameworks", "back_deployed_swift_runtime"}
         if not required.issubset(data.get("checks", [])):
             raise ValueError(f"Required package checks missing: {manifest}")
+        mode = check_manifest(data)
+        signing_modes.add(mode)
+        if mode == "developer-id":
+            signed_packages.append((folder / archive, arch, data))
         builds.add(data.get("build"))
         with zipfile.ZipFile(folder / archive) as zipped:
             for info in ["Contents/Info.plist", "Contents/PlugIns/ThermalScopeWidget.appex/Contents/Info.plist"]:
@@ -70,12 +77,18 @@ def verify(folder, version, commit):
                 if metadata.get("CFBundleShortVersionString") != version or metadata.get("CFBundleVersion") != data.get("build"):
                     raise ValueError(f"Bundle version mismatch: {archive}/{info}")
             verify_app(lambda name: zipped.read(app_root + name), arch)
+    if len(signing_modes) != 1:
+        raise ValueError("Architectures must share one signing method")
+    if require_developer_id and signing_modes != {"developer-id"}:
+        raise ValueError("Public releases require Developer ID and Apple notarization for both architectures")
     if len(products) != 1:
         raise ValueError("Architectures must share one product name")
     if len(builds) != 1 or not all(isinstance(build, str) and build.isdigit() for build in builds):
         raise ValueError("Architectures must share one numeric build number")
     if {p.name for p in folder.iterdir()} != expected:
         raise ValueError("Release directory must contain exactly the eight release assets")
+    for package, arch, manifest in signed_packages:
+        verify_signed_package(package, arch, manifest)
     return sorted(expected)
 
 
@@ -84,6 +97,7 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     parser.add_argument("--version", required=True)
     parser.add_argument("--commit", required=True)
+    parser.add_argument("--require-developer-id", action="store_true", help="Reject ad-hoc CI artifacts, including matching pairs")
     args = parser.parse_args()
-    assets = verify(args.directory, args.version, args.commit)
+    assets = verify(args.directory, args.version, args.commit, args.require_developer_id)
     print(f"Verified {len(assets)} release assets: {args.version} at {args.commit}")
