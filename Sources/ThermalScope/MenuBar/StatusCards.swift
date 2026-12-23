@@ -106,6 +106,26 @@ extension AppModel {
         if let ref=source.sensor,!menuSensorOptions.contains(where:{$0.reference==ref}) {return false}
         statusPanel.cards.append(source);return true
     }
+    func projectedStatusCards(_ id:String,on target:StatusCardSource?)->[StatusCardSource]? {
+        var cards=statusPanel.cards
+        guard target==nil || cards.contains(where:{$0==target}) else{return nil}
+        if let index=cards.firstIndex(where:{$0.id==id}) {
+            let destination=target.flatMap{cards.firstIndex(of:$0)} ?? cards.count-1
+            guard index != destination else{return nil}
+            let item=cards.remove(at:index)
+            cards.insert(item,at:destination)
+        } else {
+            guard cards.count<StatusPanelConfiguration.limit,
+                  let kind=MetricKind.allCases.first(where:{StatusCardSource.metric($0).id==id}) else{return nil}
+            cards.insert(.metric(kind),at:target.flatMap{cards.firstIndex(of:$0)} ?? cards.count)
+        }
+        return cards
+    }
+    @discardableResult func placeStatusCard(_ id:String,on target:StatusCardSource?)->Bool {
+        guard let cards=projectedStatusCards(id,on:target) else{return false}
+        statusPanel.cards=cards
+        return true
+    }
     func removeStatusCard(_ source:StatusCardSource) {
         guard statusPanel.cards.count>1 else{return}
         statusPanel.cards.removeAll{$0==source}
@@ -135,9 +155,9 @@ struct StatusMetricCard:View {
     @ObservedObject var sensors:SensorHistoryStore
     let source:StatusCardSource
     let wide:Bool
-    let onOpen:()->Void
+    let onOpen:(()->Void)?
     @State private var hovered=false
-    init(model:AppModel,source:StatusCardSource,wide:Bool=false,onOpen:@escaping()->Void) {
+    init(model:AppModel,source:StatusCardSource,wide:Bool=false,onOpen:(()->Void)?) {
         self.model=model;readings=model.readings;metrics=model.metricHistory;sensors=model.sensorHistory;self.source=source;self.wide=wide;self.onOpen=onOpen
     }
     private var accent:Color {
@@ -160,7 +180,7 @@ struct StatusMetricCard:View {
         return source.title(model)+" · "+value+warning+" · "+L(source.sensor == nil ? "指标详情":"查看完整读数")
     }
     var body:some View {
-        Button(action:onOpen) {
+        Button {onOpen?()} label:{
             Group {
                 if wide {
                     HStack(spacing:18) {
@@ -175,7 +195,7 @@ struct StatusMetricCard:View {
                             Text(source.compactTitle(model)).font(AppTypography.caption.weight(.medium))
                                 .foregroundColor(Palette.secondaryText).lineLimit(1).minimumScaleFactor(0.85)
                             Spacer(minLength:1)
-                            OverviewChevron()
+                            if onOpen != nil {OverviewChevron()}
                         }
                         HStack(spacing:6) {
                             MetricValue(value:display.value,unit:display.unit,size:source.isNetwork ? 21:24,unitSize:11,

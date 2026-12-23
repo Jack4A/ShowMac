@@ -1,5 +1,6 @@
 import AppKit
 import ThermalCore
+import WidgetShared
 
 /// Exercises migration, independently editable duplicates and native drop commands without saved writes.
 @MainActor enum MenuCompositionCheck {
@@ -15,6 +16,31 @@ import ThermalCore
             model.menuTileStyles=["temperature":"stacked","cpu":"historyValue","fan":"iconValue"]
             model.menuTileLabels=["cpu":"CORE"];model.menuTileColors=["cpu":"2468AC"];model.menuTileIcons=["cpu":"sf:cpu"]
             let legacy=model.effectiveMenuComponents
+            let guideSuite="ShowMac.Tests.DisplayPractice."+UUID().uuidString
+            let guideDefaults=UserDefaults(suiteName:guideSuite)!
+            defer {guideDefaults.removePersistentDomain(forName:guideSuite)}
+            let firstVisit=DiagnosticNavigation()
+            firstVisit.offerDisplayPractice(defaults:guideDefaults)
+            try require(firstVisit.showsDisplayPractice && !guideDefaults.bool(forKey:DiagnosticNavigation.practiceKey),
+                        "Opening a background session consumed the first visible practice")
+            firstVisit.markPracticeSeen(defaults:guideDefaults)
+            firstVisit.showsDisplayPractice=false
+            firstVisit.offerDisplayPractice(defaults:guideDefaults)
+            let relaunch=DiagnosticNavigation()
+            relaunch.offerDisplayPractice(defaults:guideDefaults)
+            try require(!firstVisit.showsDisplayPractice && !relaunch.showsDisplayPractice,"Practice replayed automatically")
+            let transfer=DisplayTransfer()
+            let networkDrop=DisplayProposal(token:MenuComponentDrag.template(.network,.stacked).token,landing:.item(legacy[1].id))
+            transfer.preview(networkDrop)
+            try require(MenuPlacement(networkDrop,items:legacy)?.items.map(\.metric)==[.temperature,.network,.cpu,.fan],
+                        "The network preview missed the selected slot")
+            let move=DisplayProposal(token:MenuComponentDrag.existing(legacy[0].id).token,landing:.item(legacy[2].id))
+            try require(MenuPlacement(move,items:legacy)?.items.map(\.metric)==[.cpu,.fan,.temperature],"Move preview order is incorrect")
+            let trash=DisplayProposal(token:move.token,landing:.remove)
+            try require(MenuPlacement(trash,items:legacy)?.items.count==2 && MenuPlacement(trash,items:[legacy[0]])==nil,
+                        "Removal preview ignored the last item")
+            transfer.preview(nil)
+            try require(transfer.drag==nil && model.menuComposition==nil,"Cancelling a preview wrote the layout")
             try require(legacy[0].style == .iconValue,"Legacy two-line display was not converted to horizontal display")
             try require(legacy.map(\.metric)==[.temperature,.cpu,.fan] && legacy[1].label=="CORE" && legacy[1].icon=="sf:cpu" && legacy[1].colorHex=="2468AC","Legacy settings were not preserved")
             try require(legacy.map(\.id)==model.effectiveMenuComponents.map(\.id) && model.menuComposition==nil,"Opening a legacy layout changed its identity or storage")
@@ -38,6 +64,22 @@ import ThermalCore
             try require(MenuBarComponent.decode(encoded)==model.effectiveMenuComponents,"Component settings did not round-trip")
             let tiles=MenuBarAppearanceRenderer.tiles(model:model)
             try require(tiles.count==5 && tiles.map(\.metric)==model.effectiveMenuComponents.map(\.metric),"Renderer omitted or regrouped duplicate components")
+            var regions=[CGRect]()
+            let strip=MenuBarAppearanceRenderer.currentImage(model:model,appearance:nil){regions=$0}
+            try require(regions.count==tiles.count && regions.first?.minX==0 && regions.last?.maxX==strip.size.width &&
+                        zip(regions,regions.dropFirst()).allSatisfy{$0.maxX==$1.minX},"Menu preview hit regions do not cover the real bar")
+            for size in WidgetCardSize.allCases {
+                var layout=size.defaults
+                let first=layout.metrics[0]
+                try require(!layout.place(.battery,on:nil,capacity:size.capacity),"A full widget silently replaced a reading")
+                try require(layout.place(.battery,on:first,capacity:size.capacity) && layout.metrics.first == .battery,
+                            "Drop failed to replace selected widget metric")
+                try require(layout.place(.battery,on:layout.metrics.last,capacity:size.capacity) && layout.metrics.last == .battery,
+                            "Widget reorder failed")
+                layout.metrics.removeLast()
+                try require(layout.place(first,on:nil,capacity:size.capacity) && Set(layout.metrics).count==size.capacity,
+                            "Adding to a free slot duplicated or lost a reading")
+            }
             let rendered=MenuBarAppearanceRenderer.image(tiles:tiles,ending:model.metricHistory.end,spacing:4,graphWidth:44,background:false)
             try require(rendered.size.width>100 && rendered.size.height==22,"Composed menu did not render")
             while model.effectiveMenuComponents.count>1 {try require(model.removeMenuComponent(id:model.effectiveMenuComponents[0].id),"Remove failed")}

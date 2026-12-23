@@ -20,11 +20,44 @@ private struct ClamshellDuration:View {
 struct ClamshellModeSettings:View {
     @ObservedObject var mode:ClamshellModeModel
     let busy:Bool
-    var embedded=false
+    var showsOptions=false
 
-    @ViewBuilder var body:some View {
-        if embedded {contents}
-        else {contents.subtlePanel(padding:18)}
+    var body:some View {
+        VStack(alignment:.leading,spacing:13) {
+            contents
+            if showsOptions && mode.canArmAutomatic {
+                SettingsDivider()
+                if let ac=mode.environment?.acPower {
+                    HStack {
+                        Text(L("当前供电"))
+                        Spacer()
+                        Label(L(ac ? "插电":"电池供电"),systemImage:AppSymbols.resolve(ac ? "powerplug":"battery.75percent"))
+                            .foregroundColor(ac ? Palette.jade:Palette.secondaryText)
+                    }.font(AppTypography.body)
+                    SettingsDivider()
+                }
+                HStack(spacing:10) {
+                    Text(L("运行方式"))
+                    Spacer(minLength:4)
+                    AppChoicePicker(title:L("运行方式"),
+                        selection:Binding(get:{mode.activation},set:{mode.setActivation($0)}),
+                        choices:ClamshellActivation.allCases.map{AppChoice($0,L($0.title))})
+                        .disabled(mode.timed)
+                        .accessibilityIdentifier("macMiniActivation")
+                    if mode.canRetryAutomatic {Button(L("重试")){mode.retryAutomatic()}}
+                }.font(AppTypography.body).disabled(busy || mode.changing)
+                SettingsDivider()
+                HStack {
+                    Text(L("定时关闭"))
+                    Spacer()
+                    ClamshellDuration(mode:mode)
+                }.font(AppTypography.body).disabled(busy || mode.changing)
+                SettingsDivider()
+                Label(L(mode.explanation),systemImage:AppSymbols.resolve("info.circle"))
+                    .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                    .fixedSize(horizontal:false,vertical:true)
+            }
+        }.subtlePanel(padding:18)
     }
 
     private var description:String {
@@ -35,12 +68,10 @@ struct ClamshellModeSettings:View {
 
     private var contents:some View {
         HStack(spacing:12) {
-            if !embedded {
-                Image(systemName:AppSymbols.resolve("laptopcomputer"))
-                    .font(.system(size:20)).foregroundColor(Palette.graphite).frame(width:30)
-            }
+            Image(systemName:AppSymbols.resolve("laptopcomputer"))
+                .font(.system(size:20)).foregroundColor(mode.status.active ? Palette.jade:Palette.graphite).frame(width:30)
             VStack(alignment:.leading,spacing:3) {
-                Text(L("Mac mini 模式")).font(embedded ? AppTypography.body:AppTypography.body.weight(.semibold))
+                Text(L("Mac mini 模式")).font(showsOptions ? AppTypography.section:AppTypography.body.weight(.semibold))
                 if let end=mode.deadline,mode.status.active {
                     AppTimelineView(interval:1) {context in
                         let seconds=max(0,Int(ceil(end.timeIntervalSince(context.date))))
@@ -56,7 +87,7 @@ struct ClamshellModeSettings:View {
             }
             Spacer(minLength:2)
             if mode.changing {ProgressView().appControlSize(.small)}
-            if mode.canArmAutomatic {
+            if mode.canArmAutomatic && !showsOptions {
                 ClamshellDuration(mode:mode).disabled(busy || mode.changing)
                 Menu {
                     Picker(L("运行方式"),selection:Binding(get:{mode.activation},set:{mode.setActivation($0)})) {

@@ -243,9 +243,6 @@ struct DevicePage:View {
                 }
             }.subtlePanel(padding:18)
         }
-        if !AppDistribution.isAppStore && (model.clamshell.canArmAutomatic || model.clamshell.isEnabled) {
-            ClamshellModeSettings(mode:model.clamshell,busy:model.busy)
-        }
     }
     private var history:some View {
         VStack(spacing:14) {

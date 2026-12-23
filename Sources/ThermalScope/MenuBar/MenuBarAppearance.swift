@@ -82,11 +82,11 @@ enum MenuBarLayout {
 }
 enum MenuBarAppearanceRenderer {
     /// Use the same tiles, padding and typography for the status item and its live preview.
-    @MainActor static func currentImage(model:AppModel,appearance:NSAppearance?)->NSImage {
-        image(tiles:tiles(model:model),ending:model.metricHistory.end,spacing:model.menuSpacing,
+    @MainActor static func currentImage(model:AppModel,appearance:NSAppearance?,components:[MenuBarComponent]?=nil,regions:(([CGRect])->Void)?=nil)->NSImage {
+        image(tiles:tiles(model:model,components:components),ending:model.metricHistory.end,spacing:model.menuSpacing,
               graphWidth:model.menuGraphWidth,background:model.menuGraphBackground,appearance:appearance,
               warningsEnabled:model.menuCPUWarnings,typography:model.menuTypography,dividers:model.menuDividers,
-              outerPadding:model.menuOuterPadding,innerPadding:model.menuInnerPadding)
+              outerPadding:model.menuOuterPadding,innerPadding:model.menuInnerPadding,regions:regions)
     }
 
     static func color(hex:String?)->NSColor? {
@@ -97,7 +97,7 @@ enum MenuBarAppearanceRenderer {
         guard let c=color.usingColorSpace(.sRGB) else{return nil}
         return String(format:"%02X%02X%02X",Int((min(1,max(0,c.redComponent))*255).rounded()),Int((min(1,max(0,c.greenComponent))*255).rounded()),Int((min(1,max(0,c.blueComponent))*255).rounded()))
     }
-    @MainActor static func tiles(model:AppModel,preset:MenuBarPreset?=nil)->[MenuBarTile] {
+    @MainActor static func tiles(model:AppModel,preset:MenuBarPreset?=nil,components:[MenuBarComponent]?=nil)->[MenuBarTile] {
         if let preset {
             return preset.items.map {metric in
                 let style=MenuTileStyle(rawValue:preset.styles[metric.rawValue] ?? "") ?? metric.defaultTileStyle
@@ -105,7 +105,7 @@ enum MenuBarAppearanceRenderer {
             }
         }
         let sensors=Dictionary(grouping:model.menuSensorOptions,by:\.id).mapValues{$0[0]}
-        return model.effectiveMenuComponents.map{tile(component:$0,model:model,sensors:sensors)}
+        return (components ?? model.effectiveMenuComponents).map{tile(component:$0,model:model,sensors:sensors)}
     }
     @MainActor static func tile(component:MenuBarComponent,model:AppModel,sensors:[String:MenuSensorOption]?=nil)->MenuBarTile {
         if let sensor=component.sensor {
@@ -134,7 +134,7 @@ enum MenuBarAppearanceRenderer {
         let upper=max(metric.historyKind?.fixedUpper ?? 1,points.compactMap(\.value).max() ?? 0,n ?? 0)
         return MenuBarTile(metric:metric,style:component.style,label:MenuIconStore.label(component.label,fallback:metric.barLabel),value:metric.barValue(n,style:component.style),number:n,points:points,upper:upper,color:color(hex:component.colorHex),icon:MenuIconStore.icon(component.icon,metric:metric,preview:model.isFanControlPreview))
     }
-    static func image(tiles:[MenuBarTile],ending:Date,spacing:Double,graphWidth:Double,background:Bool,appearance:NSAppearance?=nil,warningsEnabled:Bool=true,typography:MenuTypography = .standard,dividers:Bool=false,outerPadding:Double=0,innerPadding:Double=0)->NSImage {
+    static func image(tiles:[MenuBarTile],ending:Date,spacing:Double,graphWidth:Double,background:Bool,appearance:NSAppearance?=nil,warningsEnabled:Bool=true,typography:MenuTypography = .standard,dividers:Bool=false,outerPadding:Double=0,innerPadding:Double=0,regions:(([CGRect])->Void)?=nil)->NSImage {
         let small=typography.labelFont,large=typography.numberFont
         let rateFont=NSFont(descriptor:large.fontDescriptor,size:min(10.5,typography.safeSize*0.87)) ?? large
         let arrowWidth:CGFloat=11
@@ -180,6 +180,15 @@ enum MenuBarAppearanceRenderer {
             return core+prefixWidths[index]+inner*2
         }
         let width=max(1,widths.reduce(0,+)+CGFloat(max(0,tiles.count-1))*gap+inset*2)
+        if let regions {
+            // Include half of each gap in the adjacent hit areas without changing the rendered strip.
+            var x:CGFloat=0
+            regions(widths.enumerated().map {index,item in
+                let span=item+(index==0 ? inset:gap/2)+(index==widths.count-1 ? inset:gap/2)
+                defer {x+=span}
+                return CGRect(x:x,y:0,width:span,height:22)
+            })
+        }
         let image=NSImage(size:NSSize(width:width,height:22),flipped:false) {_ in
             func draw() {
                 let dark=(appearance ?? NSAppearance.currentDrawing()).bestMatch(from:[.darkAqua,.aqua]) == .darkAqua

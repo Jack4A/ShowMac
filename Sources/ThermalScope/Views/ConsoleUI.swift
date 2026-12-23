@@ -51,6 +51,10 @@ struct ConsoleShell:View {
                         else if navigation.page == .device {
                             DevicePage(model:model,scrollToTop:{proxy.scrollTo("deviceTop",anchor:.top)}).id("deviceTop")
                         }
+                        else if navigation.page == .macMini && !AppDistribution.isAppStore {
+                            ClamshellModeSettings(mode:model.clamshell,busy:model.busy,showsOptions:true)
+                                .frame(maxWidth:820).frame(maxWidth:.infinity)
+                        }
                         else if navigation.page == .space {SpacePage(store:model.space)}
                         else if model.snapshot != nil {
                             switch navigation.page {
@@ -62,7 +66,7 @@ struct ConsoleShell:View {
                                 }
                             case .optimization:
                                 PerformanceDiagnosisPage(model:model)
-                            case .electricity,.tokens,.space,.care,.device:EmptyView()
+                            case .electricity,.tokens,.space,.care,.device,.macMini:EmptyView()
                             case .thermal:EmptyView()
                             case .sensors:EmptyView()
                             case .processes:

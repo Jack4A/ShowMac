@@ -146,7 +146,8 @@ import WidgetUI
                 throw ScopeError.message("Findings shortcut did not override the selected tab")
             }
             let grouped=ConsoleGroup.allCases.flatMap(\.pages)
-            guard grouped.count==ConsolePage.allCases.count-1,Set(grouped)==Set(ConsolePage.allCases.filter{$0 != .metrics}) else {
+            let expectedPages=ConsolePage.allCases.filter{$0 != .metrics && !(AppDistribution.isAppStore && $0 == .macMini)}
+            guard grouped.count==expectedPages.count,Set(grouped)==Set(expectedPages) else {
                 throw ScopeError.message("Every secondary page must belong to exactly one group")
             }
             let end=Calendar.current.date(bySettingHour:16,minute:0,second:0,of:Date())!
@@ -252,6 +253,10 @@ import WidgetUI
                 lid.setTimer(minutes:60)
                 let options=ClamshellModeSettings(mode:lid,busy:false)
                 _=try render(options.preferredColorScheme(model.colorScheme),name:theme+"-mac-mini-mode-popover",size:CGSize(width:540,height:110));count+=1
+                if !AppDistribution.isAppStore {
+                    model.navigation.page = .macMini
+                    _=try render(ConsoleShell(model:model),name:theme+"-macMini",size:ConsoleShell.minimumWindowSize);count+=1
+                }
                 model.navigation.page = .device
                 model.device.previewMetrics(at:model.metricHistory.end)
                 for (index,tab) in DeviceTab.allCases.enumerated() {
@@ -408,6 +413,9 @@ import WidgetUI
                 model.sidebarCollapsed=false
                 let previousComponents=model.menuComposition
                 model.navigation.preferencesSection = .display
+                model.navigation.showsDisplayPractice=true
+                _=try render(ConsoleShell(model:model),name:theme+"-display-practice",size:ConsoleShell.minimumWindowSize);count+=1
+                model.navigation.showsDisplayPractice=false
                 for (suffix,dimensions) in [("",ConsoleShell.minimumWindowSize),("-regular",CGSize(width:1080,height:820)),
                                             ("-laptop",CGSize(width:1440,height:900)),("-full",fullscreen)] {
                     // Exercise the narrowest editor column with a populated menu and stacked rates.
@@ -418,6 +426,10 @@ import WidgetUI
                     _=try render(ConsoleShell(model:model),name:theme+"-display"+suffix,size:dimensions);count+=1
                     model.menuComposition=previousComponents
                 }
+                let drag=model.navigation.displayTransfer
+                drag.preview(DisplayProposal(token:MenuComponentDrag.template(.network,.stacked).token,landing:.end))
+                _=try render(ConsoleShell(model:model),name:theme+"-display-drag",size:ConsoleShell.minimumWindowSize);count+=1
+                drag.preview(nil)
                 let publisher=model.widgetPublisher
                 guard !publisher.enabled,let reading=model.readings.snapshot else {
                     throw ScopeError.message("Widget fixture must remain isolated")
@@ -443,10 +455,29 @@ import WidgetUI
                 }
                 try checkWidgetPersistence(model,snapshot:widget,layouts:custom)
                 for size in WidgetCardSize.allCases {
-                    let editor=WidgetLayoutEditor(model:model,size:size,onClose:{_ in})
-                    _=try render(editor.preferredColorScheme(model.colorScheme),name:theme+"-widget-"+size.rawValue+"-popover",
-                                 size:CGSize(width:794,height:WidgetLayoutEditor.previewHeight(size)+144));count+=1
+                    let editor=WidgetLayoutEditor(model:model,size:size)
+                    _=try render(editor.environment(\.consoleLayout,ConsoleLayout(size:CGSize(width:990,height:740))).preferredColorScheme(model.colorScheme),name:theme+"-widget-"+size.rawValue+"-popover",
+                                 size:CGSize(width:960,height:size == .large ? 660:546));count+=1
                 }
+                model.navigation.displayDestination = .widgets
+                _=try render(ConsoleShell(model:model),name:theme+"-display-widgets",size:ConsoleShell.minimumWindowSize);count+=1
+                drag.preview(DisplayProposal(token:WidgetMetric.memory.rawValue,landing:.item(WidgetMetric.tokens.rawValue)))
+                _=try render(ConsoleShell(model:model),name:theme+"-display-widgets-drag",size:ConsoleShell.minimumWindowSize);count+=1
+                drag.preview(nil)
+                guard publisher.layouts==custom else {throw ScopeError.message("The widget hover preview was published")}
+                model.navigation.displayDestination = .panel
+                _=try render(ConsoleShell(model:model),name:theme+"-display-panel",size:ConsoleShell.minimumWindowSize);count+=1
+                _=try render(ConsoleShell(model:model),name:theme+"-display-panel-full",size:fullscreen);count+=1
+                let saved=model.statusPanel.cards
+                if let first=saved.first,let last=saved.last {
+                    drag.preview(DisplayProposal(token:first.id,landing:.item(last.id)))
+                    _=try render(ConsoleShell(model:model),name:theme+"-display-panel-drag",size:ConsoleShell.minimumWindowSize);count+=1
+                    drag.preview(nil)
+                }
+                guard model.statusPanel.cards==saved && model.menuComposition==previousComponents else {
+                    throw ScopeError.message("A hover preview changed the menu or popover layout")
+                }
+                model.navigation.displayDestination = .menu
                 _=try render(ConsoleShell(model:model),name:theme+"-display-custom",size:fullscreen);count+=1
                 publisher.save(original,model:model)
                 model.navigation.preferencesSection = .general
@@ -704,7 +735,7 @@ import WidgetUI
             let titles=(0..<table.numberOfRows).compactMap {
                 (table.view(atColumn:0,row:$0,makeIfNecessary:true) as? NSTableCellView)?.textField?.stringValue
             }
-            let expectedTitles=["实时监测","状态栏与小组件","用量统计","硬件管理","维护与清理","诊断与记录","设置"].map{L($0)}
+            let expectedTitles=["实时监测","状态栏与小组件","用量统计","硬件管理","电脑管理","诊断与记录","设置"].map{L($0)}
             guard titles==expectedTitles else {throw ScopeError.message("Unexpected primary navigation: "+name)}
             if let group=ConsoleGroup.allCases.first(where:{$0.pages.contains(where:{name.hasSuffix("-"+$0.rawValue)})}) {
                 guard (table.view(atColumn:0,row:table.selectedRow,makeIfNecessary:true) as? NSTableCellView)?.textField?.stringValue==L(group.title) else {

@@ -29,6 +29,18 @@ import ThermalCore
             let telemetry=try JSONDecoder().decode(SystemTelemetry.self,from:Data(json.utf8))
             model.readings.update(telemetry,publish:false)
             model.statusPanel=StatusPanelConfiguration()
+            let savedCards=model.statusPanel.cards
+            let downloadCard=StatusCardSource.metric(.download)
+            let candidate=model.projectedStatusCards(downloadCard.id,on:savedCards[0])
+            try require(candidate==[downloadCard]+savedCards && model.statusPanel.cards==savedCards,
+                        "Hovering a new card altered the saved layout")
+            try require(model.placeStatusCard(downloadCard.id,on:savedCards[0]) && model.statusPanel.cards.first==downloadCard,
+                        "Dropping a new card did not insert at the indicated position")
+            try require(model.placeStatusCard(downloadCard.id,on:savedCards.last) && model.statusPanel.cards==savedCards+[downloadCard],
+                        "Dragging a card towards the end lost its destination")
+            try require(!model.placeStatusCard("invalid",on:nil) && !model.placeStatusCard(downloadCard.id,on:downloadCard),
+                        "Stale or duplicate card unexpectedly changed the preview")
+            model.statusPanel.cards=savedCards
             try require(model.showsStatusTokenSummary,"Token summary must be available without a menu bar pin")
             try require(model.statusPanel.cards.count==5 && Set(model.statusPanel.cards.map(\.id)).count==5 && model.statusPanel.cards.contains(.metric(.power)),"Default cards missing/duplicated")
             try require(StatusCardSource.metric(.memory).value(model.readings)==50 && StatusCardSource.metric(.battery).value(model.readings)==65,"Telemetry cards reused CPU usage")

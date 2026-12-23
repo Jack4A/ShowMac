@@ -24,168 +24,82 @@ enum MenuMetric:String,CaseIterable,Identifiable,Codable {
     @MainActor func value(_ model:AppModel)->String {isToken ? model.tokenMenuReading(metric:self).text:value(model.readings)+(self == .fan ? " rpm":"")}
 }
 
-/// Both previews stay visible while the user changes menu items or the panel.
+/// One destination at a time, regardless of the window width.
 struct DisplaySettingsPage:View {
-    private enum Editor {case components,cards,appearance}
     @ObservedObject var model:AppModel
-    @Environment(\.consoleLayout) private var layout
+    @ObservedObject private var navigation:DiagnosticNavigation
     @State private var editing:MenuBarComponent?
-    @State private var editor:Editor = .components
     @State private var source:MenuComponentSource = .metric(.cpu)
+    @State private var showsAppearance=false
 
-    private var split:Bool {layout.supportsColumns}
-    // Leave enough room for both the font picker and the labeled sliders.
-    private var expandedEditor:Bool {
-        split && layout.size.height>=850 && layout.width-layout.gap-previewWidth>=565
-    }
-    private var previewWidth:CGFloat {
-        guard split else{return layout.width}
-        if layout.width-layout.gap>=788+620 {
-            return min(850,layout.width-layout.gap-620)
-        }
-        // Leave room for the source picker, three templates and the removal target.
-        return min(850,layout.width-layout.gap-max(565,(layout.width*0.42).rounded()))
-    }
+    init(model:AppModel) {self.model=model;navigation=model.navigation}
 
     var body:some View {
-        ConsoleColumns {
-            VStack(spacing:0) {
-                LiveMenuPreview(model:model)
-                Divider().opacity(0.55)
-                WidgetSettings(model:model,width:previewWidth,showsGuide:split)
+        VStack(alignment:.leading,spacing:16) {
+            HStack(spacing:10) {
+                AppSegmentedPicker(title:L("状态栏与小组件"),selection:navigation.displayDestination,
+                    choices:DisplayDestination.allCases.map{AppChoice($0,L($0.title),symbol:$0.symbol)},
+                    expands:true,onSelect:{navigation.displayDestination=$0})
+                    .frame(maxWidth:540).accessibilityIdentifier("menuSettingsSections")
+                Spacer(minLength:0)
+                Button {navigation.showsDisplayPractice.toggle()} label:{
+                    Label(L("拖拽练习"),systemImage:AppSymbols.resolve("hand.draw")).lineLimit(1)
+                }.buttonStyle(AppChoiceButtonStyle(expanded:navigation.showsDisplayPractice))
+                    .fixedSize().accessibilityIdentifier("replayDisplayPractice")
             }
-            .frame(width:previewWidth)
-            .modifier(NeutralPanelSurface())
-            editorPane.frame(maxWidth:.infinity,alignment:.leading)
-        }.appControlSize(.small)
+            if navigation.showsDisplayPractice {DisplayPractice(model:model)}
+            switch navigation.displayDestination {
+            case .menu:menuEditor
+            case .panel:StatusCardEditor(model:model,embedded:true)
+                .accessibilityIdentifier("settingsStatusCards")
+            case .widgets:WidgetLayoutEditor(model:model,size:.medium)
+            }
+        }.frame(maxWidth:1080,alignment:.leading).frame(maxWidth:.infinity,alignment:.center)
+        .appControlSize(.small)
+        .onAppear {
+            guard !model.isFanControlPreview || ProcessInfo.processInfo.environment["THERMALSCOPE_PREVIEW_GUIDE"]=="1" else{return}
+            navigation.offerDisplayPractice(defaults:model.isFanControlPreview ? nil:.standard)
+        }
+        .onDisappear {navigation.showsDisplayPractice=false}
         .sheet(item:$editing) {component in
             MenuTileEditor(model:model,componentID:component.id,metric:component.metric,onClose:{editing=nil})
                 .preferredColorScheme(model.colorScheme)
         }
     }
 
-    private var editorPane:some View {
-        VStack(alignment:.leading,spacing:layout.gap) {
-            if model.menuStyle=="custom" {
-                if split {components}
-                if expandedEditor {
-                    cards
-                    appearance
-                } else {
-                    let active:Editor=split && editor == .components ? .cards:editor
-                    AppSegmentedPicker(title:L("状态栏设置"),selection:active,choices:sections,
-                                       expands:true,onSelect:{editor=$0})
-                        .accessibilityIdentifier("menuSettingsSections")
-                    switch active {
-                    case .components:components
-                    case .cards:cards
-                    case .appearance:appearance
+    @ViewBuilder private var menuEditor:some View {
+        if model.menuStyle=="custom" {
+            MenuCompositionCanvas(model:model,source:$source,onEdit:{editing=$0})
+                .accessibilityIdentifier("settingsMenuComponents")
+            VStack(alignment:.leading,spacing:18) {
+                Button {showsAppearance.toggle()} label:{
+                    HStack {
+                        Label(L("字体与间距"),systemImage:"textformat")
+                        Spacer()
+                        Image(systemName:showsAppearance ? "chevron.up":"chevron.down")
+                            .foregroundColor(Palette.secondaryText)
+                    }.contentShape(Rectangle()).font(AppTypography.body.weight(.medium))
+                }.buttonStyle(.plain)
+                if showsAppearance {
+                    HStack(alignment:.top,spacing:20) {
+                        MenuFontControls(model:model).frame(maxWidth:280)
+                        Divider().opacity(0.5)
+                        MenuAppearanceControls(model:model)
                     }
                 }
-            } else {
-                Button(L("启用逐项定制")){enableCustomization()}.buttonStyle(AppNativeButtonStyle())
-                    .accessibilityIdentifier("settingsMenuComponents")
-                cards
-            }
-        }
-    }
-
-    private var sections:[AppChoice<Editor>] {
-        var choices:[AppChoice<Editor>]=[]
-        if !split {choices.append(AppChoice(.components,L("状态栏"),symbol:"menubar.rectangle"))}
-        choices.append(AppChoice(.cards,L("弹窗卡片"),symbol:"rectangle.grid.2x2"))
-        choices.append(AppChoice(.appearance,L("字体与间距"),symbol:"textformat"))
-        return choices
-    }
-
-    private var components:some View {
-        MenuCompositionCanvas(model:model,source:$source,onEdit:{editing=$0})
-            .accessibilityIdentifier("settingsMenuComponents")
-    }
-
-    private var cards:some View {
-        StatusCardEditor(model:model,embedded:true,usesCardTitle:expandedEditor)
-            .frame(maxWidth:.infinity).subtlePanel(padding:18)
-            .accessibilityIdentifier("settingsStatusCards")
-    }
-
-    private var appearance:some View {
-        VStack(alignment:.leading,spacing:14) {
-            if expandedEditor {
-                Text(L("字体与间距")).font(AppTypography.section).accessibilityAddTraits(.isHeader)
-                HStack(alignment:.top,spacing:16) {
-                    MenuFontControls(model:model).frame(width:232)
-                    Divider().opacity(0.5)
-                    MenuAppearanceControls(model:model)
-                }
-            } else {
-                MenuFontControls(model:model)
-                Divider().opacity(0.5)
-                MenuAppearanceControls(model:model)
-            }
-        }.frame(maxWidth:.infinity,alignment:.leading).subtlePanel(padding:18)
-            .accessibilityIdentifier("settingsMenuAppearance")
-    }
-
-    private func enableCustomization() {
-        let legacy=model.menuStyle
-        for metric in model.menuItems {
-            let style:MenuTileStyle=legacy=="icons" ? .icon:(legacy=="both" ? .iconValue:(legacy=="values" ? .value:.stacked))
-            model.menuTileStyles[metric.rawValue]=style.rawValue
-        }
-        model.menuStyle="custom"
-    }
-}
-
-private struct LiveMenuPreview:View {
-    @ObservedObject var model:AppModel
-    @ObservedObject private var history:MetricHistoryStore
-    @ObservedObject private var readings:LiveReadings
-    @ObservedObject private var tokens:TokenUsageStore
-    @Environment(\.colorScheme) private var scheme
-
-    init(model:AppModel) {
-        self.model=model;history=model.metricHistory;readings=model.readings;tokens=model.tokens
-    }
-
-    private var title:some View {
-        Label(L("状态栏预览"),systemImage:AppSymbols.resolve("menubar.rectangle"))
-            .font(AppTypography.section).fixedSize()
-    }
-
-    var body:some View {
-        Group {
-            if model.menuStyle == "custom" {
-                let image=MenuBarAppearanceRenderer.currentImage(model:model,appearance:NSAppearance(named:scheme == .dark ? .darkAqua:.aqua))
-                let strip=Image(nsImage:image).fixedSize()
-                    .accessibilityLabel(image.accessibilityDescription ?? L("状态栏预览"))
-                if #available(macOS 13,*) {
-                    // Give long menus a full row before resorting to horizontal scrolling.
-                    ViewThatFits(in:.horizontal) {
-                        HStack(spacing:0) {title;Spacer(minLength:14);strip}.frame(minHeight:32)
-                        fullRow(strip)
+            }.subtlePanel(padding:18).accessibilityIdentifier("settingsMenuAppearance")
+        } else {
+            VStack(alignment:.leading,spacing:18) {
+                MenuLivePreview(readings:model.readings,items:model.menuItems,style:model.menuStyle)
+                Button(L("启用逐项定制")) {
+                    let legacy=model.menuStyle
+                    for metric in model.menuItems {
+                        let style:MenuTileStyle=legacy=="icons" ? .icon:(legacy=="both" ? .iconValue:(legacy=="values" ? .value:.stacked))
+                        model.menuTileStyles[metric.rawValue]=style.rawValue
                     }
-                } else {
-                    fullRow(strip)
-                }
-            } else {
-                HStack(spacing:14) {
-                    title
-                    MenuLivePreview(readings:readings,items:model.menuItems,style:model.menuStyle)
-                }
-            }
-        }.padding(.horizontal,20).padding(.vertical,9)
-            .accessibilityIdentifier("liveMenuPreview")
-    }
-
-    private func fullRow(_ strip:some View)->some View {
-        VStack(alignment:.leading,spacing:6) {
-            title
-            GeometryReader {geometry in
-                ScrollView(.horizontal) {
-                    strip.frame(minWidth:geometry.size.width,minHeight:32,alignment:.trailing)
-                }
-            }.frame(height:32)
+                    model.menuStyle="custom"
+                }.buttonStyle(AppNativeButtonStyle())
+            }.subtlePanel().accessibilityIdentifier("settingsMenuComponents")
         }
     }
 }

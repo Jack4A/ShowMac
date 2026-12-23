@@ -49,6 +49,14 @@ public extension WidgetMetric {
     }
 }
 
+/// Editors attach interaction to the actual metric bounds without changing WidgetKit rendering.
+public struct WidgetMetricBounds:PreferenceKey {
+    public static var defaultValue:[WidgetMetric:Anchor<CGRect>] {[:]}
+    public static func reduce(value:inout [WidgetMetric:Anchor<CGRect>],nextValue:()->[WidgetMetric:Anchor<CGRect>]) {
+        value.merge(nextValue(),uniquingKeysWith:{_,new in new})
+    }
+}
+
 public struct WidgetStatusContent:View {
     public let snapshot:WidgetSnapshot?
     public let date:Date
@@ -88,14 +96,20 @@ public struct WidgetStatusContent:View {
     private var small:some View {
         let first=layout.metrics[0]
         return VStack(alignment:.leading,spacing:3) {
-            heading(first,font:11)
-            reading(first,font:layout.metrics.count==1 ? 36:27)
-            if layout.showsTrends {trend(first).frame(minHeight:10,maxHeight:52)}
+            metricLink(first) {
+                VStack(alignment:.leading,spacing:3) {
+                    heading(first,font:11)
+                    reading(first,font:layout.metrics.count==1 ? 36:27)
+                    if layout.showsTrends {trend(first).frame(minHeight:10,maxHeight:52)}
+                }.frame(maxWidth:.infinity,alignment:.leading)
+            }
             ForEach(Array(layout.metrics.dropFirst()),id:\.self) {kind in
-                HStack(spacing:4) {
-                    Text(title(kind)).font(.system(size:10)).lineLimit(1).minimumScaleFactor(0.75)
-                    Spacer(minLength:0)
-                    reading(kind,font:11).layoutPriority(1)
+                metricLink(kind) {
+                    HStack(spacing:4) {
+                        Text(title(kind)).font(.system(size:10)).lineLimit(1).minimumScaleFactor(0.75)
+                        Spacer(minLength:0)
+                        reading(kind,font:11).layoutPriority(1)
+                    }
                 }
             }
         }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
@@ -235,7 +249,11 @@ public struct WidgetStatusContent:View {
             if state == .unavailable {Text(t("打开ShowMac开始监测")).font(.system(size:9)).foregroundColor(.secondary).lineLimit(2)}
         }
     }
-    @ViewBuilder func metricLink<Content:View>(_ kind:WidgetMetric,@ViewBuilder content:()->Content)->some View {if linksEnabled && size != .small {Link(destination:WidgetRoute.metric(kind).url, label:content)} else {content()}}
+    @ViewBuilder func metricLink<Content:View>(_ kind:WidgetMetric,@ViewBuilder content:()->Content)->some View {
+        if !linksEnabled {content().anchorPreference(key:WidgetMetricBounds.self,value:.bounds){[kind:$0]}}
+        else if size != .small {Link(destination:WidgetRoute.metric(kind).url,label:content)}
+        else {content()}
+    }
 }
 private struct WidgetTrend:View {
     let points:[WidgetPoint]

@@ -201,7 +201,7 @@ struct NetworkPinMenu:View {
                 }
             }
             Divider()
-            Button(L("状态栏组件")+"…") {model.navigation.preferencesSection = .display;model.tab=1}
+            Button(L("状态栏组件")+"…") {model.navigation.displayDestination = .menu;model.navigation.preferencesSection = .display;model.tab=1}
         } label:{
             Label(label,systemImage:pins.isEmpty ? "pin":"pin.fill")
         }.menuStyle(BorderlessButtonMenuStyle()).fixedSize().padding(.horizontal,12).frame(height:28)

@@ -101,7 +101,10 @@ import WidgetUI
             let environment=ProcessInfo.processInfo.environment
             if let page=environment["THERMALSCOPE_PREVIEW_PAGE"] {
                 if let tab=Int(page) {model.tab=tab}
-                else if page=="menubar" || page=="widgets" {model.navigation.preferencesSection = .display;model.tab=1}
+                else if page=="menubar" || page=="widgets" || page=="panel" {
+                    model.navigation.displayDestination=DisplayDestination(rawValue:page) ?? .menu
+                    model.navigation.preferencesSection = .display;model.tab=1
+                }
                 else if let section=PreferencesSection(rawValue:page) {model.navigation.preferencesSection=section;model.tab=1}
                 else if let destination=ConsolePage(rawValue:page) {model.navigation.page=destination}
                 else if let metric=MetricKind(rawValue:page) {model.navigation.showMetric(metric);if let sensor=metric.sensor {model.timeline.sensor=sensor}}
@@ -137,7 +140,9 @@ import WidgetUI
         let view=StatusOverview(model:model,height:height,onNavigate:{[weak self] value in
             self?.statusPopover.performClose(nil);self?.navigateStatusDestination(value)
         },onSettings:{[weak self] in
-            self?.statusPopover.performClose(nil);self?.model.navigation.preferencesSection = .display;self?.showPreferences()
+            self?.statusPopover.performClose(nil)
+            self?.model.navigation.displayDestination = .panel
+            self?.model.navigation.preferencesSection = .display;self?.showPreferences()
         },onActions:{[weak self] in self?.showStatusActions()},onResize:{[weak self] height in
             self?.statusPopover.contentSize=NSSize(width:390,height:height)
         })

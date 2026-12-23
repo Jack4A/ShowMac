@@ -1,4 +1,124 @@
 {
+  "试试拖拽": {
+    "en": "Try it out",
+    "ja": "ドラッグしてみましょう",
+    "ko": "드래그해 보세요",
+    "de": "Ausprobieren",
+    "fr": "Essayez le glisser-déposer",
+    "es": "Prueba a arrastrar"
+  },
+  "拖拽练习": {
+    "en": "Try dragging",
+    "ja": "ドラッグの練習",
+    "ko": "드래그 연습",
+    "de": "Ziehen üben",
+    "fr": "Essayer de glisser",
+    "es": "Practicar"
+  },
+  "把网速拖进虚线框，或点按网速。这里只是练习。": {
+    "en": "Drag the network speed into the dashed box or click it. This is a practice layout.",
+    "ja": "通信速度を点線の枠にドラッグするか、クリックします。ここでは練習だけです。",
+    "ko": "네트워크 속도를 점선 안으로 드래그하거나 클릭하세요. 연습용 화면입니다.",
+    "de": "Ziehe die Netzwerkrate in das gestrichelte Feld oder klicke darauf. Das ist nur eine Übung.",
+    "fr": "Faites glisser le débit dans le cadre en pointillés ou cliquez dessus. C’est un exercice.",
+    "es": "Arrastra la velocidad de red al recuadro punteado o haz clic en ella. Es una práctica."
+  },
+  "放好了！": {
+    "en": "In place!",
+    "ja": "配置できました！",
+    "ko": "배치했어요!",
+    "de": "Geschafft!",
+    "fr": "Bien placé !",
+    "es": "¡En su sitio!"
+  },
+  "拖动可以排序，按 Esc 取消。这次练习不会更改设置。": {
+    "en": "Drag to reorder. Press Esc to cancel. Your settings haven’t changed.",
+    "ja": "ドラッグで並べ替え、Esc でキャンセル。設定は変わっていません。",
+    "ko": "드래그로 순서를 바꾸고 Esc로 취소하세요. 설정은 변경되지 않았습니다.",
+    "de": "Ziehen zum Sortieren, Esc zum Abbrechen. Deine Einstellungen bleiben unverändert.",
+    "fr": "Glissez pour réorganiser, Échap pour annuler. Vos réglages n’ont pas changé.",
+    "es": "Arrastra para ordenar y pulsa Esc para cancelar. No se modificaron tus ajustes."
+  },
+  "跳过": {
+    "en": "Skip",
+    "ja": "スキップ",
+    "ko": "건너뛰기",
+    "de": "Überspringen",
+    "fr": "Passer",
+    "es": "Omitir"
+  },
+  "松开添加": {
+    "en": "Drop to add",
+    "ja": "放して追加",
+    "ko": "놓아서 추가",
+    "de": "Loslassen zum Hinzufügen",
+    "fr": "Déposer pour ajouter",
+    "es": "Suelta para añadir"
+  },
+  "松开移除": {
+    "en": "Drop to remove",
+    "ja": "放して削除",
+    "ko": "놓아서 제거",
+    "de": "Loslassen zum Entfernen",
+    "fr": "Déposer pour retirer",
+    "es": "Suelta para quitar"
+  },
+  "松开替换": {
+    "en": "Drop to replace",
+    "ja": "放して置き換え",
+    "ko": "놓아서 교체",
+    "de": "Loslassen zum Ersetzen",
+    "fr": "Déposer pour remplacer",
+    "es": "Suelta para sustituir"
+  },
+  "松开移动": {
+    "en": "Drop to move",
+    "ja": "放して移動",
+    "ko": "놓아서 이동",
+    "de": "Loslassen zum Verschieben",
+    "fr": "Déposer pour déplacer",
+    "es": "Suelta para mover"
+  },
+  "拖动卡片排序，点按减号移除。": {
+    "en": "Drag cards to reorder. Click minus to remove one.",
+    "ja": "カードをドラッグして並べ替え、マイナスで削除します。",
+    "ko": "카드를 드래그해 순서를 바꾸고 빼기 버튼으로 제거하세요.",
+    "de": "Karten zum Sortieren ziehen, zum Entfernen auf Minus klicken.",
+    "fr": "Faites glisser les cartes pour les réorganiser. Cliquez sur le signe moins pour les retirer.",
+    "es": "Arrastra las tarjetas para ordenarlas. Pulsa el signo menos para quitarlas."
+  },
+  "撤销": {
+    "en": "Undo",
+    "ja": "取り消す",
+    "ko": "실행 취소",
+    "de": "Rückgängig",
+    "fr": "Annuler",
+    "es": "Deshacer"
+  },
+  "拖到指标上替换，拖动预览中的指标排序。": {
+    "en": "Drop onto a reading to replace it. Drag within the preview to reorder.",
+    "ja": "項目にドロップすると置き換え、プレビュー内でドラッグすると並べ替えます。",
+    "ko": "항목 위에 놓아 교체하거나 미리보기에서 드래그해 순서를 변경하세요.",
+    "de": "Zum Ersetzen auf einen Wert ziehen. Zum Sortieren die Werte in der Vorschau verschieben.",
+    "fr": "Déposez une mesure sur une autre pour la remplacer. Faites glisser les mesures dans l’aperçu pour les réorganiser.",
+    "es": "Arrastra a una lectura para sustituirla. Arrastra dentro de la vista previa para reordenar."
+  },
+  "拖到预览中添加，点按也可以。": {
+    "en": "Drag to the preview or click to add.",
+    "ja": "プレビューにドラッグするか、クリックして追加します。",
+    "ko": "미리보기로 드래그하거나 클릭해 추가하세요.",
+    "de": "Zur Vorschau ziehen oder zum Hinzufügen klicken.",
+    "fr": "Faites glisser vers l’aperçu ou cliquez pour ajouter.",
+    "es": "Arrastra a la vista previa o haz clic para añadir."
+  },
+  "替换所选指标": {
+    "en": "Replace selected reading",
+    "ja": "選択した項目を置き換える",
+    "ko": "선택한 항목 교체",
+    "de": "Ausgewählten Wert ersetzen",
+    "fr": "Remplacer la mesure sélectionnée",
+    "es": "Sustituir la lectura seleccionada"
+  },
   "硬件管理": {
     "en": "Hardware",
     "ja": "ハードウェア",
@@ -7,13 +127,13 @@
     "fr": "Matériel",
     "es": "Hardware"
   },
-  "维护与清理": {
-    "en": "Care & Cleanup",
-    "ja": "メンテナンスと整理",
-    "ko": "관리 및 정리",
-    "de": "Wartung & Reinigung",
-    "fr": "Entretien et nettoyage",
-    "es": "Mantenimiento y limpieza"
+  "电脑管理": {
+    "en": "Mac Management",
+    "ja": "Mac 管理",
+    "ko": "Mac 관리",
+    "de": "Mac-Verwaltung",
+    "fr": "Gestion du Mac",
+    "es": "Gestión del Mac"
   },
   "自定义小组件": {
     "en": "Customize Widget",

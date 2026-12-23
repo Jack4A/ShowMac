@@ -6,10 +6,7 @@ func valueText(_ value:Double?,_ format:String="%.0f")->String { value.map { Str
 
 struct PreferencesPage:View {
     @ObservedObject var model:AppModel
-    @ObservedObject private var lid:ClamshellModeModel
     @Environment(\.consoleLayout) private var layout
-
-    init(model:AppModel) {self.model=model;lid=model.clamshell}
 
     var body:some View {
         VStack(alignment:.leading,spacing:layout.short ? 16:22) {
@@ -45,10 +42,6 @@ struct PreferencesPage:View {
                     .frame(width:132).accessibilityIdentifier("samplingInterval")
                 AppIconButton(title:L("刷新读数"),symbol:"arrow.clockwise"){model.refresh()}
                     .disabled(model.busy)
-            }
-            if !AppDistribution.isAppStore {
-                SettingsDivider()
-                ClamshellModeSettings(mode:lid,busy:model.busy,embedded:true).modifier(SettingsRowSize())
             }
             if showTurbo {
                 SettingsDivider()
