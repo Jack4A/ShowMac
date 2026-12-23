@@ -8,6 +8,9 @@ public enum SensorCategory:String,CaseIterable,Identifiable,Codable {
         if key.hasPrefix("TG") { return .gpu }
         if key.hasPrefix("TH") { return .storage }
         if key.hasPrefix("TB") { return .battery }
+        // Virtual keys used by IORegistry fallback sensors for clock frequency.
+        if key.hasPrefix("CC") { return .cpu }
+        if key.hasPrefix("CG") { return .gpu }
         let probe=HardwareSensorReading(key:key,label:key,kind:.temperature,value:nil)
         switch SensorCatalog.meaning(probe,platform:platform)?.component {
         case .cpu:return .cpu

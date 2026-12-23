@@ -60,6 +60,16 @@ public enum SensorCatalog {
             SensorMeaning(component:component,title:title,explanation:explanation)
         }
         if reading.kind == .fan {return named(.fan,"风扇转速","风扇每分钟实际转动的次数，转速越高通常噪声也越大。")}
+        if reading.kind == .illuminance {
+            return named(.unknown,"环境光传感器","照度（lux）。由机身正面的环境光传感器实时测量。")
+        }
+        if reading.kind == .frequency {
+            // Virtual keys emitted by IORegistrySensors.readFrequency().
+            let cpu = key.hasPrefix("CC")
+            return named(cpu ? .cpu : .gpu,
+                         cpu ? "处理器时钟频率" : "图形处理器时钟频率",
+                         "当前时钟频率（MHz）。在 DVFS 调节下会随负载变化，不是最大值或额定频率。")
+        }
         if reading.kind == .temperature {
             if key.hasPrefix("TC") {return named(.cpu,"处理器温度探头","反映处理器内部或附近位置的温度。多个探头不代表多个核心。")}
             if key.hasPrefix("TG") {return named(.gpu,"图形处理器温度探头","反映图形处理器相关位置的温度。")}

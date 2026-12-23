@@ -174,6 +174,14 @@ public final class HardwareSampler: @unchecked Sendable {
                 additional.append(HardwareSensorReading(key:"ID0R",label:"ID0R",kind:.current,value:a))
             }
         }
+        // Clock frequencies: AppleSMC does not expose CPU/GPU clocks on this
+        // platform either, but the Sm8750 / Adreno IOService drivers do. The
+        // helper returns an empty array on hardware it does not recognize, so
+        // this is a free no-op on real Apple Silicon Macs.
+        additional += IORegistrySensors.readFrequency()
+        // Ambient light sensor (lux) published by Sm8750Sensors. Same as above,
+        // empty array on unsupported hardware.
+        additional += IORegistrySensors.readIlluminance()
         let p=ts_power_status(), ac=ts_ac_power()
         func percent(_ x:Int32)->Int? { (0...100).contains(x) ? Int(x):nil }
         // IOPM root domain usually supplies these. Use the IORegistry thermal
