@@ -116,3 +116,63 @@ public enum IORegistrySensors {
         return nil
     }
 }
+
+/// Fallback power telemetry sourced from AppleSmartBattery.PowerTelemetryData.
+/// Real Macs report PSTR / PDTR / VD0R / ID0R through AppleSMC. Some community
+/// macOS ports (e.g. Sm8750) ship an AppleSMC stub but still populate these
+/// fields on the smart battery driver, so we can recover whole-system watts,
+/// DC-input watts, DC-input volts and DC-input amps without opening SMC.
+public struct BatteryPowerFallback {
+    public var systemWatts: Double?   // PSTR — SystemLoad (mW), whole-device draw
+    public var inputWatts: Double?    // PDTR — SystemPowerIn (mW)
+    public var inputVolts: Double?    // VD0R — SystemVoltageIn (mV)
+    public var inputAmps: Double?     // ID0R — SystemCurrentIn (mA)
+
+    public init() {}
+}
+
+public enum AppleSmartBatteryPower {
+    private static func signedNumber(_ value: Any?) -> Double? {
+        guard let number = value as? NSNumber else { return nil }
+        let cf = number as CFNumber
+        var int: Int64 = 0
+        if CFNumberGetValue(cf, .sInt64Type, &int) { return Double(int) }
+        var d: Double = 0
+        if CFNumberGetValue(cf, .float64Type, &d) { return d }
+        return nil
+    }
+
+    /// Returns `nil` when no AppleSmartBattery is registered or none of the
+    /// expected PowerTelemetryData fields is present. Units are converted from
+    /// the wire values (mW / mV / mA) into the app's display units (W / V / A).
+    public static func read() -> BatteryPowerFallback? {
+        let service = IOServiceGetMatchingService(kIOMasterPortDefault, IOServiceMatching("AppleSmartBattery"))
+        guard service != 0 else { return nil }
+        defer { IOObjectRelease(service) }
+        guard let telemetry = IORegistryEntryCreateCFProperty(service, "PowerTelemetryData" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? [String: Any],
+              !telemetry.isEmpty else { return nil }
+
+        var result = BatteryPowerFallback()
+        var matched = false
+
+        if let mW = signedNumber(telemetry["SystemLoad"]), mW.isFinite, mW >= 0, mW <= 10_000_000 {
+            result.systemWatts = mW / 1000
+            matched = true
+        }
+        // DC-input fields are flat 0 when the charger is unplugged. Treat 0 as
+        // "no data" so we do not show "0 W / 0 V" while the device is on battery.
+        if let mW = signedNumber(telemetry["SystemPowerIn"]), mW > 0, mW <= 10_000_000 {
+            result.inputWatts = mW / 1000
+            matched = true
+        }
+        if let mV = signedNumber(telemetry["SystemVoltageIn"]), mV > 0, mV <= 1_000_000 {
+            result.inputVolts = mV / 1000
+            matched = true
+        }
+        if let mA = signedNumber(telemetry["SystemCurrentIn"]), mA != 0, abs(mA) < 100_000 {
+            result.inputAmps = mA / 1000
+            matched = true
+        }
+        return matched ? result : nil
+    }
+}

@@ -136,7 +136,7 @@ public final class HardwareSampler: @unchecked Sendable {
             guard reading.kind == .temperature,let value=reading.value else{return nil}
             return SensorReading(key:reading.key,label:reading.label,celsius:value)
         }
-        let additional=hardwareReadings.filter{$0.kind != .temperature || $0.value == nil}
+        var additional=hardwareReadings.filter{$0.kind != .temperature || $0.value == nil}
         // When AppleSMC is unreachable (e.g. privilege-restricted stub on community
         // Snapdragon macOS ports) or exposes no temperature keys, fall back to the
         // matching IORegistry thermal driver. Cheap no-op on real Apple Silicon.
@@ -154,6 +154,26 @@ public final class HardwareSampler: @unchecked Sendable {
             #endif
         }
         ticks+=1
+        // Whole-device / DC-input power rails: real Macs publish PSTR/PDTR/VD0R/ID0R
+        // via AppleSMC. On machines where SMC is a stub (e.g. Sm8750 macOS port),
+        // the same numbers are published by the smart battery firmware through
+        // PowerTelemetryData → SystemLoad / SystemPowerIn / SystemVoltageIn /
+        // SystemCurrentIn. Fill them in only when SMC never produced these keys.
+        if additional.first(where:{$0.key == "PSTR" && $0.kind == .power}) == nil,
+           let power = AppleSmartBatteryPower.read() {
+            if let w = power.systemWatts {
+                additional.append(HardwareSensorReading(key:"PSTR",label:"PSTR",kind:.power,value:w))
+            }
+            if additional.first(where:{$0.key == "PDTR" && $0.kind == .power}) == nil, let w = power.inputWatts {
+                additional.append(HardwareSensorReading(key:"PDTR",label:"PDTR",kind:.power,value:w))
+            }
+            if additional.first(where:{$0.key == "VD0R" && $0.kind == .voltage}) == nil, let v = power.inputVolts {
+                additional.append(HardwareSensorReading(key:"VD0R",label:"VD0R",kind:.voltage,value:v))
+            }
+            if additional.first(where:{$0.key == "ID0R" && $0.kind == .current}) == nil, let a = power.inputAmps {
+                additional.append(HardwareSensorReading(key:"ID0R",label:"ID0R",kind:.current,value:a))
+            }
+        }
         let p=ts_power_status(), ac=ts_ac_power()
         func percent(_ x:Int32)->Int? { (0...100).contains(x) ? Int(x):nil }
         // IOPM root domain usually supplies these. Use the IORegistry thermal
