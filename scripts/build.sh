@@ -12,6 +12,9 @@ if [[ -z "${DEVELOPER_DIR:-}" && "$(xcode-select -p)" == /Library/Developer/Comm
     done
 fi
 SDK="${THERMALSCOPE_SDK:-$(xcrun --sdk macosx --show-sdk-path)}"
+# With a separately installed SDK, swiftc can compile against -sdk but still
+# stamp the link with Xcode's default SDK unless SDKROOT matches.
+export SDKROOT="$SDK"
 ARCH="${THERMALSCOPE_ARCH:-$(uname -m)}"
 MINIMUM_OS="$(/usr/libexec/PlistBuddy -c 'Print LSMinimumSystemVersion' "$ROOT/Resources/Info.plist")"
 # SwiftPM in Xcode 27 silently raises a macOS 11 package to macOS 12. Fail
@@ -22,7 +25,7 @@ from pathlib import Path
 sdk=Path(sys.argv[1]);target=tuple(map(int,sys.argv[2].split('.')))
 minimum=json.loads((sdk/'SDKSettings.json').read_text())['SupportedTargets']['macosx']['MinimumDeploymentTarget']
 if tuple(map(int,minimum.split('.')))>target:
-    raise SystemExit(f'This SDK requires macOS {minimum}; select full Xcode 26.5/26.6 with DEVELOPER_DIR to build for macOS {sys.argv[2]}.')
+    raise SystemExit(f'This SDK requires macOS {minimum}. Set THERMALSCOPE_SDK to the macOS 26.5 SDK to build for macOS {sys.argv[2]}.')
 PY
 case "$ARCH" in x86_64|arm64) ;; *) echo "Unsupported architecture: $ARCH" >&2; exit 1;; esac
 DEFAULT_BUILD_DIR="$ROOT/.build"

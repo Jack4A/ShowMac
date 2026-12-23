@@ -233,7 +233,7 @@ ShowMac 会先建立仅用于恢复休眠的开机保护，再启用系统 `disa
 
 ## 源码构建与检查
 
-源码构建需要 Git、Python 3、通过 [rustup](https://rustup.rs/) 安装的 **Rust 1.97.1**，以及包含 macOS 26.5 SDK 的完整 **Xcode 26.5/26.6**。Xcode 27 会将最低部署版本抬高到 macOS 12，不用于此 macOS 11 发布构建。项目没有第三方 Swift 包依赖；原生 Agent 引擎直接使用随仓库提供的 Tokscale 和固定 Cargo 锁文件，首次构建需要编译 Rust 依赖。请按本机 Xcode 的安装位置修改下方 `DEVELOPER_DIR`。
+源码构建需要 Git、Python 3、通过 [rustup](https://rustup.rs/) 安装的 **Rust 1.97.1**，以及完整 Xcode 和 **macOS 26.5 SDK**。可使用 Xcode 26.5/26.6，或为 Xcode 27 显式指定独立安装的 26.5 SDK，确保最低部署版本仍为 macOS 11。项目没有第三方 Swift 包依赖；原生 Agent 引擎直接使用随仓库提供的 Tokscale 和固定 Cargo 锁文件，首次构建需要编译 Rust 依赖。请按本机 Xcode 的安装位置修改下方 `DEVELOPER_DIR`。
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer
@@ -254,7 +254,7 @@ make perf-smoke
 
 检查覆盖领域策略、发布验证、性能工具、本地化、菜单/卡片渲染和兼容布局。模拟压测使用独立进程，不写风扇、睿频或电源设置。standard/soak 配置、预算与验证边界见 [压测指南](docs/performance/SUITE.txt)。
 
-推送 `main`、提交 PR 或手动运行工作流会生成 Intel/ARM64 构建附件。推送匹配版本标签后，CI 在双架构包和跨系统外观检查通过后发布附件。打包命令、校验值、签名状态及流程见 [CI 与发布](docs/CI-RELEASE.md)。
+官网下载版使用维护者本机的 `make release` 进行双架构构建、Developer ID 签名、Apple 公证和 GitHub 发布。GitHub Actions 仅在 PR 或手动触发时执行补充检查。详见[本机发布流程](docs/CI-RELEASE.md)。
 
 ## 项目文档
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare checked ShowMac CI artifacts for local Xcode signing and notarization."""
+"""Prepare checked ShowMac builds for local Xcode signing and notarization."""
 import argparse
 from datetime import datetime, timezone
 import hashlib
@@ -19,8 +19,8 @@ ARCHES = {"arm64": "-arm64", "x86_64": ""}
 CHECKS = ["developer_id_application", "secure_timestamp", "hardened_runtime", "stapled_ticket", "gatekeeper"]
 
 
-def run(*args):
-    subprocess.run(args, check=True)
+def run(*args, **options):
+    return subprocess.run(args, check=True, **options)
 
 
 def require(condition, message):
@@ -63,7 +63,7 @@ def validate_identity(app, arch, manifest):
 
 def prepare(source, archive, arch, manifest):
     require(manifest["product"] == "showmac" and manifest["signing"] == "ad-hoc"
-            and manifest["notarized"] is False, "Expected the checked, ad-hoc desktop CI build")
+            and manifest["notarized"] is False, "Expected the checked, ad-hoc desktop build")
     relative = "Applications/" + APP
     app = archive / "Products" / relative
     app.parent.mkdir(parents=True)
@@ -75,8 +75,9 @@ def prepare(source, archive, arch, manifest):
     run("codesign", "--verify", "--deep", "--strict", app)
     meta = info(app)
     props = {key: meta[key] for key in ("CFBundleIdentifier", "CFBundleVersion", "CFBundleShortVersionString")}
-    props.update(ApplicationPath=relative, Architectures=[arch], SigningIdentity="Sign to Run Locally")
-    data = dict(ArchiveVersion=2, ApplicationProperties=props, Name="ShowMac", SchemeName="ShowMac",
+    props.update(ApplicationPath=relative, Architectures=[arch], SigningIdentity="Sign to Run Locally", Team=TEAM)
+    label = "Apple Silicon" if arch == "arm64" else "Intel"
+    data = dict(ArchiveVersion=2, ApplicationProperties=props, Name=f"ShowMac {label} {manifest['build']}", SchemeName="ShowMac",
                 CreationDate=datetime.now(timezone.utc).replace(tzinfo=None))
     (archive / "Info.plist").write_bytes(plistlib.dumps(data))
 
@@ -91,8 +92,13 @@ def submit(archive, arch, manifest):
     options = archive.parent / "developer-id.plist"
     options.write_bytes(plistlib.dumps(dict(method="developer-id", teamID=TEAM,
                                             destination="upload", signingStyle="automatic")))
-    run("xcodebuild", "-exportArchive", "-archivePath", archive, "-exportOptionsPlist", options,
-        "-exportPath", archive.parent / ("upload-" + arch), "-allowProvisioningUpdates")
+    try:
+        run("xcodebuild", "-exportArchive", "-archivePath", archive, "-exportOptionsPlist", options,
+            "-exportPath", archive.parent / ("upload-" + arch), "-allowProvisioningUpdates",
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    except subprocess.CalledProcessError as error:
+        print(error.stdout)
+        raise
     marker.touch()
 
 
@@ -140,9 +146,14 @@ def verify_signed_package(package, arch, manifest):
         verify_distribution(restored / APP, arch, manifest)
 
 
+def signed_manifest(manifest, package):
+    return dict(manifest, signing="developer-id", team_id=TEAM, notarized=True, archive_sha256=digest(package),
+                checks=manifest["checks"] + CHECKS)
+
+
 def finish(source, archive, arch, manifest, output):
     suffix = ARCHES[arch]
-    with tempfile.TemporaryDirectory(dir=archive.parent) as name:
+    with tempfile.TemporaryDirectory(dir=output.parent) as name:
         export = Path(name) / "export"
         run("xcodebuild", "-exportNotarizedApp", "-archivePath", archive, "-exportPath", export)
         app = export / APP
@@ -152,8 +163,7 @@ def finish(source, archive, arch, manifest, output):
             run("ditto", "-x", "-k", files[0], export)
         package = output / manifest["archive"]
         run("ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", app, package)
-    manifest.update(signing="developer-id", team_id=TEAM, notarized=True, archive_sha256=digest(package),
-                    checks=manifest["checks"] + CHECKS)
+    manifest = signed_manifest(manifest, package)
     notes = output / ("INSTALL" + suffix + ".txt")
     notes.write_text(signed_instructions((source / notes.name).read_text()))
     record = output / ("release-manifest" + suffix + ".json")
@@ -162,12 +172,25 @@ def finish(source, archive, arch, manifest, output):
         "".join(f"{digest(path)}  {path.name}\n" for path in (package, notes, record)))
 
 
+def finish_pair(source, work, records, version, commit, archives):
+    destination = work / "signed"
+    require(not destination.exists(), "Refusing to replace a previously verified pair")
+    with tempfile.TemporaryDirectory(dir=work) as staging:
+        folder = Path(staging) / "pair"
+        folder.mkdir()
+        for arch, manifest in records.items():
+            finish(source, archives[arch], arch, manifest, folder)
+        verify_pair(folder, version, commit, public=True)
+        folder.rename(destination)
+    print(f"Verified both Developer ID packages at {destination}. No public release was changed.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("step", choices=("prepare", "submit", "finish"))
     parser.add_argument("source", type=Path, help="Directory with the eight original checked release artifacts")
     parser.add_argument("workspace", type=Path, help="Separate local directory for archives and signed output")
-    parser.add_argument("--commit", required=True, help="Full checked CI commit SHA")
+    parser.add_argument("--commit", required=True, help="Full checked source commit SHA")
     parser.add_argument("--arch", choices=ARCHES, help="Submit just one architecture, e.g. after a partial upload")
     args = parser.parse_args()
     if args.arch and args.step != "submit":
@@ -190,16 +213,8 @@ def main():
             if args.arch is None or args.arch == arch:
                 submit(work / (arch + ".xcarchive"), arch, manifest)
         return
-    destination = work / "signed"
-    require(not destination.exists(), "Refusing to replace a previously verified pair")
-    with tempfile.TemporaryDirectory(dir=work) as staging:
-        folder = Path(staging) / "pair"
-        folder.mkdir()
-        for arch, manifest in records.items():
-            finish(source, work / (arch + ".xcarchive"), arch, manifest, folder)
-        verify_pair(folder, version, args.commit, public=True)
-        folder.rename(destination)
-    print(f"Verified both Developer ID packages at {destination}. No public release was changed.")
+    finish_pair(source, work, records, version, args.commit,
+                {arch: work / (arch + ".xcarchive") for arch in records})
 
 
 if __name__ == "__main__":

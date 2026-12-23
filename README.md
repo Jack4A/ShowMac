@@ -233,7 +233,7 @@ Rendered from **v1.18.36 / build 303**, using the English interface and isolated
 
 ## Build and check
 
-Source builds require Git, Python 3, [rustup](https://rustup.rs/) with **Rust 1.97.1**, and full **Xcode 26.5/26.6 with the macOS 26.5 SDK**. Xcode 27 raises the deployment floor to macOS 12 and is not used for the macOS 11 release build. There are no third-party Swift package dependencies; the native agent engine vendors Tokscale and uses pinned Cargo lockfiles. The first build compiles its Rust dependencies. Adjust `DEVELOPER_DIR` below to your Xcode installation.
+Source builds require Git, Python 3, [rustup](https://rustup.rs/) with **Rust 1.97.1**, and full Xcode with the **macOS 26.5 SDK**. Use Xcode 26.5/26.6 or explicitly select a separately installed 26.5 SDK with Xcode 27 to keep the macOS 11 deployment target. There are no third-party Swift package dependencies; the native agent engine vendors Tokscale and uses pinned Cargo lockfiles. The first build compiles its Rust dependencies. Adjust `DEVELOPER_DIR` below to your Xcode installation.
 
 ```sh
 export DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer
@@ -254,7 +254,7 @@ make perf-smoke
 
 Checks cover core policies, release verification, performance tools, localization, menu/card rendering and compatibility layouts. The synthetic stress suite uses isolated processes and does not write fan, Turbo or power settings. See the [performance guide](docs/performance/SUITE.txt) for standard/soak profiles, budgets and validation limits.
 
-Pushes to `main`, pull requests and manual workflow runs produce Intel/ARM64 build artifacts. A matching version tag publishes verified release assets after package and cross-version appearance checks pass. Packaging commands, checksums, signing status and the workflow are documented in [CI and releases](docs/CI-RELEASE.md).
+Maintainers run `make release` on a local Mac to build both architectures, sign with Developer ID, notarize with Apple and publish to GitHub. GitHub Actions runs supplemental checks on pull requests or manual dispatch. See [local releases](docs/CI-RELEASE.md).
 
 ## Project documentation
 

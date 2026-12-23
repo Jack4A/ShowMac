@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare measured app chrome from the same binary on macOS 26 and 27."""
+"""Compare measured app chrome between systems or local architecture builds."""
 import argparse
 import json
 from pathlib import Path
@@ -8,7 +8,7 @@ from pathlib import Path
 def compare(root):
     captures = sorted(Path(root).glob("*/appearance-metrics.json"))
     if len(captures) != 2:
-        raise ValueError("Expected captures from exactly two macOS versions")
+        raise ValueError("Expected exactly two sets of captures")
     first, second = [json.loads(path.read_text()) for path in captures]
     expected = {theme + "-" + page for theme in ["light", "dark"]
                 for page in ["metrics", "thermal", "sensors", "optimization", "electricity", "tokens", "metric", "settings", "popover"]}
@@ -38,5 +38,7 @@ def compare(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--architectures", action="store_true", help="Compare local ARM and Intel captures")
     args = parser.parse_args()
-    print(f"PASS: {compare(args.directory)} cross-version layouts retain geometry and measured sidebar/selection colors")
+    scope = "cross-architecture" if args.architectures else "cross-version"
+    print(f"PASS: {compare(args.directory)} {scope} layouts retain geometry and measured sidebar/selection colors")

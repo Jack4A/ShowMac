@@ -3,12 +3,11 @@
 import argparse
 import json
 from pathlib import Path
-import plistlib
-import re
 import subprocess
 import tempfile
 
 from developer_id import ROOT, digest, require, verify_pair
+from release_local import check_appearance, check_tree, current_release, git, verify_local
 
 
 def gh(*args):
@@ -33,43 +32,60 @@ def check_assets(folder, assets):
                 f"Draft asset mismatch for {file.name}")
 
 
-def check_build(folder, repo, commit):
-    runs = {json.loads(p.read_text()).get("workflow_run_url") for p in folder.glob("release-manifest*.json")}
-    require(len(runs) == 1, "Both builds must come from one CI run")
-    match = re.fullmatch("https://github.com/" + re.escape(repo) + r"/actions/runs/(\d+)", runs.pop() or "")
-    require(match, "Missing CI run for this repository")
-    run = json.loads(gh("api", f"repos/{repo}/actions/runs/{match[1]}"))
-    require(run["path"] == ".github/workflows/build-release.yml" and run["head_sha"] == commit
-            and run["event"] in ("workflow_dispatch", "push") and run["conclusion"] == "success",
-            "This CI run has not passed the release checks")
+def check_remote(tag, commit):
+    refs = git("ls-remote", "origin", "refs/heads/*", f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}")
+    refs = {ref: sha for sha, ref in (line.split() for line in refs.splitlines())}
+    require(any(sha == commit for ref, sha in refs.items() if ref.startswith("refs/heads/")),
+            "Push the exact release commit to origin before creating the draft")
+    require(f"refs/tags/{tag}" not in refs, "A remote release tag already exists, refusing to overwrite it")
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--publish", action="store_true", help="Publish the verified draft. Default is verification only.")
-    args = parser.parse_args()
-    repo = gh("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner").strip()
-    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    version = plistlib.loads((ROOT / "Resources/Info.plist").read_bytes())["CFBundleShortVersionString"]
+def ensure_draft(repo, tag, commit, signed):
+    releases = json.loads(gh("release", "list", "--repo", repo, "--limit", "100",
+                             "--json", "tagName,isDraft,isLatest"))
+    for item in releases:
+        if item["isLatest"]:
+            require(tuple(map(int, tag[1:].split("."))) > tuple(map(int, item["tagName"].lstrip("v").split("."))),
+                    "The release must be newer than the current public version")
+    if any(item["tagName"] == tag for item in releases):
+        return  # draft() below must still match the commit, status and all eight local assets.
+    gh("release", "create", tag, "--repo", repo, "--draft", "--target", commit,
+       "--title", f"ShowMac {tag} · Intel + Apple Silicon",
+       "--notes-file", str(ROOT / f"docs/releases/{tag}.md"), *map(str, sorted(signed.iterdir())))
+
+
+def publish_signed(publish):
+    work, version, build, commit = current_release()
+    signed = verify_local(work, version, build, commit)
+    check_appearance(signed)
+    check_tree(commit)
     tag = "v" + version
+    repo = gh("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner").strip()
+    require(repo == "Jack4A/ShowMac", "Unexpected GitHub repository")
+    check_remote(tag, commit)
+    if publish:
+        ensure_draft(repo, tag, commit, signed)
     before = draft(repo, tag, commit)
+    check_assets(signed, before["assets"])
     with tempfile.TemporaryDirectory() as name:
         folder = Path(name)
         gh("release", "download", tag, "--repo", repo, "--dir", name)
         check_assets(folder, before["assets"])
         verify_pair(folder, version, commit, public=True)
-        check_build(folder, repo, commit)
-        remote = subprocess.check_output(["git", "ls-remote", "origin", f"refs/tags/{tag}", f"refs/tags/{tag}^{{}}"],
-                                         cwd=ROOT, text=True).splitlines()
-        require(not remote or remote[-1].split()[0] == commit, "Tag points to a different commit")
+        check_remote(tag, commit)
         current = draft(repo, tag, commit)
         require(current["id"] == before["id"], "Release draft changed during verification")
         check_assets(folder, current["assets"])
-        if args.publish:
+        check_assets(signed, current["assets"])
+        check_tree(commit)
+        if publish:
             print(gh("release", "edit", tag, "--repo", repo, "--draft=false", "--latest"))
         else:
             print(f"{repo} {tag} is verified and still a draft.")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--publish", action="store_true",
+                        help="Create or resume a draft and publish it after verifying it against the local signed pair.")
+    publish_signed(parser.parse_args().publish)

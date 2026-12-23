@@ -1,88 +1,52 @@
-# CI 与发布 / CI and releases
+# 在本机 Mac 发布 ShowMac
 
-工作流：[Build and Release](https://github.com/Jack4A/ShowMac/actions/workflows/build-release.yml)。
+官网下载版使用维护者的 Mac 构建、签名和公证。GitHub 托管源码、版本标签和公开附件。发布脚本不启动或查询 Actions，也不下载 Actions 构建包。
 
-## 自动构建
+## 准备版本
 
-推送 `main`、提交 PR 或从 Actions 手动运行，都会执行 `make check`，然后产出 ARM64 和 Intel 两套构建附件，保留 14 天。`make check` 使用明确的 macOS SDK 和 SwiftPM native 构建后端，包含领域检查、性能工具单元测试、发布附件校验测试、隐藏视图采样、本地化和六组菜单/卡片/告警诊断。本地化检查要求英文完整，并核对各语种已有翻译、明确的英文回退、繁体转换与格式参数。测试使用隔离数据，不授权或写入真实硬件。
+1. 更新 `Resources/Info.plist` 的三段版本号与构建号、两份 README、`docs/INSTALL*.txt` 和中英文发布说明 `docs/releases/vX.Y.Z.md`。界面变化时同步更新对应的截图和采集记录。
+2. 在本机提交源码，保持工作区干净。使用完整 Xcode、macOS 26.5 SDK、Python 3、Rust 1.97.1、Node.js 22 和 GitHub CLI。Apple Silicon Mac 需要 Rosetta 来运行 Intel 版验证。
+3. 在 Xcode 中登录 ShowMac 的 Apple Developer 团队 `35PQA6NV57`，使用 Developer ID Application 或团队的云签名权限。不要把证书、私钥、令牌或账号密码写入仓库。此流程只分发官网下载版，不向 App Store 提交。
 
-构建使用 GitHub 的 `macos-26` 托管 runner，明确选择 Xcode 26.6 / macOS 26.5 SDK，并以 macOS 11 为部署目标。Xcode 27 / SwiftPM 会将最低目标抬高到 macOS 12，因此不能用于此发布构建。ARM64 执行原生隔离检查，Intel 为交叉编译包；清单明确记录运行时验证范围。官方 Actions 均固定到完整提交 SHA。
+本机脚本优先使用 `THERMALSCOPE_SDK` 指定的 SDK。如果未指定，依次检查当前 Xcode 和 `/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk`。这台 Mac 可使用 Xcode 27 和单独安装的 26.5 SDK。脚本不切换系统级 Xcode。构建仍检查二进制文件的实际 SDK、macOS 11 部署目标、弱链接和 Swift 运行库。
 
-同一份已检查的应用在 macOS 26 与 macOS 27 上用带标题栏的原生窗口渲染浅色和深色场景，保存 PNG，并对比其中 18 个场景的布局。检查覆盖侧栏宽高、起点、底部设置位置和选中态。标题栏和内容区使用相同的中性底色，按浅色和深色分别校验。检查还会核对导航图标的尺寸、模板和着色、内容区透明度以及减少透明度和增强对比度下的控件材质。缺少测量或出现偏移会阻止版本发布。
+## 常规发布
 
-## 使用 Apple 账号签名和公证官网下载版
-
-在本机使用 Xcode 登录 ShowMac 所属的 Apple Developer 团队。Xcode 的 Developer ID 分发流程需要该团队的证书或云签名权限。Apple Distribution 和 Apple Development 证书无法用于此渠道。密钥保留在 Apple 或本机钥匙串。
-
-1. 在 GitHub Actions 运行 **Build and Release**，保持 `publish=false`，等两种架构和跨系统外观检查全部通过。版本标签触发的工作流只构建和检查。`publish=true` 只发布已经签名并通过公证的草稿。
-2. 在与工作流相同的源码提交上，从这一次运行下载两个架构的附件，选择新的工作目录。先设置 `run_id` 为已核对的 Actions 运行编号。以下命令只在本机准备两个带增强运行时的 Xcode 归档。
-
-   ```sh
-   set -e
-   revision="$(git rev-parse HEAD)"
-   input="build/ci-$run_id"
-   work="build/signing-$run_id"
-   test "$(gh run view "$run_id" --json headSha,conclusion --jq '.headSha + " " + .conclusion')" = "$revision success"
-   gh run download "$run_id" --name release-arm64 --dir "$input"
-   gh run download "$run_id" --name release-x86_64 --dir "$input"
-   python3 scripts/developer_id.py prepare "$input" "$work" --commit "$revision"
-   ```
-
-   只使用本仓库已审查的构建产物。准备过程校验版本、提交、包内容和校验值。
-3. 确认使用该团队签名后执行下方命令。Xcode 可按需创建云管理的 Developer ID 证书，并将应用提交给 Apple 公证。不会向 App Store 上架。已提交的架构会跳过，单独重试某个未提交架构可追加 `--arch arm64` 或 `--arch x86_64`。
-
-   ```sh
-   python3 scripts/developer_id.py submit "$input" "$work" --commit "$revision"
-   ```
-
-4. 两个架构获批后，导出带公证票据的应用。验证程序会在 macOS 上对解压后的包检查团队、Developer ID、可信时间戳、增强运行时、公证票据和 Gatekeeper。任一检查失败都不会生成最终的 `signed` 目录。若 Apple 仍在处理，稍后再次运行 `finish`。
-
-   ```sh
-   python3 scripts/developer_id.py finish "$input" "$work" --commit "$revision"
-   ```
-
-5. 仅将 `$work/signed` 下的八个附件用于新版本发布。同步发布说明中的签名状态，先在 GitHub 建草稿，核对上传大小和 SHA-256 后再发布。不要覆盖旧版本。网站从公开发布页重新下载附件后，在 macOS 上验证并按真实签名状态生成中英文提示。首次下载打开确认与硬件控制授权仍由 macOS 管理。
-
-参考 [Apple Developer ID 证书](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/)、[Xcode 云签名](https://developer.apple.com/help/account/certificates/cloud-managed-certificates/) 和 [Apple 公证流程](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)。
-
-## 发布已签名的版本
-
-1. 在构建前更新 `Resources/Info.plist` 的版本和构建编号、两份 README、两份安装说明与 `docs/releases/vX.Y.Z.md`。
-2. 通过上面的流程得到本地 `$work/signed`。用经过验证的源码提交创建 GitHub 草稿。此前已经发布的版本不再修改。
-
-   ```sh
-   version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)"
-   gh release create "v$version" --draft --target "$revision" \
-     --title "ShowMac v$version · Intel + Apple Silicon" \
-     --notes-file "docs/releases/v$version.md" "$work"/signed/*
-   python3 scripts/publish_signed.py
-   ```
-
-3. 从经过验证的提交执行 `python3 scripts/publish_signed.py --publish`，或在同一提交上手动运行工作流并勾选 `publish`。两种方式都会重新下载草稿，检查八个附件的大小、SHA-256、来源、团队、时间戳、Gatekeeper 和公证票据，失败时不发布。脚本不接受临时签名包。GitHub 在正式发布时创建版本标签。
-4. 重新下载已发布的附件，按 [官网说明](../website/README.md) 构建并部署。不要把本地测试包上传到官网。
-
-## 本地打包与校验
-
-要求工作区干净，输出目录必须不存在：
+将本次提交推到仓库的发布分支或当前开发分支，确认它是该分支的最新提交。无需事先打标签。执行以下命令会向 Apple 提交公证，在验证通过后公开发布 GitHub Release。
 
 ```sh
-THERMALSCOPE_ARCH=arm64 bash scripts/package-release.sh build/releases/local-arm64
-THERMALSCOPE_ARCH=x86_64 bash scripts/package-release.sh build/releases/local-intel
+make release
 ```
 
-将两套包各自的 ZIP、INSTALL、manifest 和 SHA256SUMS 文件复制到一个新目录，然后运行：
+本机先执行原生用例、Rust 引擎和网站测试，分别构建 Apple Silicon 与 Intel 包，校验两套原始附件并准备 Xcode 归档。每个版本和提交的文件保存在 `build/local-releases/v<版本>-<完整提交 SHA>/`。中断后在同一提交重新执行即可继续，已成功提交的架构会跳过上传。
 
-```sh
-python3 scripts/verify-release-assets.py build/releases/pair \
-  --version 1.17.4 --commit "$(git rev-parse HEAD)"
-```
+### Xcode 签名和公证
 
-## Signing and validation scope
+- 命令行通过 `xcodebuild` 的 Developer ID 分发流程上传。若 Apple 仍在处理，等批准后重新执行原命令即可导出。
+- 遇到 `exportArchive No Accounts` 时，脚本会打开本机 Xcode Organizer。针对尚未提交的 Apple Silicon 和 Intel 归档分别选择 **Distribute App → Direct Distribution**，核对团队、Developer ID、架构和构建号后提交。若需自定义分发方式，选择 **Custom → Developer ID → Upload**。
+- 显示 **Ready to distribute** 后再次执行原命令。脚本按归档创建时间、应用信息和产品文件摘要匹配 Organizer 导入的副本，核对开发团队及 Apple 上传与处理结果。若有架构尚未获批，保留当前工作目录，避免重复提交。
 
-CI creates ad-hoc test packages. The release step accepts only Developer ID packages notarized by Apple. No signing credentials are stored in CI. All binaries are checked for signatures, target architecture, SDK stamp and system-only dependencies. Manifests record the source commit, architecture, SDK, builder and workflow URL. Native fixture checks and cross-compiled static checks are distinguished explicitly. This does not replace physical fan-control, older-system, sleep/resume or long-duration validation.
+### 公开发布与官网
 
-Pushes and pull requests build artifacts only. Tags are build-only. Set publish only for an existing signed draft. Published assets are never overwritten by reruns.
+1. 从 Xcode 导出带公证票据的两个 ZIP。核对原始包、归档输入和签名清单中的来源、SDK、版本、构建号和提交，并比对签名前后的二进制构建 UUID 和应用资源。解压后检查主程序、小组件、辅助程序及动态库的团队、签名、可信时间戳和增强运行时，并验证公证票据与 Gatekeeper。
+2. 在这台 Mac 上分别运行两个正式包的隔离界面测试，比较 18 组浅色与深色窗口的布局和颜色。Intel 版通过 Rosetta 运行。该检查不代表已在不同 macOS 版本或 Intel 真机上运行。
+3. `make release` 创建或复用同一提交的 GitHub 草稿，上传 `signing/signed/` 中的八个附件。首次上传后重新下载，逐个核对大小和 SHA-256，再校验签名与公证。只有草稿及本地包仍一致、工作区未变且版本标签尚不存在时才会公开并标为最新版。已有草稿缺少附件或内容不符时停止，不覆盖旧版本。
+4. 发布后核对公开标签和八个附件。若发布提交来自开发分支，确认可以快进后将 `main` 同步到该提交。按[官网说明](../website/README.md)从公开 Release 重新下载并构建、部署，复查中英文页面、版本接口、两个下载跳转和 ZIP 摘要。脚本本身不推送分支或部署官网。
 
-The checks also render fourteen light/dark layouts using the macOS 11/12 control paths on the current runner. A separate matrix renders the exact same checked binary in titled windows on macOS 26 and 27, uploads PNGs and measurements, and blocks publication if sidebar geometry or measured colors drift. This is not old-OS runtime certification; physical-device macOS 11/12 validation remains pending.
+## 分步运行
 
-Runner references: [macOS 26 software](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md), [Apple deployment targets](https://developer.apple.com/xcode/system-requirements).
+| 命令 | 完成后停在 |
+| --- | --- |
+| `make release-prepare` | 本地测试、双架构打包与 Xcode 归档，不提交给 Apple |
+| `make release-sign` | 本机签名、公证和导出，不访问 GitHub Release |
+| `make release-verify` | 复验本地签名包、来源与双架构界面，不上传 |
+| `python3 scripts/publish_signed.py` | 核验已有远程草稿，不创建或发布 |
+| `make release` | 依次执行准备、签名、验证和 GitHub 正式发布 |
+
+## 可选的跨系统检查
+
+[Desktop checks](https://github.com/Jack4A/ShowMac/actions/workflows/build-release.yml) 仅在 PR 或手动触发时运行，保留 macOS 26 / 27 同一二进制文件的外观对比和临时签名测试包。工作流只读，推送 `main` 或版本标签不会启动它。远端排队、超时和测试附件均不参与本机发布。macOS 11/12 真机、硬件写入、睡眠唤醒和长时间验证仍需单独进行。
+
+## Local release summary
+
+Run `make release` from a clean, pushed release commit on the maintainer’s Mac. It builds both architectures, submits them to Apple with Developer ID, verifies the notarized downloads locally and publishes a checked GitHub draft. If Xcode opens Organizer, distribute each pending archive via Developer ID and rerun the command after Apple approval. Use `make release-prepare` for a build without submission. Follow the [website instructions](../website/README.md) after publication. GitHub Actions is optional and has no release permissions.

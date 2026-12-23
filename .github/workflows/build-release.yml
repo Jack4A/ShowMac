@@ -1,16 +1,9 @@
-name: Build and Release
+name: Desktop checks
 
+# Release builds and Developer ID distribution run on the maintainer's Mac.
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
-    inputs:
-      publish:
-        description: Verify and publish an existing signed and notarized draft for this commit
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -20,7 +13,7 @@ env:
 
 concurrency:
   group: build-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+  cancel-in-progress: true
 
 jobs:
   checks:
@@ -44,22 +37,10 @@ jobs:
           rustup target add --toolchain 1.97.1 aarch64-apple-darwin x86_64-apple-darwin
       - name: Check upstream agent adapters and bridge
         run: bash scripts/check-usage-engine.sh
-      - name: Verify Xcode SDK and release tag
-        shell: bash
+      - name: Verify Xcode SDK
         run: |
           xcodebuild -version
-          sdk="$(xcrun --sdk macosx --show-sdk-version)"
-          test "$sdk" = 26.5
-          python3 - <<'PYCODE'
-          import json, os, plistlib
-          from pathlib import Path
-          version = plistlib.loads(Path('Resources/Info.plist').read_bytes())['CFBundleShortVersionString']
-          if os.environ['GITHUB_REF'].startswith('refs/tags/'):
-              assert os.environ['GITHUB_REF_NAME'] == 'v' + version, 'Tag must match Info.plist version'
-          event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
-          if os.environ['GITHUB_REF'].startswith('refs/tags/') or event.get('inputs', {}).get('publish') in ('true', True):
-              assert Path('docs/releases/v' + version + '.md').is_file(), 'Missing release notes'
-          PYCODE
+          test "$(xcrun --sdk macosx --show-sdk-version)" = 26.5
       - name: Check website routing
         run: |
           node --check website/app.js
@@ -185,22 +166,3 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
-
-  release:
-    name: Verify and publish signed draft
-    if: github.event_name == 'workflow_dispatch' && inputs.publish
-    needs: [package, compare-appearance]
-    runs-on: macos-26
-    timeout-minutes: 15
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Verify Developer ID, notarization, Gatekeeper and asset digests
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: python3 scripts/publish_signed.py --publish
