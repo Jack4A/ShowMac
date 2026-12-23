@@ -55,7 +55,7 @@ struct DisplaySettingsPage:View {
                 WidgetSettings(model:model,width:previewWidth,showsGuide:split)
             }
             .frame(width:previewWidth)
-            .modifier(NeutralPanelSurface(glassTint:Palette.cool))
+            .modifier(NeutralPanelSurface())
             editorPane.frame(maxWidth:.infinity,alignment:.leading)
         }.appControlSize(.small)
         .sheet(item:$editing) {component in

@@ -83,7 +83,7 @@ struct ElectricityUsageChart:View {
                     Text(ElectricityFormat.energyLabel(row.totals.kilowattHours)).fontWeight(.semibold)
                     Text(L("已记录")+" · "+ElectricityFormat.duration(row.totals.observedSeconds))
                 }.font(.system(size:11)).appMonospacedDigit().padding(10)
-                    .appBackground {RoundedRectangle(cornerRadius:10).fill(Palette.surface).shadow(color:.black.opacity(0.14),radius:6,y:2)}
+                    .modifier(NeutralPanelSurface(radius:10))
                     .frame(maxWidth:.infinity,alignment:index<report.rows.count/2 ? .trailing:.leading)
                     .allowsHitTesting(false)
             }
@@ -100,7 +100,7 @@ struct ElectricityUsageChart:View {
                     if row.hasData {
                         if value>0 {
                             RoundedRectangle(cornerRadius:4,style:.continuous)
-                                .fill(LinearGradient(gradient:Gradient(colors:[MonitorAppearance.energy,MonitorAppearance.energy.opacity(0.6)]),startPoint:.top,endPoint:.bottom))
+                                .fill(MonitorAppearance.energy)
                                 .frame(maxWidth:24).frame(height:max(1,height*CGFloat(value/maximum)))
                                 .padding(.horizontal,2)
                         } else {Circle().fill(MonitorAppearance.energy).frame(width:5,height:5)}

@@ -105,7 +105,7 @@ struct WidgetSettings:View {
             Spacer(minLength:2)
             AppIconButton(title:L("如何添加"),symbol:"questionmark.circle") {adding.toggle()}
                 .accessibilityIdentifier("widgetAddHelp")
-                .popover(isPresented:$adding,arrowEdge:.bottom) {
+                .appPopover(isPresented:$adding,arrowEdge:.bottom) {
                     guide.padding(20).frame(width:420).preferredColorScheme(model.colorScheme)
                 }
         }
@@ -160,7 +160,6 @@ private struct WidgetCardPreview:View {
         return WidgetStatusContent(snapshot:sample,date:now,size:size,linksEnabled:false,layouts:layouts)
             .padding(16).frame(width:size == .small ? 170:364,height:size == .large ? 382:170)
             .modifier(NeutralPanelSurface(radius:24))
-            .shadow(color:Color.black.opacity(0.08),radius:8,y:4)
             .accessibilityIdentifier("widgetPreview."+size.rawValue)
     }
 }

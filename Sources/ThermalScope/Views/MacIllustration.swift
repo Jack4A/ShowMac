@@ -14,7 +14,7 @@ struct MacIllustration:View {
                     Circle().fill(Palette.surface)
                     Circle().strokeBorder(Palette.border,lineWidth:1)
                     Image(systemName:AppSymbols.resolve(complete ? "checkmark.circle.fill":"shield.lefthalf.fill"))
-                        .font(.system(size:24,weight:.semibold)).foregroundColor(Palette.violet)
+                        .font(.system(size:24,weight:.semibold)).foregroundColor(Palette.jade)
                 }.frame(width:44,height:44).offset(x:64,y:28)
             }
         }.frame(width:200,height:132).scaleEffect(size/200)
@@ -27,7 +27,7 @@ struct MacIllustration:View {
             Path {path in
                 path.addLines([CGPoint(x:40,y:47),CGPoint(x:55,y:47),CGPoint(x:62,y:34),
                                CGPoint(x:70,y:64),CGPoint(x:79,y:25),CGPoint(x:86,y:47),CGPoint(x:104,y:47)])
-            }.stroke(Palette.violet,style:StrokeStyle(lineWidth:3.2,lineCap:.round,lineJoin:.round))
+            }.stroke(Palette.jade,style:StrokeStyle(lineWidth:3.2,lineCap:.round,lineJoin:.round))
         }.frame(width:144,height:92).clipShape(shape)
             .appOverlay {shape.strokeBorder(Palette.secondaryText,lineWidth:3)}
     }

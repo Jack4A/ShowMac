@@ -27,7 +27,7 @@ struct FanStrategySelector:View {
                     .accessibilityLabel(L(mode.title)).accessibilityAddTraits(active ? .isSelected:[])
                     .accessibilityIdentifier("fanStrategy."+mode.rawValue)
             }
-        }.padding(3).modifier(GlassBar()).accessibilityElement(children:.contain).accessibilityLabel(L("风扇档位"))
+        }.padding(3).modifier(SegmentBar()).accessibilityElement(children:.contain).accessibilityLabel(L("风扇档位"))
     }
 
     private func symbol(_ mode:FanStrategy)->String {

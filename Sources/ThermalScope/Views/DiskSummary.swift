@@ -15,7 +15,7 @@ struct DiskSummary<Actions:View>:View {
                 Circle().stroke(Palette.inset,lineWidth:11)
                 if fraction>0 {
                     Circle().trim(from:0,to:fraction)
-                        .stroke(Palette.violet,
+                        .stroke(Palette.ochre,
                                 style:StrokeStyle(lineWidth:11,lineCap:fraction>0.96 ? .butt:.round))
                         .rotationEffect(.degrees(-90))
                 }

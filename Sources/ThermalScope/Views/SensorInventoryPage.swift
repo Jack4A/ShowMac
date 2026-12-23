@@ -146,7 +146,7 @@ struct SensorExplanation:View {
         let title=commonSensorTitle(reading)
         Button {explanationVisible.toggle()} label:{Image(systemName:AppSymbols.resolve("info.circle")).foregroundColor(Palette.secondaryText)}
             .buttonStyle(.borderless).accessibilityLabel(L("读数说明")+" · "+title)
-            .popover(isPresented:$explanationVisible) {
+            .appPopover(isPresented:$explanationVisible) {
                 VStack(alignment:.leading,spacing:12) {
                     Text(title).font(AppTypography.section)
                     Text(L(reading.explanation)).font(.system(size:13))

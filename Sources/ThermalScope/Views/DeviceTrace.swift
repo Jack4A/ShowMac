@@ -54,7 +54,7 @@ struct DeviceTrace:View {
                 if let selected {Text(MetricPlotView.clock(selected.date)).font(AppTypography.number(10)).foregroundColor(Palette.secondaryText)}
                 Text(label).font(AppTypography.number(16,weight:.semibold)).foregroundColor(tone).lineLimit(1).minimumScaleFactor(0.76)
             }.frame(minHeight:22)
-            MetricPlotView(series:MetricPlotView.metricSeries(bands,normal:kind.map(MonitorAppearance.color) ?? MonitorAppearance.accent,filled:true,divisor:factor),
+            MetricPlotView(series:MetricPlotView.metricSeries(bands,normal:kind.map(MonitorAppearance.color) ?? Palette.graphite,filled:true,divisor:factor),
                            xRange:first...last,yRange:range,axes:true,xTicks:[first,(first+last)/2,last],
                            xLabel:MetricPlotView.timeLabel(span:seconds),
                            selection:selected.flatMap{p in p.value.map{.init(x:p.date.timeIntervalSince1970,y:$0/factor)}},
@@ -78,7 +78,7 @@ struct DeviceCores:View {
                     ZStack(alignment:.bottom) {
                         shape.fill(Palette.inset)
                         if let value {
-                            shape.fill(LinearGradient(gradient:Gradient(colors:[Palette.violet.opacity(0.68),Palette.violet]),
+                            shape.fill(LinearGradient(gradient:Gradient(colors:[MonitorAppearance.color(.cpuUsage).opacity(0.68),MonitorAppearance.color(.cpuUsage)]),
                                                       startPoint:.top,endPoint:.bottom))
                                 .frame(height:height*CGFloat(max(0,min(100,value)))/100)
                         }

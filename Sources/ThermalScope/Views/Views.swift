@@ -13,7 +13,7 @@ struct ChartOptions:View {
         AppActionGroup {
             AppIconButton(title:L(paused ? "继续实时":"暂停图表"),symbol:paused ? "play.fill":"pause.fill",action:onPause)
             AppIconButton(title:L("图表选项"),symbol:"slider.horizontal.3"){showOptions.toggle()}
-                .popover(isPresented:$showOptions,arrowEdge:.bottom) {
+                .appPopover(isPresented:$showOptions,arrowEdge:.bottom) {
                     VStack(alignment:.leading,spacing:12) {
                         AppSegmentedPicker(title:L("纵轴刻度"),selection:automatic,
                             choices:[AppChoice(false,L(baselineTitle)),AppChoice(true,L("自动刻度"))],expands:true,onSelect:{automatic=$0})
@@ -29,14 +29,15 @@ struct ChartReadout:View {
     let date:Date
     let value:String
     var mode:String?=nil
-    var color:Color=Palette.violet
+    var color:Color=Palette.graphite
     var body:some View {
         HStack(spacing:8) {
             Text(value).font(AppTypography.number(14,weight:.semibold)).foregroundColor(color)
             Text(date,style:.time).appMonospacedDigit().foregroundColor(Palette.secondaryText)
             if let mode {Text(L(mode)).lineLimit(1)}
         }.font(AppTypography.caption).padding(.vertical,6).padding(.horizontal,10)
-            .appBackground {Capsule().fill(Palette.surface).shadow(color:.black.opacity(0.12),radius:5,y:2)}
+            .appBackground(Palette.surface,in:Capsule())
+            .overlay(Capsule().strokeBorder(Palette.border,lineWidth:0.75))
             .padding(.horizontal,32).allowsHitTesting(false).accessibilityElement(children:.combine)
     }
 }
@@ -64,7 +65,7 @@ struct TemperaturePanel:View,Equatable {
     private var warningRuns:[CPULoadRun] {
         MetricWarningBands.runs(full.map{MetricPoint(date:$0.date,value:$0.temperature,segment:$0.segment)},kind:warningKind,enabled:warningsEnabled,budget:300).filter{$0.level > .normal}
     }
-    private var accent:Color {Palette.cool}
+    private var accent:Color {MonitorAppearance.color(.cpuTemperature)}
     func color(_ mode:String)->Color {Palette.mode(mode)}
     var transitions:[ModeRecord] {
         zip(full,full.dropFirst()).compactMap {previous,next in previous.mode != next.mode && next.date.timeIntervalSince(previous.date)<=15 ? next:nil}

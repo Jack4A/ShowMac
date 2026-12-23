@@ -21,7 +21,7 @@ struct TokenBreakdown:View {
                 Text(L("用量明细")).font(AppTypography.section)
                 Button {details.toggle()} label:{Image(systemName:"info.circle").foregroundColor(Palette.secondaryText)}
                     .buttonStyle(.plain).accessibilityLabel(L("Token 明细"))
-                    .popover(isPresented:$details) {countDetails}
+                    .appPopover(isPresented:$details) {countDetails}
                 Spacer()
                 AppSegmentedPicker(title:L("用量明细"),selection:models,
                     choices:[AppChoice(false,"Agent"),AppChoice(true,L("模型"))],compact:true,onSelect:{models=$0})

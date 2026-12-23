@@ -12,7 +12,7 @@ struct OperationNotice:View {
         VStack(alignment:.leading,spacing:12) {
             HStack(alignment:.top,spacing:12) {
                 if model.busy {ProgressView().appControlSize(.small).frame(width:20,height:24)}
-                else {Image(systemName:AppSymbols.resolve(model.messageIsError ? "exclamationmark.circle.fill":"checkmark.circle.fill")).font(.system(size:20)).foregroundColor(model.messageIsError ? Color.orange:Palette.violet)}
+                else {Image(systemName:AppSymbols.resolve(model.messageIsError ? "exclamationmark.circle.fill":"checkmark.circle.fill")).font(.system(size:20)).foregroundColor(model.messageIsError ? Color.orange:Palette.jade)}
                 VStack(alignment:.leading,spacing:5) {
                     Text(L(model.busy ? "正在应用…":(model.messageIsError ? model.operationIssue.title:"操作已完成"))).font(.system(size:13,weight:.semibold))
                     Text(L(model.messageIsError ? model.operationIssue.guidance:model.message)).font(.system(size:12)).foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true)
@@ -37,7 +37,7 @@ struct OperationNotice:View {
 }
 struct ThermalStatusCard:View {
     let sample:Snapshot
-    var thermalColor:Color { switch sample.thermalState { case 0:return Palette.violet;case 1:return .orange;case 2,3:return .red;default:return .secondary } }
+    var thermalColor:Color { switch sample.thermalState { case 0:return Palette.jade;case 1:return .orange;case 2,3:return .red;default:return .secondary } }
     var explanation:String {
         if sample.limited { return L("系统正在限制性能，可能与温度或供电有关。") }
         if !sample.limitKnown { return L("限速数据不完整，状态未知。") }
@@ -49,7 +49,7 @@ struct ThermalStatusCard:View {
         VStack(alignment:.leading,spacing:20) {
             HStack { Label(L("性能与热状态"),systemImage:AppSymbols.resolve("gauge.with.dots.needle.50percent")).font(.system(size:14,weight:.semibold));Spacer();Text(L("系统实时报告")).font(.system(size:12)).foregroundColor(Palette.secondaryText) }
             HStack(alignment:.top,spacing:24) {
-                status(L("可用性能"),sample.limited ? L("受到限制"):(sample.limitKnown ? L("未检测到限速"):L("数据不完整")),sample.limited ? .orange:(sample.limitKnown ? Palette.violet:.secondary))
+                status(L("可用性能"),sample.limited ? L("受到限制"):(sample.limitKnown ? L("未检测到限速"):L("数据不完整")),sample.limited ? .orange:(sample.limitKnown ? Palette.jade:.secondary))
                 Rectangle().fill(Color.primary.opacity(0.08)).frame(width:1,height:52)
                 status(L("热压力"),L(sample.thermalTitle),thermalColor)
                 Spacer(minLength:0)

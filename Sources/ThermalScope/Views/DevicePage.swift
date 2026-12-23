@@ -149,7 +149,7 @@ struct DevicePage:View {
                         HStack(spacing:14) {
                             Text(row.name).lineLimit(1).truncationMode(.middle)
                             Spacer()
-                            LevelTrack(fraction:(row.reading.diskRate ?? 0)/max(1,top.first?.reading.diskRate ?? 1),color:Palette.violet).frame(width:110)
+                            LevelTrack(fraction:(row.reading.diskRate ?? 0)/max(1,top.first?.reading.diskRate ?? 1),color:Palette.ochre).frame(width:110)
                             Text(NetworkRateFormat(row.reading.diskRate).text).font(AppTypography.number(13)).frame(width:104,alignment:.trailing)
                             OverviewChevron()
                         }.contentShape(Rectangle())

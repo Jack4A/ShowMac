@@ -13,52 +13,36 @@ struct GlassPreference:DynamicProperty {
     }
 }
 
+/// Only toolbar controls opt into glass. Other controls can appear in cards,
+/// sheets and nested popovers, which already provide their own material.
+private struct ToolbarGlassKey:EnvironmentKey {
+    static let defaultValue=false
+}
+private extension EnvironmentValues {
+    var toolbarGlass:Bool {
+        get {self[ToolbarGlassKey.self]}
+        set {self[ToolbarGlassKey.self]=newValue}
+    }
+}
+
 struct GlassControls:ViewModifier {
     private var glass=GlassPreference()
     @ViewBuilder func body(content:Content)->some View {
         if #available(macOS 26,*),glass.enabled {
-            GlassEffectContainer(spacing:4) {content}
+            GlassEffectContainer(spacing:4) {content.environment(\.toolbarGlass,true)}
         } else {content}
     }
 }
 
-/// Keep standard controls neutral and tint only active or primary actions.
-struct GlassCapsule:ViewModifier {
-    let tint:Color?
-    let interactive:Bool
-    let active:Bool
-    private var glass=GlassPreference()
-    @Environment(\.isEnabled) private var enabled
-
-    init(tint:Color?=nil,interactive:Bool=true,active:Bool=false) {
-        self.tint=tint
-        self.interactive=interactive
-        self.active=active
-    }
-
-    @ViewBuilder func body(content:Content)->some View {
-        if #available(macOS 26,*),glass.enabled {
-            let fill=tint ?? (active ? Palette.violet.opacity(0.12):Color.primary.opacity(0.045))
-            content.appBackground(fill,in:Capsule())
-                .glassEffect(.regular.interactive(interactive && enabled),in:Capsule())
-        } else {content.appBackground(tint ?? Palette.inset,in:Capsule())}
-    }
-}
-
-/// A single pane for related controls. Segments and hover highlights are ordinary fills.
-struct GlassBar:ViewModifier {
-    private var glass=GlassPreference()
+struct SegmentBar:ViewModifier {
     @Environment(\.colorSchemeContrast) private var contrast
-    @ViewBuilder func body(content:Content)->some View {
-        if #available(macOS 26,*),glass.enabled {
-            content.modifier(GlassCapsule(interactive:false))
-        } else {
-            content.appBackground(Palette.inset,in:Capsule())
-                .appOverlay {
-                    Capsule().strokeBorder(contrast == .increased ? Palette.secondaryText:Palette.border,
-                                           lineWidth:contrast == .increased ? 1:0.5).allowsHitTesting(false)
+    func body(content:Content)->some View {
+        content.appBackground(Palette.controlBackground,in:Capsule())
+            .appOverlay {
+                if contrast == .increased {
+                    Capsule().strokeBorder(Palette.secondaryText,lineWidth:1).allowsHitTesting(false)
                 }
-        }
+            }
     }
 }
 
@@ -106,23 +90,31 @@ struct AppIconButton:View {
 }
 
 struct AppControlSurface:ViewModifier {
-    private var glass=GlassPreference()
+    @Environment(\.toolbarGlass) private var toolbarGlass
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.isEnabled) private var enabled
     @State private var hovered=false
     let active:Bool
+    let allowsGlass:Bool
 
-    init(active:Bool=false) { self.active=active }
+    init(active:Bool=false,allowsGlass:Bool=true) {
+        self.active=active
+        self.allowsGlass=allowsGlass
+    }
 
     @ViewBuilder func body(content:Content)->some View {
-        if #available(macOS 26,*),glass.enabled {
-            content.foregroundColor(active ? Palette.violet:Palette.primaryText)
-                .modifier(GlassCapsule(active:active))
+        if #available(macOS 26,*),toolbarGlass,allowsGlass {
+            content.foregroundColor(Palette.primaryText)
+                .glassEffect(.regular.interactive(enabled),in:Capsule())
         } else {
-            content.foregroundColor(active ? Palette.violet:Palette.primaryText)
-                .appBackground(active || hovered ? Palette.controlHover:Palette.controlBackground,in:Capsule())
-                .appOverlay {Capsule().stroke(contrast == .increased ? Palette.secondaryText:Palette.controlBorder,lineWidth:contrast == .increased ? 1:0.5).allowsHitTesting(false)}
-                .onHover{hovered=$0 && enabled}
+            content.foregroundColor(active ? Palette.accent:Palette.primaryText)
+                .appBackground(active || (hovered && enabled) ? Palette.controlHover:Palette.controlBackground,in:Capsule())
+                .appOverlay {
+                    if contrast == .increased {
+                        Capsule().strokeBorder(Palette.secondaryText,lineWidth:1).allowsHitTesting(false)
+                    }
+                }
+                .onHover{hovered=$0}
         }
     }
 }
@@ -196,13 +188,28 @@ private struct AppMonospacedDigits: ViewModifier {
     }
 }
 
-struct AppPopoverMaterial: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = .popover; view.blendingMode = .withinWindow; view.state = .active
-        return view
+extension View {
+    /// Scrolling lists inside transient panels have no overlaid toolbar to blur.
+    @ViewBuilder func appFlatScrollEdges()->some View {
+        if #available(macOS 26,*),!PlatformUI.classic {scrollEdgeEffectHidden()}
+        else {self}
     }
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+
+    func appPopoverSurface()->some View {
+        environment(\.toolbarGlass,false).appFlatScrollEdges()
+            .background(Palette.popover.ignoresSafeArea())
+    }
+
+    /// Let the system mask the popover and draw its outer edge once.
+    func appPopover<Panel:View>(isPresented:Binding<Bool>,arrowEdge:Edge = .top,
+                                @ViewBuilder content:@escaping ()->Panel)->some View {
+        popover(isPresented:isPresented,arrowEdge:arrowEdge) {
+            let panel=content().appPopoverSurface()
+            if #available(macOS 13.3,*),!PlatformUI.classic {
+                panel.presentationBackground(Palette.popover)
+            } else {panel}
+        }
+    }
 }
 
 struct AppTimelineContext { let date: Date }

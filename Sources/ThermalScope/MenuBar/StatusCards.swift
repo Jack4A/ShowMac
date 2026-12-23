@@ -128,15 +128,6 @@ enum StatusCardLayout {
     }
 }
 
-/// Quiet surfaces keep the trend and current reading above the background.
-struct StatusCardSurface:ViewModifier {
-    var hovered=false
-    var tint:Color=Palette.violet
-    func body(content:Content)->some View {
-        content.modifier(NeutralPanelSurface(radius:16,hovered:hovered,glassTint:tint))
-    }
-}
-
 struct StatusMetricCard:View {
     let model:AppModel
     @ObservedObject var readings:LiveReadings
@@ -201,7 +192,7 @@ struct StatusMetricCard:View {
                 }
             }.padding(.horizontal,12).padding(.vertical,10)
                 .frame(maxWidth:.infinity,alignment:.leading).frame(height:wide ? StatusCardLayout.wideHeight:StatusCardLayout.tileHeight)
-                .modifier(StatusCardSurface(hovered:hovered,tint:accent))
+                .modifier(NeutralPanelSurface(radius:12,hovered:hovered))
                 .contentShape(RoundedRectangle(cornerRadius:12,style:.continuous))
         }.buttonStyle(.plain).onHover{hovered=$0}
             .help(cardDescription)

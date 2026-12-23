@@ -33,10 +33,10 @@ struct StatusTokenSummary:View {
                 Group {
                     if content.groups.isEmpty {
                         HStack(spacing:6) {
-                            AppGlyph("gauge",tint:MonitorAppearance.accent,size:19)
+                            AppGlyph("gauge",tint:Palette.jade,size:19)
                             Text(L("剩余额度")).font(AppTypography.section)
                             Spacer()
-                            Text(L("管理额度")).font(AppTypography.caption).foregroundColor(MonitorAppearance.accent)
+                            Text(L("管理额度")).font(AppTypography.caption).foregroundColor(Palette.accent)
                             OverviewChevron()
                         }
                     } else {
@@ -44,7 +44,7 @@ struct StatusTokenSummary:View {
                     }
                 }.frame(height:Self.allowanceHeight(content))
             }
-        }.padding(Self.inset).modifier(StatusCardSurface())
+        }.padding(Self.inset).modifier(NeutralPanelSurface(radius:12))
     }
 
     private func destination<Label:View>(_ route:String,@ViewBuilder label:()->Label)->some View {

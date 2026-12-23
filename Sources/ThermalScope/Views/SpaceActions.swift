@@ -59,7 +59,7 @@ private struct SpaceTrashStyle:ButtonStyle {
         return configuration.label.font(.system(size:12,weight:.semibold)).lineLimit(1)
             .foregroundColor(Palette.surface)
             .padding(.horizontal,14).frame(minHeight:32)
-            .modifier(GlassCapsule(tint:color.opacity(hovered ? 0.90:1)))
+            .appBackground(color.opacity(hovered ? 0.90:1),in:Capsule())
             .opacity(configuration.isPressed ? 0.65:1).onHover{hovered=$0}
     }
 }
@@ -89,7 +89,7 @@ struct SpaceReviewSheet:View {
                 LazyVStack(alignment:.leading,spacing:0) {
                     ForEach(pending.entries) {entry in
                         HStack(alignment:.top,spacing:12) {
-                            Image(systemName:AppSymbols.resolve(entry.spaceSymbol)).foregroundColor(Palette.violet).frame(width:19)
+                            Image(systemName:AppSymbols.resolve(entry.spaceSymbol)).foregroundColor(Palette.graphite).frame(width:19)
                             VStack(alignment:.leading,spacing:5) {
                                 HStack {
                                     Text(entry.name).lineLimit(1).truncationMode(.middle).font(.system(size:13,weight:.semibold))

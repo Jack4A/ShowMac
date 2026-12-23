@@ -88,10 +88,10 @@ struct StatusOverview:View {
                         .appBackground(drag.removalTarget ? Color.red:Color.red.opacity(0.07),in:RoundedRectangle(cornerRadius:8))
                         .appOverlay {StatusCardDragSurface(controller:drag,trash:true)}
                         .accessibilityIdentifier("statusCardRemovalZone")
-                } else {footer.padding(.horizontal,12).frame(minHeight:32).modifier(GlassBar())}
+                } else {footer.padding(.horizontal,12).frame(minHeight:32).appBackground(Palette.surface,in:Capsule())}
             }.padding(.top,5)
         }.foregroundColor(Palette.primaryText).font(AppTypography.body).padding(.horizontal,16).padding(.vertical,12).frame(width:390,height:panelHeight)
-            .background(Palette.canvas)
+            .appFlatScrollEdges().background(Palette.canvas.ignoresSafeArea())
             .id(model.language).environment(\.locale,Locale(identifier:AppLocalization.shared.resolvedLanguage)).preferredColorScheme(model.colorScheme)
             .transaction{$0.animation=nil;$0.disablesAnimations=true}
             .onDisappear{drag.end()}
@@ -115,7 +115,7 @@ struct StatusOverview:View {
                 if let sample=readings.snapshot,sample.limited || (0...3).contains(sample.thermalState) {
                     Button {onNavigate("optimization")} label:{
                         HStack(spacing:6) {
-                            let tone=sample.thermalState>=3 ? Palette.criticalReading:(sample.needsStatusDetails ? Palette.warmReading:Palette.teal)
+                            let tone=sample.thermalState>=3 ? Palette.criticalReading:(sample.needsStatusDetails ? Palette.warmReading:Palette.jade)
                             AppGlyph(sample.needsStatusDetails ? "exclamationmark.triangle.fill":"waveform.path.ecg",tint:tone,size:19)
                             Text(sample.limited ? L("系统正在限制性能"):L("热压力")+" · "+L(sample.thermalTitle))
                                 .font(.system(size:12,weight:.medium)).foregroundColor(tone).lineLimit(1)

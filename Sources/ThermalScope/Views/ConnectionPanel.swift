@@ -136,7 +136,7 @@ struct ConnectionPanel:View {
                     ForEach(0..<60,id:\.self) {i in
                         if i<monitor.latency.count {
                             let latency=monitor.latency[i]
-                            RoundedRectangle(cornerRadius:3).fill(latency == nil ? Palette.criticalReading:Palette.violet)
+                            RoundedRectangle(cornerRadius:3).fill(latency == nil ? Palette.criticalReading:Palette.jade)
                                 .frame(height:10).help(latency.map{String(format:"%.1f ms",$0)} ?? L("未响应"))
                         } else {RoundedRectangle(cornerRadius:3).fill(Palette.inset).frame(height:10)}
                     }

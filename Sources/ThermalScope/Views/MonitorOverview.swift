@@ -92,7 +92,7 @@ private struct TemperatureRange:View {
     @Environment(\.consoleLayout) private var layout
 
     private var track:some View {
-        let gradient=Gradient(colors:[Palette.cool.opacity(0.45),tint])
+        let gradient=Gradient(colors:[tint.opacity(0.36),tint])
         return Capsule().fill(LinearGradient(gradient:gradient,startPoint:.leading,endPoint:.trailing))
             .frame(height:6).padding(.top,3)
     }
@@ -189,8 +189,8 @@ private struct ResourceTile:View {
                     }
                 }.frame(maxWidth:.infinity).frame(height:layout.short ? 26:min(62,30+layout.extra*0.08))
             }.padding(.horizontal,compact ? 14:20).padding(.vertical,layout.short ? 12:16)
-                .frame(maxWidth:.infinity).modifier(NeutralPanelSurface(hovered:hovered,glassTint:tint))
-                .contentShape(RoundedRectangle(cornerRadius:18))
+                .frame(maxWidth:.infinity).modifier(NeutralPanelSurface(hovered:hovered))
+                .contentShape(RoundedRectangle(cornerRadius:14))
         }.buttonStyle(.plain).onHover{hovered=$0}.accessibilityElement(children:.combine)
             .accessibilityIdentifier("liveReading."+kind.rawValue)
     }

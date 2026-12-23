@@ -37,7 +37,7 @@ struct ClamshellModeSettings:View {
         HStack(spacing:12) {
             if !embedded {
                 Image(systemName:AppSymbols.resolve("laptopcomputer"))
-                    .font(.system(size:20)).foregroundColor(Palette.accent).frame(width:30)
+                    .font(.system(size:20)).foregroundColor(Palette.graphite).frame(width:30)
             }
             VStack(alignment:.leading,spacing:3) {
                 Text(L("Mac mini 模式")).font(embedded ? AppTypography.body:AppTypography.body.weight(.semibold))
@@ -45,7 +45,7 @@ struct ClamshellModeSettings:View {
                     AppTimelineView(interval:1) {context in
                         let seconds=max(0,Int(ceil(end.timeIntervalSince(context.date))))
                         Text(String(format:L("剩余 %02d:%02d"),seconds/60,seconds%60))
-                            .font(AppTypography.caption).appMonospacedDigit().foregroundColor(Palette.accent)
+                            .font(AppTypography.caption).appMonospacedDigit().foregroundColor(Palette.primaryText)
                     }
                 } else {
                     Text(L(description)).font(AppTypography.caption)
@@ -74,7 +74,7 @@ struct ClamshellModeSettings:View {
                     .accessibilityIdentifier("clamshellMoreOptions")
             }
             Toggle(L("Mac mini 模式"),isOn:Binding(get:{mode.isEnabled},set:{mode.setEnabled($0)}))
-                .labelsHidden().toggleStyle(.switch).accentColor(Palette.cool)
+                .labelsHidden().toggleStyle(.switch).accentColor(Palette.accent)
                 .disabled(busy || mode.changing || !mode.canSetEnabled)
                 .help(mode.canArmAutomatic ? L(mode.explanation)+" "+L("开启期间阻止系统休眠，屏幕仍可熄灭。"):L(description))
                 .accessibilityIdentifier("settingsClamshellMode")
@@ -89,7 +89,7 @@ struct ClamshellStatusButton:View {
         if mode.canArmAutomatic || mode.isEnabled {
             Button {mode.setEnabled(!mode.isEnabled)} label:{
                 Image(systemName:AppSymbols.resolve("laptopcomputer"))
-                    .foregroundColor(mode.status.active ? Palette.cool:Palette.secondaryText)
+                    .foregroundColor(mode.status.active ? Palette.jade:Palette.secondaryText)
             }
             .help(L("Mac mini 模式")+" · "+L(mode.detail))
             .accessibilityLabel(L("Mac mini 模式")+" · "+L(mode.detail))

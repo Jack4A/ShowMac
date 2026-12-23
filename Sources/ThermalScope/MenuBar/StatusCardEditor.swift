@@ -24,8 +24,8 @@ struct StatusCardEditor:View {
                     count
                 }
                 Spacer()
-                addButton.popover(isPresented:$choosing,arrowEdge:.bottom) {
-                    sourcePicker.padding(12).frame(width:390,height:440).appBackground{Palette.surface}
+                addButton.appPopover(isPresented:$choosing,arrowEdge:.bottom) {
+                    sourcePicker.padding(12).frame(width:390,height:440)
                         .preferredColorScheme(model.colorScheme)
                 }
             }
@@ -129,7 +129,7 @@ struct StatusCardEditor:View {
                 if selected {Image(systemName:AppSymbols.resolve("checkmark")).font(.system(size:10))}
             }.font(.system(size:12)).padding(.vertical,4).contentShape(Rectangle()).tag(source)
             .foregroundColor(selected ? Palette.violet:Palette.primaryText)
-            .listRowBackground(selected ? Palette.controlBackground:Palette.surface)
+            .listRowBackground(selected ? Palette.controlHover:Palette.popover)
             .accessibilityLabel(title+(detail.map{" · "+$0} ?? "")+(selected ? " · "+L("已添加"):""))
     }
 }

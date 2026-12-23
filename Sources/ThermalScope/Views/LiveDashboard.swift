@@ -83,14 +83,14 @@ struct LiveDashboard:View {
                 if let value=readings.value(.cpuUsage) {
                     Text(String(format:"%.1f%%",value)).font(AppTypography.number(16,weight:.semibold))
                         .foregroundColor(MetricWarningBands.current(value,points:history.menuCPU,at:history.end,
-                                                   kind:.cpuUsage,enabled:model.menuCPUWarnings).readingColor(normal:Palette.violet))
+                                                   kind:.cpuUsage,enabled:model.menuCPUWarnings).readingColor(normal:MonitorAppearance.color(.cpuUsage)))
                 }
             }
             if !sample.cores.isEmpty {
                 let rows=max(1,ceil(CGFloat(sample.cores.count)/12))
                 DeviceCores(values:sample.cores,height:max(16,(height-62)/rows-32))
             } else {
-                DevicePlot(points:history.menuCPU.map{($0.date,$0.value)},end:history.end,seconds:120,color:Palette.violet,ceiling:100)
+                DevicePlot(points:history.menuCPU.map{($0.date,$0.value)},end:history.end,seconds:120,color:MonitorAppearance.color(.cpuUsage),ceiling:100)
             }
             if sample.load.count==3 {
                 HStack(spacing:7) {
@@ -123,7 +123,7 @@ struct LiveDashboard:View {
                     HStack(spacing:9) {
                         Text(group.name).lineLimit(1).truncationMode(.middle)
                         Spacer(minLength:0)
-                        LevelTrack(fraction:group.cpu/max(1,groups.first?.cpu ?? 1),color:Palette.violet).frame(width:76)
+                        LevelTrack(fraction:group.cpu/max(1,groups.first?.cpu ?? 1),color:MonitorAppearance.color(.cpuUsage)).frame(width:76)
                         Text(String(format:"%.1f%%",group.cpu)).font(AppTypography.number(13))
                             .frame(width:65,alignment:.trailing)
                         Text(ByteCountFormatter.string(fromByteCount:Int64(clamping:group.memory),countStyle:.memory))
@@ -202,7 +202,7 @@ private struct Reading:Identifiable {
     let points:[MetricPoint]
     let end:Date
     var kind:MetricKind?=nil
-    var accent:Color=MonitorAppearance.accent
+    var accent:Color=Palette.graphite
     var color:Color {kind.map(MonitorAppearance.color) ?? accent}
     var rate=false
     var level=CPULoadLevel.normal

@@ -13,9 +13,10 @@ extension CareModule {
     }
     var tint:Color {
         switch self {
-        case .cleanup,.clutter:return Palette.cool
-        case .protection:return Palette.teal
-        case .applications,.startup:return Palette.accent
+        case .cleanup,.startup:return Palette.graphite
+        case .protection:return Palette.jade
+        case .applications:return Palette.plum
+        case .clutter:return Palette.ochre
         }
     }
     var summary:String {

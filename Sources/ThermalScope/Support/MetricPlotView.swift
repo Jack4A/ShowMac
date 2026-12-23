@@ -17,7 +17,7 @@ struct MetricPlotView: View {
     struct Series: Identifiable {
         let id: String
         let points: [Point]
-        var color: Color = Palette.violet
+        var color: Color = Palette.graphite
         var filled = false
         var dash: [CGFloat] = []
         var markers = false
@@ -133,7 +133,7 @@ struct MetricPlotView: View {
         return (line, area, markers)
     }
 
-    static func metricSeries(_ runs: [CPULoadRun], normal: Color = Palette.violet, filled: Bool = false, divisor: Double = 1) -> [Series] {
+    static func metricSeries(_ runs: [CPULoadRun], normal: Color = MonitorAppearance.color(.cpuUsage), filled: Bool = false, divisor: Double = 1) -> [Series] {
         runs.map { run in
             Series(id: String(run.id), points: run.points.compactMap { point in
                 point.value.map { Point(x: point.date.timeIntervalSince1970, y: $0 / divisor, segment: point.segment) }

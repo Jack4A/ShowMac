@@ -45,7 +45,7 @@ struct MetricsDashboard:View {
                     ElectricityOverviewCard(store:electricity,watts:watts,today:today,now:now,onOpen:{model.navigation.page = .electricity})
                 }.padding(.horizontal,layout.wide ? 20:14)
                     .frame(maxWidth:.infinity,minHeight:layout.short ? 98:116)
-                    .modifier(NeutralPanelSurface(glassTint:MonitorAppearance.energy))
+                    .modifier(NeutralPanelSurface())
             }
             ThermalOverview(model:model,readings:readings,onOpen:onOpen)
         }
@@ -98,7 +98,7 @@ struct NetworkOverview:View {
                 Divider().frame(height:24).opacity(0.5)
                 speed(.upload)
             }.padding(.horizontal,layout.wide ? 20:16).padding(.vertical,layout.short ? 11:14)
-                .modifier(NeutralPanelSurface(radius:16,glassTint:Palette.cool))
+                .modifier(NeutralPanelSurface())
         }
     }
 
@@ -197,7 +197,7 @@ struct ThermalOverview:View {
                 }
             }.padding(.horizontal,layout.wide ? 20:14)
                 .frame(maxWidth:.infinity,minHeight:layout.short ? 98:116)
-                .modifier(NeutralPanelSurface(glassTint:Palette.cool))
+                .modifier(NeutralPanelSurface())
         }
     }
 }

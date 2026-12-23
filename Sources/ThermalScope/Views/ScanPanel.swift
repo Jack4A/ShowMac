@@ -1,47 +1,29 @@
 import AppKit
+import CoreImage
 import SwiftUI
 
 /// The header and the running scan share the same transparent, double-resolution
 /// layers. The inactive header has no timer or continuously running animation.
 enum ScanSubject:CaseIterable {
     case storage,maintenance
-    static let drive=load("drive")
-    static let halo=load("halo")
-    private static let folder=load("folder")
-    private static let shield=load("shield")
+    static let drive=load("drive",tint:silver)
+    static let halo=load("halo",tint:silver)
+    static let haloOpacity=0.28
+    private static let folder=load("folder",tint:CIColor(red:0.94,green:0.67,blue:0.23))
+    private static let shield=load("shield",tint:CIColor(red:0.17,green:0.72,blue:0.55))
     var badge:CGImage? {self == .storage ? Self.folder:Self.shield}
     var available:Bool {Self.drive != nil && Self.halo != nil && badge != nil}
-    var tint:Color {self == .storage ? Palette.cool:Palette.teal}
-    private static func load(_ name:String)->CGImage? {
+    // Tint the shared layers once. Animation only moves the cached textures.
+    private static let renderer=CIContext(options:[.cacheIntermediates:false])
+    private static let silver=CIColor(red:0.70,green:0.70,blue:0.70)
+    private static func load(_ name:String,tint:CIColor)->CGImage? {
         guard let file=Bundle.main.url(forResource:name,withExtension:"png",subdirectory:"ScanArtwork"),
-              let source=CGImageSourceCreateWithURL(file as CFURL,nil) else{return nil}
-        return CGImageSourceCreateImageAtIndex(source,0,nil)
-    }
-}
-
-struct ScanPanel:ViewModifier {
-    let subject:ScanSubject
-    var centered=true
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
-    func body(content:Content)->some View {
-        let shape=RoundedRectangle(cornerRadius:20,style:.continuous)
-        let dark=scheme == .dark
-        let tint=subject.tint
-        return content.appBackground {
-            ZStack {
-                Palette.surface
-                if contrast != .increased {
-                    LinearGradient(gradient:Gradient(colors:[tint.opacity(dark ? 0.05:0.02),Color.clear]),
-                                   startPoint:.topLeading,endPoint:.bottomTrailing)
-                    RadialGradient(gradient:Gradient(colors:[tint.opacity(dark ? 0.15:0.13),tint.opacity(0)]),
-                                   center:UnitPoint(x:centered ? 0.5:0.78,y:0.25),startRadius:0,endRadius:258)
-                }
-            }.clipShape(shape).allowsHitTesting(false)
-        }.appOverlay {
-            shape.strokeBorder(contrast == .increased ? Palette.secondaryText:tint.opacity(dark ? 0.22:0.18),lineWidth:1)
-                .allowsHitTesting(false)
-        }
+              let source=CGImageSourceCreateWithURL(file as CFURL,nil),
+              let image=CGImageSourceCreateImageAtIndex(source,0,nil) else{return nil}
+        let layer=CIImage(cgImage:image).applyingFilter("CIColorMonochrome",parameters:[
+            kCIInputColorKey:tint,kCIInputIntensityKey:1
+        ])
+        return renderer.createCGImage(layer,from:layer.extent) ?? image
     }
 }
 
@@ -76,7 +58,7 @@ struct ScanHeader<Content:View>:View {
                         .allowsHitTesting(false).accessibilityHidden(true)
                 }.padding(.leading,layout.wide ? 40:24).padding(.trailing,12)
             }
-        }.modifier(ScanPanel(subject:subject,centered:centered))
+        }.modifier(NeutralPanelSurface())
             .onHover {inside in
                 guard !reduced else{return}
                 withAnimation(.easeInOut(duration:0.34)){lifted=inside}
@@ -86,7 +68,7 @@ struct ScanHeader<Content:View>:View {
         if let halo=ScanSubject.halo,let drive=ScanSubject.drive,let badge=subject.badge {
             let lift:CGFloat=lifted && !reduced ? 9:0
             ZStack {
-                Image(decorative:halo,scale:2)
+                Image(decorative:halo,scale:2).opacity(ScanSubject.haloOpacity)
                 Image(decorative:drive,scale:2).offset(y:57)
                 Image(decorative:drive,scale:2).offset(y:33-lift/2)
                 Image(decorative:drive,scale:2).offset(y:9-lift)
@@ -117,10 +99,9 @@ struct ScanButtonStyle:ButtonStyle {
             .lineLimit(1).minimumScaleFactor(0.85)
             .padding(.horizontal,28).frame(minWidth:144,minHeight:42)
             .foregroundColor(.white)
-            .modifier(GlassCapsule(tint:tint))
+            .appBackground(tint,in:Capsule())
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.25),lineWidth:1).allowsHitTesting(false))
-            .shadow(color:tint.opacity(hovered ? 0.38:0.24),radius:8,y:4)
-            .opacity(!enabled ? 0.45:(configuration.isPressed ? 0.74:1))
+            .opacity(!enabled ? 0.45:(configuration.isPressed ? 0.74:(hovered ? 0.92:1)))
             .onHover{hovered=$0}
     }
 }

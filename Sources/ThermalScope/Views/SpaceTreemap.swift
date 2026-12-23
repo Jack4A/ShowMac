@@ -3,8 +3,8 @@ import ThermalCore
 
 struct SpaceMap:View {
     static let colors=[
-        Palette.violet, Palette.secondaryText, Palette.cool,
-        Palette.violet.opacity(0.8), Palette.secondaryText.opacity(0.8), Palette.cool.opacity(0.8),
+        Palette.jade, Palette.plum, Palette.ochre,
+        Palette.jade.opacity(0.8), Palette.plum.opacity(0.8), Palette.ochre.opacity(0.8),
         Palette.secondaryText
     ]
     @ObservedObject var store:SpaceStore

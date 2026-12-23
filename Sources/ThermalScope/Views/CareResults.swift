@@ -150,7 +150,7 @@ struct CareResults:View {
     private func row(_ entry:CareEntry)->some View {
         let selected=care.selection.contains(entry.id)
         let protection=module == .protection
-        let status=entry.attention ? Palette.warmReading:Palette.violet
+        let status=entry.attention ? Palette.warmReading:Palette.jade
         return HStack(spacing:11) {
             if entry.selectable {
                 Toggle(entry.title,isOn:Binding(get:{care.selection.contains(entry.id)},set:{select in

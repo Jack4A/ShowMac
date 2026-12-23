@@ -19,10 +19,11 @@ extension SensorComponent {
     var tint:Color {
         switch self {
         case .cpu,.unknown:return MonitorAppearance.color(.cpuTemperature)
-        case .gpu,.power,.battery:return Palette.teal
-        case .storage,.wireless:return Palette.accent
+        case .gpu:return Palette.plum
+        case .power,.battery:return MonitorAppearance.energy
+        case .storage,.wireless:return Palette.ochre
         case .fan:return MonitorAppearance.color(.fan)
-        case .memory:return Palette.secondaryText
+        case .memory:return Palette.jade
         }
     }
 }
@@ -96,7 +97,7 @@ struct SensorTemperatureChart:View {
                 Spacer(minLength:4)
                 if let date {
                     Text(MetricPlotView.clock(date))
-                        .font(AppTypography.number(12)).foregroundColor(Palette.violet)
+                        .font(AppTypography.number(12)).foregroundColor(Palette.primaryText)
                 }
                 SensorTrendRangePicker(range:$range)
             }

@@ -12,9 +12,9 @@ struct TokenUsageChart:View {
     private var selection:Date? {hovered ?? pinned}
     private let compact:Bool
     private var height:CGFloat {compact ? (layout.wide ? 106:82):plotHeight}
-    static let inputColor=Palette.violet
-    static let outputColor=Palette.teal
-    static let otherColor=Palette.cool
+    static let inputColor=Palette.plum
+    static let outputColor=Palette.graphite
+    static let otherColor=Palette.ochre
 
     init(buckets:[TokenUsageBucket],period:ElectricityPeriod,now:Date=Date(),compact:Bool=false) {
         self.compact=compact
@@ -61,8 +61,7 @@ struct TokenUsageChart:View {
                         VStack(spacing:0) {
                             Self.otherColor.frame(height:CGFloat(counts.unclassified)*scale)
                             Self.outputColor.frame(height:CGFloat(counts.output)*scale)
-                            LinearGradient(gradient:Gradient(colors:[Self.inputColor,Self.inputColor.opacity(0.72)]),startPoint:.top,endPoint:.bottom)
-                                .frame(height:CGFloat(counts.input)*scale)
+                            Self.inputColor.frame(height:CGFloat(counts.input)*scale)
                         }.frame(maxWidth:layout.wide ? 36:24).clipShape(RoundedRectangle(cornerRadius:4,style:.continuous))
                             .opacity(selection==nil || selected ? 0.95:0.45)
                             .padding(.horizontal,compact ? 1.5:(period == .month ? 2:3))
@@ -99,6 +98,6 @@ struct TokenUsageChart:View {
             }
             Text(details(bucket.counts)).foregroundColor(Palette.secondaryText)
         }.font(.system(size:11)).appMonospacedDigit().padding(10)
-            .appBackground {RoundedRectangle(cornerRadius:10).fill(Palette.surface).shadow(color:.black.opacity(0.14),radius:6,y:2)}
+            .modifier(NeutralPanelSurface(radius:10))
     }
 }

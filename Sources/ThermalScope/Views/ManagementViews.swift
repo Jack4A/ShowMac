@@ -158,9 +158,9 @@ private struct ThemeThumbnail:View {
         GeometryReader {proxy in
             let width=proxy.size.width,height=proxy.size.height
             let inset=height*0.08
-            let surface=Color(Palette.native(dark ? 0x34343F:0xFFFFFF))
-            let ink=Color(Palette.native(dark ? 0xD0D0DB:0x62626C))
-            let accent=Color(Palette.native(dark ? 0xB4CBE6:0x416CC4))
+            let surface=Palette.surface
+            let ink=Palette.secondaryText
+            let accent=MonitorAppearance.color(.cpuUsage)
             HStack(spacing:0) {
                 VStack(alignment:.leading,spacing:height*0.075) {
                     HStack(spacing:height*0.025) {
@@ -175,7 +175,7 @@ private struct ThemeThumbnail:View {
                     Spacer(minLength:0)
                     Capsule().fill(ink.opacity(0.32)).frame(width:width*0.075,height:height*0.026)
                 }.padding(height*0.07).frame(width:width*0.205)
-                    .background(surface.opacity(0.8))
+                    .background(Palette.sidebar)
                 VStack(alignment:.leading,spacing:inset) {
                     Capsule().fill(ink.opacity(0.58)).frame(width:width*0.18,height:height*0.048)
                     HStack(spacing:inset*0.7) {
@@ -199,7 +199,8 @@ private struct ThemeThumbnail:View {
                     }.padding(inset*0.75)
                         .appBackground(surface,in:RoundedRectangle(cornerRadius:height*0.065,style:.continuous))
                 }.padding(inset)
-            }.background(Color(Palette.native(dark ? 0x19191F:0xEAEAEE)))
+            }.background(Palette.canvas)
+                .environment(\.colorScheme,dark ? .dark:.light)
         }
     }
 }

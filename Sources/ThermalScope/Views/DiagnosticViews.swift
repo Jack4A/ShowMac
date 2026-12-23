@@ -6,7 +6,7 @@ extension DiagnosticState {
     var title:String {switch self {case .sampling:return "正在观察设备状态";case .attention:return "有项目需要关注";case .observing:return "有活动值得观察";case .stable:return "暂未发现持续异常";case .partial:return "可用指标暂未发现持续异常"}}
     var detail:String {switch self {case .sampling:return "持续观察后再判断，短时负载不直接视为异常。";case .attention:return "先查看下面的项目，再决定是否调整。";case .observing:return "当前活动可能属于正常任务，可在诊断详情中查看来源。";case .stable:return "当前没有需要处理的项目，可继续正常使用。";case .partial:return "部分项目暂无法判断，可展开诊断详情查看。"}}
     var symbol:String {switch self {case .sampling:return "waveform.path";case .attention:return "exclamationmark.circle.fill";case .observing:return "eye.fill";case .stable:return "checkmark.shield.fill";case .partial:return "questionmark.circle.fill"}}
-    var tone:Color {switch self {case .attention:return .orange;case .stable:return Palette.violet;case .sampling,.observing:return Palette.violet;case .partial:return .secondary}}
+    var tone:Color {switch self {case .attention:return .orange;case .stable:return Palette.jade;case .sampling,.observing:return Palette.graphite;case .partial:return .secondary}}
 }
 extension DiagnosticFinding {
     var title:String {

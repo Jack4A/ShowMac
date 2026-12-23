@@ -78,7 +78,7 @@ struct ConsoleShell:View {
                                     }
                                     ForEach(model.events.prefix(20)) {event in
                                         HStack(alignment:.top,spacing:12) {
-                                            Image(systemName:AppSymbols.resolve(event.warning ? "exclamationmark.circle":"checkmark.circle")).foregroundColor(event.warning ? Color.orange:Palette.violet)
+                                            Image(systemName:AppSymbols.resolve(event.warning ? "exclamationmark.circle":"checkmark.circle")).foregroundColor(event.warning ? Color.orange:Palette.jade)
                                             VStack(alignment:.leading,spacing:5) {
                                                 Text(L(event.title)).font(.callout)
                                                 if !event.detail.isEmpty {Text(L(event.detail)).font(AppTypography.caption).foregroundColor(Palette.secondaryText).appTextSelection()}
@@ -218,24 +218,23 @@ private struct ConsolePageTabs:View {
     @State private var hovered:ConsolePage?
 
     var body:some View {
-        HStack(spacing:18) {
+        HStack(spacing:2) {
             ForEach(group.pages) {page in
                 let selected=navigation.page==page
                 Button {navigation.selectPage(page)} label:{
                     Text(L(page.title))
-                        .font(.system(size:15,weight:selected ? .semibold:.medium))
-                        .foregroundColor(selected || hovered==page ? Palette.primaryText:Palette.secondaryText)
+                        .font(.system(size:13,weight:selected ? .semibold:.medium))
                         .lineLimit(1).minimumScaleFactor(0.8)
-                        .padding(.horizontal,2).frame(minHeight:34)
-                        .overlay(Capsule().fill(selected ? Palette.violet:Color.clear).frame(height:2),alignment:.bottom)
-                        .contentShape(Rectangle())
+                        .padding(.horizontal,13).frame(minHeight:28)
+                        .modifier(SegmentSurface(selected:selected,hovered:hovered==page))
                 }.buttonStyle(.plain)
                     .onHover {inside in hovered=inside ? page:nil}
                     .help(L(page.subtitle))
                     .accessibilityIdentifier("consolePage."+page.rawValue)
                     .accessibilityAddTraits(selected ? .isSelected:[])
             }
-        }.accessibilityElement(children:.contain).accessibilityLabel(L(group.title))
+        }.padding(3).modifier(SegmentBar())
+            .accessibilityElement(children:.contain).accessibilityLabel(L(group.title))
             .accessibilityIdentifier(group == .diagnostics ? "diagnosticPages":group.rawValue+"Pages")
             .onMoveCommand {direction in
                 guard let index=group.pages.firstIndex(of:navigation.page) else{return}

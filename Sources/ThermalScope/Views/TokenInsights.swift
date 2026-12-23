@@ -6,7 +6,7 @@ struct TokenActivityCard:View {
     @Binding var selection:UsageSelection
     var body:some View {
         UsageCalendar(days:days,title:L("活跃记录"),count:String(format:L("%d 天活跃"),days.filter{($0.total ?? 0)>0}.count),
-                      color:Palette.violet,magnitude:{Double($0)},formatted:{TokenFormat.number($0)+" tokens"},
+                      color:TokenUsageChart.inputColor,magnitude:{Double($0)},formatted:{TokenFormat.number($0)+" tokens"},
                       selection:$selection)
             .accessibilityIdentifier("tokenActivity")
     }
@@ -15,7 +15,7 @@ struct TokenActivityCard:View {
 struct TokenModelShare:View {
     let distribution:TokenModelDistribution
     @State private var hovered:Int?
-    private let colors=[Palette.violet,Palette.teal,Palette.cool,Palette.secondaryText.opacity(0.65)]
+    private let colors=[TokenUsageChart.inputColor,Palette.jade,Palette.ochre,Palette.graphite]
 
     var body:some View {
         VStack(alignment:.leading,spacing:12) {

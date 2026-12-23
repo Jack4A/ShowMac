@@ -375,7 +375,7 @@ private struct MetricProcesses:View {
                             }
                             Spacer(minLength:4)
                             Capsule().fill(Palette.inset).frame(width:116,height:6)
-                                .overlay(Capsule().fill(Palette.violet.opacity(0.76)).frame(width:max(2,116*CGFloat(value(group)/maximum))),alignment:.leading)
+                                .overlay(Capsule().fill(MonitorAppearance.color(memory ? .memory:.cpuUsage).opacity(0.76)).frame(width:max(2,116*CGFloat(value(group)/maximum))),alignment:.leading)
                             if !memory && observer.observedSeconds>0 {
                                 Text(group.average.map{String(format:"%.1f%%",$0)} ?? "—").frame(width:84,alignment:.trailing)
                             }

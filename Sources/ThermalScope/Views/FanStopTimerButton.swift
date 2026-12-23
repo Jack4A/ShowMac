@@ -19,7 +19,7 @@ struct FanStopTimerButton:View {
             .accessibilityLabel(L("定时关闭"))
             .accessibilityValue(title)
             .accessibilityIdentifier("fanStopTimerButton")
-            .popover(isPresented:$presented,arrowEdge:.bottom) {timerOptions}
+            .appPopover(isPresented:$presented,arrowEdge:.bottom) {timerOptions}
             .onChange(of:presented){if $0 {minutesText=String(model.fanStopTimer?.minutes ?? 30)}}
             .onChange(of:available){if !$0 {presented=false}}
     }
@@ -62,7 +62,7 @@ struct FanStopTimerButton:View {
                         .accessibilityIdentifier("cancelFanStopTimer")
                 }
             }
-        }.padding(14).frame(width:260).appBackground{Palette.surface}.foregroundColor(Palette.primaryText)
+        }.padding(14).frame(width:260).foregroundColor(Palette.primaryText)
             .disabled(model.busy || !available)
     }
     private func start(_ minutes:Int) {

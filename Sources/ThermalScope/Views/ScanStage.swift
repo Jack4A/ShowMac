@@ -21,7 +21,6 @@ struct ScanStage:View {
                 if subject?.available != true {
                     Image(systemName:AppSymbols.resolve(symbol))
                         .font(.system(size:38,weight:.medium)).foregroundColor(.white)
-                        .shadow(color:Color.black.opacity(0.22),radius:6,y:3)
                 }
             }
             .frame(maxWidth:.infinity).frame(height:300+layout.extra*0.58)
@@ -38,7 +37,7 @@ struct ScanStage:View {
             }.padding(.horizontal,26)
         }
         .padding(.top,20).padding(.bottom,50)
-        .modifier(ScanPanel(subject:subject ?? .storage))
+        .modifier(NeutralPanelSurface())
         .accessibilityElement(children:.contain).accessibilityIdentifier("scanStage")
     }
 }
@@ -126,7 +125,6 @@ struct ScanCompletion:View {
                     .lineLimit(1).minimumScaleFactor(0.8)
                     .padding(.horizontal,12).frame(height:27)
                     .background(Capsule().fill(Palette.primaryAction))
-                    .shadow(color:Palette.violet.opacity(0.2),radius:8,y:3)
                     .transition(.opacity.combined(with:.scale(scale:0.78,anchor:.trailing)))
             }
         }

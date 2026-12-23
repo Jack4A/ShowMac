@@ -7,7 +7,7 @@ struct ScanArtwork {
     let dark:Bool
     private static let space=CGColorSpace(name:CGColorSpace.sRGB)!
     private static let turn=2*CGFloat.pi
-    private let violet:UInt32=0x8262FF,cyan:UInt32=0x36DBEB
+    private let jade:UInt32=0x00745F,mint:UInt32=0x64D5B3
 
     private func color(_ rgb:UInt32,_ alpha:CGFloat=1)->CGColor {
         CGColor(srgbRed:CGFloat(rgb>>16)/255,green:CGFloat((rgb>>8)&255)/255,blue:CGFloat(rgb&255)/255,alpha:alpha)
@@ -52,8 +52,8 @@ struct ScanArtwork {
         let stage=CALayer()
         let halo=sprite(680,300) {ctx in
             ctx.scaleBy(x:1.8,y:1)
-            glow(ctx,CGPoint(x:-34,y:0),146,violet,dark ? 0.36:0.17)
-            glow(ctx,CGPoint(x:46,y:6),136,cyan,dark ? 0.22:0.14)
+            glow(ctx,CGPoint(x:-34,y:0),146,jade,dark ? 0.19:0.08)
+            glow(ctx,CGPoint(x:46,y:6),136,mint,dark ? 0.11:0.06)
         }
         stage.addSublayer(halo)
         loop(halo,"opacity",[0.72,1,0.72],3)
@@ -93,7 +93,7 @@ struct ScanArtwork {
             group.addSublayer(layer)
             return layer
         }
-        _=add(light,y:0)
+        add(light,y:0).opacity=Float(ScanSubject.haloOpacity)
         _=add(plate,y:-57)
         let middle=add(plate,y:-33)
         let top=add(plate,y:-9)
@@ -102,15 +102,15 @@ struct ScanArtwork {
         for layer in [top,emblem] {loop(layer,"transform.translation.y",[0,10,16,10,0],3.2)}
         guard animated else{return}
         let beam=sprite(434,98) {ctx in
-            let clear=color(cyan,0)
-            let light=gradient([clear,color(0x92F5FF),color(0xFFFFFF),color(0x92F5FF),clear])
+            let clear=color(mint,0)
+            let light=gradient([clear,color(0xC5F7E6),color(0xFFFFFF),color(0xC5F7E6),clear])
             ctx.saveGState()
-            ctx.setShadow(offset:.zero,blur:8,color:color(cyan))
-            ctx.setStrokeColor(color(0x87EFFF,0.66));ctx.setLineWidth(1.3)
+            ctx.setShadow(offset:.zero,blur:8,color:color(mint))
+            ctx.setStrokeColor(color(0x86E7C5,0.66));ctx.setLineWidth(1.3)
             ctx.strokeEllipse(in:CGRect(x:-179,y:-31,width:358,height:62))
             ctx.restoreGState()
             ctx.scaleBy(x:1,y:0.09)
-            glow(ctx,.zero,192,cyan,0.66)
+            glow(ctx,.zero,192,mint,0.66)
             ctx.clip(to:CGRect(x:-210,y:-11,width:420,height:22))
             ctx.drawLinearGradient(light,start:CGPoint(x:-210,y:0),end:CGPoint(x:210,y:0),options:[])
         }
@@ -121,7 +121,7 @@ struct ScanArtwork {
     }
 
     private func streams(_ stage:CALayer,side:CGFloat) {
-        let rgb:UInt32=side>0 ? (dark ? cyan:0x169AB6):violet
+        let rgb:UInt32=side>0 ? (dark ? mint:jade):(dark ? 0xBABABA:0x727272)
         let field=CALayer()
         stage.addSublayer(field)
         func point(_ u:CGFloat,_ band:CGFloat)->CGPoint {
@@ -173,7 +173,7 @@ struct ScanArtwork {
     // The two halves of a tilted orbit pass behind and in front of the lens.
     private func orbit(_ stage:CALayer,front:CALayer,index:Int) {
         let primary=index==0
-        let rgb:UInt32=primary ? (dark ? cyan:0x189FC9):(dark ? 0xBD9AFF:0x7851EB)
+        let rgb:UInt32=primary ? (dark ? mint:jade):(dark ? 0xEEEEEE:0x707070)
         let width:CGFloat=primary ? 152:133
         let height:CGFloat=primary ? 52:70
         let tilt:CGFloat=primary ? 0.33:-0.52
@@ -211,26 +211,26 @@ struct ScanArtwork {
     }
 
     private func lensBody(_ ctx:CGContext) {
-        glow(ctx,.zero,128,violet,0.54)
+        glow(ctx,.zero,128,jade,0.54)
         ctx.saveGState()
         ctx.addEllipse(in:disc(88));ctx.clip()
-        let body=gradient([color(0x9FEFFF),color(0x4978EE),color(0x4420A2),color(0x211051),color(0x9951FD)])
+        let body=gradient([color(0xD5F8EC),color(0x259D81),color(0x0C5F4C),color(0x0D3129),color(0x3EA78F)])
         ctx.drawLinearGradient(body,start:CGPoint(x:32,y:84),end:CGPoint(x:-38,y:-82),options:[.drawsBeforeStartLocation,.drawsAfterEndLocation])
-        glow(ctx,CGPoint(x:65,y:-20),94,0x16F4E0,0.92)
-        glow(ctx,CGPoint(x:-58,y:35),94,0xD68AFF,0.9)
+        glow(ctx,CGPoint(x:65,y:-20),94,0x8DEBCB,0.92)
+        glow(ctx,CGPoint(x:-58,y:35),94,0xC0F1D9,0.9)
         ctx.restoreGState()
     }
 
     private func scanner(_ ctx:CGContext) {
         ctx.saveGState()
         ctx.addEllipse(in:disc(88));ctx.clip()
-        glow(ctx,CGPoint(x:79,y:0),58,0xDFFFFF,0.84)
+        glow(ctx,CGPoint(x:79,y:0),58,0xF2FFF8,0.84)
         for i in 0..<36 {
             let a=CGFloat(i)/36
             ctx.move(to:.zero)
             ctx.addArc(center:.zero,radius:85,startAngle:-a*1.7,endAngle:-(a+0.031)*1.7,clockwise:true)
             ctx.closePath()
-            ctx.setFillColor(color(0xACFDFF,(1-a)*(1-a)*0.42))
+            ctx.setFillColor(color(0xD6FFED,(1-a)*(1-a)*0.42))
             ctx.fillPath()
         }
         ctx.restoreGState()
@@ -242,12 +242,12 @@ struct ScanArtwork {
             let r:CGFloat=i%8==0 ? 107:103
             ctx.move(to:CGPoint(x:n.x*100,y:n.y*100))
             ctx.addLine(to:CGPoint(x:n.x*r,y:n.y*r))
-            ctx.setStrokeColor(color(dark ? 0xC8D4FF:0x7361C9,0.25+0.62*intensity))
+            ctx.setStrokeColor(color(dark ? 0xE0E0E0:0x6A6A6A,0.25+0.62*intensity))
             ctx.strokePath()
         }
         ctx.setLineWidth(2.4)
         for start in [CGFloat(0),CGFloat.pi] {
-            ctx.setStrokeColor(color(dark ? 0xACFEFF:0x6752DB,0.86))
+            ctx.setStrokeColor(color(dark ? 0x9BF3D7:0x00745F,0.86))
             ctx.addArc(center:.zero,radius:94,startAngle:start-0.82,endAngle:start,clockwise:false)
             ctx.strokePath()
         }
@@ -261,7 +261,7 @@ struct ScanArtwork {
             let u=CGFloat(i)/17
             let y=cos(u * .pi)*86
             let r=sin(u * .pi)*86
-            ctx.setStrokeColor(color(0xC9FFFF,0.24))
+            ctx.setStrokeColor(color(0xE6FFF3,0.24))
             ctx.setLineWidth(0.62)
             ctx.strokeEllipse(in:CGRect(x:-r,y:y-r*0.30,width:2*r,height:r*0.60))
         }
@@ -271,14 +271,14 @@ struct ScanArtwork {
     private func glass(_ ctx:CGContext) {
         ctx.saveGState()
         ctx.addEllipse(in:disc(88));ctx.clip()
-        let glass=gradient([color(0xFFFFFF,0.40),color(0xB4EAFF,0.06),color(0xFFFFFF,0)])
+        let glass=gradient([color(0xFFFFFF,0.40),color(0xD8FFED,0.06),color(0xFFFFFF,0)])
         ctx.drawLinearGradient(glass,start:CGPoint(x:0,y:86),end:CGPoint(x:5,y:16),options:[])
         ctx.restoreGState()
         ctx.setLineWidth(1.3)
         ctx.setStrokeColor(color(0xFFFFFF,0.78));ctx.strokeEllipse(in:disc(87.4))
-        ctx.setStrokeColor(color(0xDDD5FF,0.43));ctx.strokeEllipse(in:disc(68))
-        let inner=gradient([color(0x34257C,0.84),color(0x281565,0.84),color(0x663DDD,0.82)])
+        ctx.setStrokeColor(color(0xE6FFF6,0.43));ctx.strokeEllipse(in:disc(68))
+        let inner=gradient([color(0x1E5145,0.84),color(0x143B34,0.84),color(0x24816B,0.82)])
         ctx.drawRadialGradient(inner,startCenter:CGPoint(x:0,y:6),startRadius:0,endCenter:.zero,endRadius:56,options:[])
-        ctx.setStrokeColor(color(0xDAE7FF,0.60));ctx.strokeEllipse(in:disc(56))
+        ctx.setStrokeColor(color(0xE1FFF0,0.60));ctx.strokeEllipse(in:disc(56))
     }
 }

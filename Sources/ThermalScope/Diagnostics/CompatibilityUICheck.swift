@@ -462,6 +462,10 @@ import WidgetUI
                 }
                 let previewHeight=StatusCardLayout.chromeHeight+StatusTokenSummary.height(summary)+10+StatusCardLayout.height(count:model.statusPanel.cards.count)
                 evidence[theme+"-popover"]=try render(StatusOverview(model:model,height:previewHeight,onNavigate:{_ in},onSettings:{},onActions:{},onResize:{_ in}),name:theme+"-popover",size:CGSize(width:390,height:previewHeight));count+=1
+                let rangeMenu=AppChoicePicker(title:L("趋势时间范围"),selection:Binding.constant(2),
+                    choices:[AppChoice(2,L("2 分钟")),AppChoice(5,L("5 分钟")),AppChoice(10,L("10 分钟"))])
+                _=try render(rangeMenu.options.appPopoverSurface().preferredColorScheme(model.colorScheme),
+                             name:theme+"-range-menu-popover",size:CGSize(width:160,height:100));count+=1
                 let originalCards=model.statusPanel.cards
                 model.statusPanel.cards += [.metric(.download),.metric(.upload)]
                 let networkHeight=previewHeight+StatusCardLayout.tileHeight+StatusCardLayout.spacing
@@ -473,7 +477,7 @@ import WidgetUI
                 model.menuComposition=previousComponents;model.statusPanel.showProcesses=previousProcesses
                 _=try render(FanSceneManager(model:model,curve:.balanced,onClose:{}),name:theme+"-scene-manager-popover",size:CGSize(width:520,height:580));count+=1
                 model.fanStopTimer=try FanStopTimer(minutes:30)
-                _=try render(FanStopTimerButton(model:model).timerOptions,name:theme+"-stop-timer-popover",size:CGSize(width:260,height:250));count+=1
+                _=try render(FanStopTimerButton(model:model).timerOptions.appPopoverSurface(),name:theme+"-stop-timer-popover",size:CGSize(width:260,height:250));count+=1
                 model.fanStopTimer=nil
                 for (name,state) in [("allowed",TurboState.driverNotLoaded),("disabled",.disabledDriverLoaded),("unknown",.unknown)] {
                     _=try render(TurboSettingsRow(state:state,busy:false,setAllowed:{_ in}).padding(16).frame(maxWidth:.infinity,maxHeight:.infinity).background(Palette.surface).preferredColorScheme(model.colorScheme),name:theme+"-turbo-"+name+"-popover",size:CGSize(width:520,height:60));count+=1
@@ -667,6 +671,34 @@ import WidgetUI
             try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
             try data.write(to:directory.appendingPathComponent(name+".png"))
         }
+        if name.hasSuffix("-range-menu-popover") {
+            // Check the entire outside gutter. A second outline or an inset
+            // shadow darkens it, particularly at the rounded corners.
+            let level:CGFloat=name.hasPrefix("dark") ? 52:250
+            func checkEdge(_ x:Int,_ y:Int)throws {
+                guard let sample=bitmap.colorAt(x:x,y:y),sample.alphaComponent>0.99,
+                      [sample.redComponent,sample.greenComponent,sample.blueComponent].allSatisfy({abs($0*255-level)<=3})
+                else {throw ScopeError.message("Unexpected menu edge at \(x),\(y): "+name)}
+            }
+            for x in 0..<bitmap.pixelsWide {
+                try checkEdge(x,0)
+                try checkEdge(x,bitmap.pixelsHigh-1)
+            }
+            for y in 0..<bitmap.pixelsHigh {
+                try checkEdge(0,y)
+                try checkEdge(bitmap.pixelsWide-1,y)
+            }
+            // The checkmark is the only colored element in this menu. Allow
+            // for antialiasing and different symbol sizes on older systems.
+            let pinkCheck=(0..<(bitmap.pixelsHigh/3)).contains {y in
+                (0..<(bitmap.pixelsWide/4)).contains {x in
+                    guard let pixel=bitmap.colorAt(x:x,y:y) else{return false}
+                    return pixel.redComponent > pixel.blueComponent+0.06 &&
+                           pixel.blueComponent > pixel.greenComponent+0.12
+                }
+            }
+            guard pinkCheck else {throw ScopeError.message("Missing pink selection checkmark: "+name)}
+        }
         var sidebarWidth:Double?,sidebarHeight:Double?,sidebarTop:Double?,settingsTop:Double?,selected:[Int]?,background:[Int]?,contentTop:[Int]?
         if let sidebar=descendants(host).compactMap({$0 as? SidebarScrollView}).first,let table=sidebar.documentView as? NSTableView,let row=table.rowView(atRow:table.selectedRow,makeIfNecessary:true) {
             let titles=(0..<table.numberOfRows).compactMap {
@@ -748,9 +780,11 @@ import WidgetUI
             selected=color(row.convert(CGPoint(x:row.bounds.minX+(collapsed ? 22:16),y:row.bounds.midY),to:host))
             background=color(sidebar.convert(CGPoint(x:sidebar.bounds.maxX-5,y:sidebar.bounds.height*0.4),to:host))
             contentTop=color(CGPoint(x:sidebar.bounds.width+28,y:host.isFlipped ? 6:size.height-6))
-            let expected=name.hasPrefix("dark") ? [57,57,64,255]:[232,239,248,255]
+            guard let sidebarRGB=background?.prefix(3),let minChannel=sidebarRGB.min(),let maxChannel=sidebarRGB.max(),
+                  maxChannel-minChannel<=3 else {throw ScopeError.message("Tinted sidebar background: "+name)}
+            let expected=name.hasPrefix("dark") ? [65,65,65,255]:[218,218,218,255]
             guard let selected,zip(selected,expected).allSatisfy({abs($0-$1)<=3}) else {throw ScopeError.message("Selection color drift: "+name+" "+String(describing:selected))}
-            let expectedTop=name.hasPrefix("dark") ? [25,25,31,255]:[242,246,251,255]
+            let expectedTop=name.hasPrefix("dark") ? [28,28,28,255]:[245,245,245,255]
             guard let contentTop,zip(contentTop,expectedTop).allSatisfy({abs($0-$1)<=3}) else {throw ScopeError.message("Content background does not reach titlebar: "+name+" "+String(describing:contentTop))}
             // Sample the clear space inside the middle tile, away from its
             // number, title and thermometer. A bare label on the canvas fails.

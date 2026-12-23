@@ -10,7 +10,7 @@ struct FanSceneApplicationsPicker:View {
         Button {presented.toggle()} label:{Label(L("关联"),systemImage:AppSymbols.resolve("plus.app"))}
             .buttonStyle(.borderless).font(.system(size:11)).foregroundColor(Palette.violet)
             .help(L("关联应用")+" · "+L(scene.name)).accessibilityLabel(L("关联应用")+" · "+L(scene.name))
-            .popover(isPresented:$presented) {
+            .appPopover(isPresented:$presented) {
                 VStack(alignment:.leading,spacing:12) {
                     Text(L("关联应用")).font(.system(size:13,weight:.semibold))
                     Text(String(format:L("打开这些应用时使用“%@”"),L(scene.name)))
@@ -28,7 +28,7 @@ struct FanSceneApplicationsPicker:View {
                         .buttonStyle(.borderless).foregroundColor(Palette.violet).font(.system(size:12))
                     Text(L("每个应用对应一个场景；重新关联会替换原规则。"))
                         .font(.system(size:10)).foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true)
-                }.padding(14).frame(width:300).appBackground{Palette.surface}.foregroundColor(Palette.primaryText)
+                }.padding(14).frame(width:300).foregroundColor(Palette.primaryText)
             }
     }
     private func applicationRow(_ app:FanApplication)->some View {

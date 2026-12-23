@@ -100,7 +100,7 @@ struct FanSceneManager:View {
     private func sceneRow(_ scene:FanScene)->some View {
         let apps=model.fanAutomation.rules.filter{$0.sceneID==scene.id}.map(\.application)
         return HStack(spacing:10) {
-            Image(systemName:AppSymbols.resolve(FanSceneArtwork.symbol(scene))).font(.system(size:17)).foregroundColor(Palette.violet)
+            Image(systemName:AppSymbols.resolve(FanSceneArtwork.symbol(scene))).font(.system(size:17)).foregroundColor(Palette.graphite)
                 .frame(width:34,height:34).background(Palette.controlBackground).cornerRadius(9)
             VStack(alignment:.leading,spacing:4) {
                 if renaming==scene.id {

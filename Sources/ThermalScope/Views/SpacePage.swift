@@ -219,7 +219,7 @@ private struct SpaceRow:View {
     private var keep:Bool {store.original(for:entry)?.path==entry.path}
     private var color:Color {
         if let i=report.items.prefix(6).firstIndex(where:{$0.path==entry.path}) {return SpaceMap.colors[i]}
-        return entry.directory ? Palette.violet:Palette.secondaryText
+        return entry.directory ? Palette.ochre:Palette.secondaryText
     }
     var body:some View {
         let fraction=Double(entry.bytes)/Double(max(1,report.bytes))

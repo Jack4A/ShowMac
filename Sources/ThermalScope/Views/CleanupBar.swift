@@ -29,12 +29,12 @@ private struct CleanupBar:View {
                 Label(actionTitle,systemImage:"trash").font(.system(size:13,weight:.semibold))
                     .padding(.horizontal,17).frame(height:36).fixedSize()
                     .foregroundColor(count==0 ? Palette.secondaryText:Color.white)
-                    .modifier(GlassCapsule(tint:count==0 ? Palette.inset:Palette.primaryAction))
+                    .appBackground(count==0 ? Palette.inset:Palette.primaryAction,in:Capsule())
             }.buttonStyle(.plain).disabled(count==0)
                 .keyboardShortcut(.delete,modifiers:.command)
                 .accessibilityIdentifier("reviewCleanup")
         }.padding(.horizontal,17).padding(.vertical,11)
-            .modifier(NeutralPanelSurface(radius:17,glassTint:Palette.surface.opacity(0.72)))
+            .modifier(NeutralPanelSurface())
             .consolePageContent().padding(.top,6).padding(.bottom,15)
     }
 }

@@ -62,17 +62,14 @@ public struct WidgetStatusContent:View {
     var state:WidgetFreshness {snapshot?.freshness(at:date) ?? .unavailable}
     var data:WidgetSnapshot? {state == .unavailable ? nil:snapshot}
     var language:String {snapshot?.language ?? "system"}
-    @Environment(\.colorScheme) private var scheme
-    var accent:Color {
-        scheme == .dark ? Color(red:0.706,green:0.796,blue:0.902):Color(red:0.255,green:0.424,blue:0.769)
-    }
     private func tint(_ kind:WidgetMetric)->Color {
         if kind == .tokenQuota,let remaining=data?.value(kind,at:date),remaining<=20 {return remaining<=5 ? .red:.orange}
-        if kind == .cpuUsage || kind == .upload || kind == .tokens || kind == .tokenQuota {return accent}
-        if kind == .memory || kind == .battery || kind == .power {
-            return scheme == .dark ? Color(red:0.35,green:0.82,blue:0.76):Color(red:0.08,green:0.51,blue:0.48)
+        switch kind {
+        case .cpuTemperature,.gpuTemperature,.storageTemperature,.fan,.upload,.memory:return ReadingColors.graphite
+        case .cpuUsage,.download,.tokenQuota:return ReadingColors.jade
+        case .battery,.power:return ReadingColors.gold
+        case .tokens:return ReadingColors.iris
         }
-        return scheme == .dark ? Color(red:0.478,green:0.796,blue:1):Color(red:0.020,green:0.467,blue:0.667)
     }
     func t(_ key:String)->String {WidgetStrings.text(key,language:language)}
     var badge:String {switch state {case .recent:return "最近状态";case .previous:return "上次状态";case .paused:return "监测已暂停";case .unavailable:return "等待状态数据"}}
@@ -86,7 +83,7 @@ public struct WidgetStatusContent:View {
     }
     private func symbol(_ name:String,size:CGFloat,metric:WidgetMetric?=nil)->some View {
         Image(systemName:widgetSymbol(name)).font(.system(size:size,weight:.semibold))
-            .foregroundColor(metric.map(tint) ?? accent).frame(width:size+2).accessibilityHidden(true)
+            .foregroundColor(metric.map(tint) ?? ReadingColors.graphite).frame(width:size+2).accessibilityHidden(true)
     }
     private var small:some View {
         let first=layout.metrics[0]

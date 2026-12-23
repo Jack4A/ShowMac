@@ -27,7 +27,7 @@ struct PrimaryToolStyle:ButtonStyle {
         configuration.label.font(.system(size:13,weight:.semibold))
             .padding(.horizontal,17).frame(minHeight:34).lineLimit(1)
             .foregroundColor(.white)
-            .modifier(GlassCapsule(tint:Palette.primaryAction))
+            .appBackground(Palette.primaryAction,in:Capsule())
             .opacity(configuration.isPressed ? 0.76:(hover ? 0.91:1))
             .modifier(ToolFeedback(scale:configuration.isPressed ? 0.96:1))
             .onHover{hover=$0}.opacity(enabled ? 1:0.45)
@@ -59,7 +59,7 @@ struct ToolTile:View {
     var vertical=false
     var checked=false
     var attention=false
-    var tint:Color=Palette.accent
+    var tint:Color=Palette.graphite
     let action:()->Void
     @State private var hovered=false
     var body:some View {
@@ -98,7 +98,7 @@ struct ToolTile:View {
     @ViewBuilder private var indicator:some View {
         if checked {
             Image(systemName:attention ? "exclamationmark.circle.fill":"checkmark.circle.fill")
-                .foregroundColor(attention ? Palette.warmReading:Palette.teal).accessibilityHidden(true)
+                .foregroundColor(attention ? Palette.warmReading:Palette.jade).accessibilityHidden(true)
         }
         OverviewChevron()
     }

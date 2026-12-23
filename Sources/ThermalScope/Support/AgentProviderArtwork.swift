@@ -17,9 +17,7 @@ import ThermalCore
     static func color(_ provider:TokenProvider)->Color {
         switch provider {
         case .claude:return Color(red:0.77,green:0.40,blue:0.27)
-        case .gemini:return Palette.cool
-        case .cursor:return Palette.primaryText
-        default:return Palette.violet
+        default:return Palette.primaryText
         }
     }
 }

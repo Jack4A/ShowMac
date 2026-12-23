@@ -14,7 +14,7 @@ struct CareBreakdown:View {
     private func parts(bytes:Bool)->[Part] {
         if module == .protection {
             let count=rows.filter(\.attention).count
-            return [Part(id:"无需复核",amount:Int64(rows.count-count),color:Palette.violet),
+            return [Part(id:"无需复核",amount:Int64(rows.count-count),color:Palette.jade),
                     Part(id:"待复核",amount:Int64(count),color:Palette.warmReading)].filter{$0.amount>0}
         }
         let groups=Dictionary(grouping:rows,by:\.kind)
@@ -23,7 +23,7 @@ struct CareBreakdown:View {
             let weight=bytes ? group.reduce(Int64(0)){$0+($1.bytes ?? 0)}:Int64(group.count)
             return weight>0 ? (kind.rawValue,weight):nil
         }.sorted{$0.1>$1.1}
-        let colors=[Palette.violet,Palette.violet.opacity(0.76),Palette.violet.opacity(0.54)]
+        let colors=[Palette.jade,Palette.plum,Palette.ochre]
         var result=totals.prefix(3).enumerated().map{Part(id:$1.0,amount:$1.1,color:colors[$0])}
         if totals.count>3 {
             result.append(Part(id:"其他",amount:totals.dropFirst(3).reduce(0){$0+$1.1},color:Palette.secondaryText))

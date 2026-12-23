@@ -39,7 +39,7 @@ import ThermalCore
     }
     static func color(_ remaining:Double?)->Color {
         guard let remaining else{return Palette.secondaryText}
-        return remaining<=5 ? .red:(remaining<=20 ? .orange:Palette.violet)
+        return remaining<=5 ? Palette.criticalReading:(remaining<=20 ? Palette.warmReading:Palette.jade)
     }
 }
 struct AgentQuotaPanel:View {
@@ -103,7 +103,7 @@ struct AgentQuotaPanel:View {
             }.frame(width:32,height:32).padding(2).accessibilityHidden(true)
             VStack(alignment:.leading,spacing:3) {
                 HStack(alignment:.firstTextBaseline,spacing:6) {
-                    Text(value).font(AppTypography.number(19,weight:.semibold)).foregroundColor(color)
+                    Text(value).font(AppTypography.number(19,weight:.semibold)).foregroundColor(remaining<=20 ? color:Palette.primaryText)
                     Text(QuotaFormat.window(row,compact:true)).font(AppTypography.caption).foregroundColor(Palette.secondaryText).lineLimit(2).minimumScaleFactor(0.85)
                         .help(QuotaFormat.window(row))
                 }

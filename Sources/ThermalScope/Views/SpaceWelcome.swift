@@ -86,7 +86,7 @@ struct SpaceWelcome:View {
             GeometryReader {g in
                 ZStack(alignment:.leading) {
                     Capsule().fill(Palette.inset)
-                    Capsule().fill(LinearGradient(gradient:Gradient(colors:[Palette.violet,Palette.cool]),startPoint:.leading,endPoint:.trailing))
+                    Capsule().fill(Palette.ochre)
                         .frame(width:g.size.width*fraction)
                 }
             }.frame(height:7).accessibilityHidden(true)
@@ -114,10 +114,10 @@ private struct SpaceFolderIcon:View {
     var body:some View {
         ZStack {
             Image(systemName:"folder.fill").resizable().scaledToFit()
-                .foregroundColor(Palette.cool.opacity(0.17))
+                .foregroundColor(Palette.graphite.opacity(0.17))
             Image(systemName:AppSymbols.resolve(symbol))
                 .font(.system(size:14,weight:.medium))
-                .foregroundColor(Palette.cool).offset(y:3)
+                .foregroundColor(Palette.graphite).offset(y:3)
         }.frame(width:36,height:31).accessibilityHidden(true)
     }
 }

@@ -111,7 +111,7 @@ struct ElectricityUsagePage:View {
     private var rateButton:some View {
         Button(L(store.rate==nil ? "设置电价":"修改电价")){showRate=true}
             .buttonStyle(.borderless).font(AppTypography.caption).accessibilityIdentifier("electricityRateButton")
-            .popover(isPresented:$showRate) {ElectricityRateEditor(store:store,onClose:{showRate=false})}
+            .appPopover(isPresented:$showRate) {ElectricityRateEditor(store:store,onClose:{showRate=false})}
     }
 
     private func powerPanel(range:DateInterval,records:[MetricPoint],hours:[DateInterval],selected:DateInterval?)->some View {
@@ -177,7 +177,7 @@ private struct ElectricityRateEditor:View {
                     .buttonStyle(AppChoiceButtonStyle()).disabled(rate==nil).keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier("saveElectricityRate")
             }
-        }.padding(18).frame(width:300).background(Palette.surface)
+        }.padding(18).frame(width:300)
     }
 }
 

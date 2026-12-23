@@ -23,7 +23,7 @@ struct AppChoiceButtonStyle:ButtonStyle {
     func makeBody(configuration:Configuration)->some View {
         configuration.label.font(.system(size:12,weight:.medium))
             .padding(.horizontal,12).frame(minHeight:28)
-            .modifier(AppControlSurface(active:expanded || configuration.isPressed))
+            .modifier(AppControlSurface(active:expanded || configuration.isPressed,allowsGlass:false))
             .opacity(enabled ? 1:0.5)
     }
 }
@@ -31,8 +31,8 @@ struct AppChoiceButtonStyle:ButtonStyle {
 extension View {
     @ViewBuilder func appChoiceListSurface()->some View {
         if #available(macOS 13,*),!PlatformUI.classic {
-            scrollContentBackground(.hidden).background(Palette.surface).accentColor(Palette.violet)
-        } else {background(Palette.surface).accentColor(Palette.violet)}
+            scrollContentBackground(.hidden).background(Palette.popover).accentColor(Palette.accent)
+        } else {background(Palette.popover).accentColor(Palette.accent)}
     }
 }
 
@@ -48,95 +48,28 @@ struct AppChoicePicker<Value:Hashable>:View {
     var listWidth:CGFloat?=nil
     var maximumListHeight:CGFloat?=nil
     @State private var presented=false
-    @State private var focusedIndex=0
-    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.isEnabled) private var enabled
     private var selectedChoice:AppChoice<Value>? {choices.first{$0.value==selection}}
     private var selectedTitle:String {selectedChoice?.title ?? placeholder ?? "—"}
     var body:some View {
         Button {presented.toggle()} label:{
             HStack(spacing:8) {
-                if let choice=selectedChoice {choiceIcon(choice)}
+                if let choice=selectedChoice {choice.icon}
                 Text(selectedTitle).lineLimit(1).frame(width:labelWidth,alignment:.leading)
                 Image(systemName:"chevron.down").font(.system(size:9,weight:.semibold))
                     .foregroundColor(Palette.secondaryText)
             }.font(.system(size:12,weight:.medium))
                 .padding(.horizontal,12).frame(minWidth:minimumWidth,minHeight:28)
-                .modifier(AppControlSurface(active:presented))
+                .modifier(AppControlSurface(active:presented,allowsGlass:false))
                 .contentShape(Capsule())
         }.buttonStyle(.plain).fixedSize().opacity(enabled ? 1:0.5).help(title)
             .accessibilityLabel(title).accessibilityValue(selectedTitle)
-            .popover(isPresented:$presented,arrowEdge:.bottom) {options}
+            .appPopover(isPresented:$presented,arrowEdge:.bottom) {options}
     }
-    private var optionRows:some View {
-        VStack(alignment:.leading,spacing:3) {
-            ForEach(choices.indices,id:\.self) {index in
-                let choice=choices[index]
-                let selected=choice.value==selection
-                Button {choose(index)} label:{
-                    HStack(spacing:9) {
-                        Image(systemName:"checkmark").font(.system(size:11,weight:.semibold))
-                            .frame(width:12).opacity(selected ? 1:0)
-                        choiceIcon(choice)
-                        Text(choice.title).lineLimit(1).font(.system(size:12,weight:selected ? .medium:.regular))
-                        Spacer(minLength:14)
-                    }.foregroundColor(selected ? Palette.violet:Palette.primaryText)
-                        .padding(.horizontal,10).padding(.vertical,7)
-                        .appBackground {
-                            RoundedRectangle(cornerRadius:9,style:.continuous)
-                                .fill(selected ? Palette.controlHover:(focusedIndex==index ? Palette.controlBackground:.clear))
-                        }.contentShape(Rectangle())
-                }.buttonStyle(.plain)
-                    .onHover{inside in if inside {focusedIndex=index}}
-                    .accessibilityLabel(choice.title)
-                    .accessibilityAddTraits(selected ? .isSelected:[]).id(index)
-            }
-            if !actions.isEmpty {
-                if !choices.isEmpty {Divider().opacity(0.45).padding(.vertical,3)}
-                ForEach(actions.indices,id:\.self) {index in
-                    Button {choose(choices.count+index)} label:{
-                        HStack {Text(actions[index].title);Spacer(minLength:14)}
-                            .font(.system(size:12)).foregroundColor(Palette.violet)
-                            .padding(.horizontal,10).padding(.vertical,7)
-                            .appBackground {
-                                RoundedRectangle(cornerRadius:9,style:.continuous)
-                                    .fill(focusedIndex==choices.count+index ? Palette.controlBackground:.clear)
-                            }.contentShape(Rectangle())
-                    }.buttonStyle(.plain).onHover{inside in if inside {focusedIndex=choices.count+index}}.id(choices.count+index)
-                }
-            }
-        }
-    }
-    @ViewBuilder private var optionContents:some View {
-        if let maximumListHeight {
-            ScrollViewReader {proxy in
-                ScrollView {optionRows}
-                    .frame(width:listWidth,height:min(maximumListHeight,CGFloat(choices.count+actions.count)*32+(actions.isEmpty ? 0:10)))
-                    .onChange(of:focusedIndex){index in proxy.scrollTo(index,anchor:.center)}
-                    .onAppear{proxy.scrollTo(choices.firstIndex{$0.value==selection} ?? 0,anchor:.center)}
-            }
-        } else {optionRows.frame(width:listWidth)}
-    }
-    private var options:some View {
-        optionContents.padding(6).frame(minWidth:max(160,minimumWidth),alignment:.leading)
-            .modifier(ChoiceMenuSurface())
-            .appOverlay {
-                RoundedRectangle(cornerRadius:14,style:.continuous)
-                    .stroke(contrast == .increased ? Palette.primaryText:Palette.controlBorder,
-                            lineWidth:contrast == .increased ? 1:0.5).allowsHitTesting(false)
-            }
-            .accessibilityElement(children:.contain).accessibilityLabel(title)
-            .background(ChoiceKeyboardCapture(onMove:{offset in
-                let count=choices.count+actions.count
-                guard count>0 else{return}
-                focusedIndex=(focusedIndex+offset+count)%count
-            },onChoose:{choose(focusedIndex)},onDismiss:{presented=false})
-                .frame(width:0,height:0).accessibilityHidden(true))
-            .onAppear{focusedIndex=choices.firstIndex{$0.value==selection} ?? 0}
-    }
-    @ViewBuilder private func choiceIcon(_ choice:AppChoice<Value>)->some View {
-        if let image=choice.image {Image(nsImage:image).renderingMode(.original).resizable().aspectRatio(contentMode:.fit).frame(width:14,height:14).accessibilityHidden(true)}
-        else if let symbol=choice.symbol {Image(systemName:AppSymbols.resolve(symbol)).frame(width:14,height:14).accessibilityHidden(true)}
+    var options:some View {
+        ChoiceMenu(title:title,selection:selection,choices:choices,actions:actions,
+                   minimumWidth:minimumWidth,listWidth:listWidth,maximumListHeight:maximumListHeight,
+                   choose:choose,dismiss:{presented=false})
     }
     private func choose(_ index:Int) {
         presented=false
@@ -145,11 +78,120 @@ struct AppChoicePicker<Value:Hashable>:View {
     }
 }
 
-private struct ChoiceMenuSurface:ViewModifier {
-    private var glass=GlassPreference()
+private extension AppChoice {
+    @ViewBuilder var icon:some View {
+        if let image {Image(nsImage:image).renderingMode(.original).resizable().aspectRatio(contentMode:.fit).frame(width:14,height:14).accessibilityHidden(true)}
+        else if let symbol {Image(systemName:AppSymbols.resolve(symbol)).frame(width:14,height:14).accessibilityHidden(true)}
+    }
+}
+
+/// Focus belongs to the open menu. Moving it must not redraw the underlying picker.
+private struct ChoiceMenu<Value:Hashable>:View {
+    let title:String
+    let selection:Value
+    let choices:[AppChoice<Value>]
+    let actions:[AppChoiceAction]
+    let minimumWidth:CGFloat
+    let listWidth:CGFloat?
+    let maximumListHeight:CGFloat?
+    let choose:(Int)->Void
+    let dismiss:()->Void
+    @State private var focusedIndex=0
+    @State private var pointerAtScroll:NSPoint?
+
+    private func focusFromPointer(_ index:Int) {
+        // Scrolling a row under a stationary pointer can produce a hover event.
+        guard pointerAtScroll != NSEvent.mouseLocation else{return}
+        if pointerAtScroll != nil {pointerAtScroll=nil}
+        if focusedIndex != index {focusedIndex=index}
+    }
+
+    private func focus(_ index:Int,proxy:ScrollViewProxy,anchor:UnitPoint?=nil) {
+        pointerAtScroll=NSEvent.mouseLocation
+        focusedIndex=index
+        proxy.scrollTo(index,anchor:anchor)
+    }
+
+    private var optionRows:some View {
+        VStack(alignment:.leading,spacing:ChoiceRowSurface.spacing) {
+            ForEach(choices.indices,id:\.self) {index in
+                let choice=choices[index]
+                let selected=choice.value==selection
+                Button {choose(index)} label:{
+                    HStack(spacing:9) {
+                        Image(systemName:"checkmark").font(.system(size:11,weight:.semibold))
+                            .frame(width:12).foregroundColor(Palette.accent).opacity(selected ? 1:0)
+                        choice.icon
+                        Text(choice.title).lineLimit(1).font(.system(size:12,weight:selected ? .medium:.regular))
+                        Spacer(minLength:14)
+                    }.foregroundColor(Palette.primaryText)
+                        .modifier(ChoiceRowSurface(focused:focusedIndex==index){focusFromPointer(index)})
+                }.buttonStyle(.plain)
+                    .accessibilityLabel(choice.title)
+                    .accessibilityAddTraits(selected ? .isSelected:[]).id(index)
+            }
+            if !actions.isEmpty {
+                if !choices.isEmpty {Divider().opacity(0.45).padding(.vertical,3)}
+                ForEach(actions.indices,id:\.self) {index in
+                    let row=choices.count+index
+                    Button {choose(row)} label:{
+                        HStack {Text(actions[index].title);Spacer(minLength:14)}
+                            .font(.system(size:12)).foregroundColor(Palette.accent)
+                            .modifier(ChoiceRowSurface(focused:focusedIndex==row){focusFromPointer(row)})
+                    }.buttonStyle(.plain).id(row)
+                }
+            }
+        }
+    }
+    @ViewBuilder private var optionContents:some View {
+        let count=choices.count+actions.count
+        let separator:CGFloat=choices.isEmpty || actions.isEmpty ? 0:9
+        let pitch=ChoiceRowSurface.height+ChoiceRowSurface.spacing
+        let height=CGFloat(count)*pitch-ChoiceRowSurface.spacing+separator
+        if let maximumListHeight,height>maximumListHeight {
+            let visibleRows=max(1,floor((maximumListHeight+ChoiceRowSurface.spacing)/pitch))
+            ScrollView {optionRows}.frame(width:listWidth,height:visibleRows*pitch-ChoiceRowSurface.spacing)
+        } else {optionRows.frame(width:listWidth)}
+    }
+    var body:some View {
+        ScrollViewReader {proxy in
+            optionContents.padding(6).frame(minWidth:max(160,minimumWidth),alignment:.leading)
+                .accessibilityElement(children:.contain).accessibilityLabel(title)
+                .background(ChoiceKeyboardCapture(onMove:{offset in
+                    let count=choices.count+actions.count
+                    guard count>0 else{return}
+                    focus((focusedIndex+offset+count)%count,proxy:proxy)
+                },onChoose:{choose(focusedIndex)},onDismiss:dismiss)
+                    .frame(width:0,height:0).accessibilityHidden(true))
+                .onAppear{
+                    focus(choices.firstIndex{$0.value==selection} ?? 0,proxy:proxy,anchor:.center)
+                }
+        }
+    }
+}
+
+/// A checkmark tracks the selection. Only the current pointer or keyboard row
+/// gets a highlight, so moving focus never leaves a second grey row behind.
+private struct ChoiceRowSurface:ViewModifier {
+    static let height:CGFloat=28
+    static let spacing:CGFloat=2
+    let focused:Bool
+    let onPoint:()->Void
+    @Environment(\.colorSchemeContrast) private var contrast
     @ViewBuilder func body(content:Content)->some View {
-        if glass.enabled {content.background(Palette.surface.opacity(0.52))}
-        else {content.background(Palette.surface)}
+        let shape=RoundedRectangle(cornerRadius:7,style:.continuous)
+        let row=content.padding(.horizontal,10).frame(height:Self.height)
+            .appBackground(focused ? Palette.controlHover:.clear,in:shape)
+            .appOverlay {
+                if focused,contrast == .increased {
+                    shape.strokeBorder(Palette.primaryText,lineWidth:1).allowsHitTesting(false)
+                }
+            }.contentShape(Rectangle())
+        if #available(macOS 13,*),!PlatformUI.classic {
+            row.onContinuousHover {phase in if case .active=phase {onPoint()}}
+        } else {
+            row.onHover {inside in if inside {onPoint()}}
+        }
     }
 }
 
@@ -166,7 +208,6 @@ struct SegmentSurface:ViewModifier {
             .appBackground {
                 Capsule()
                     .fill(selected ? Palette.segment:(hovered ? Palette.segment.opacity(0.62):.clear))
-                    .shadow(color:.black.opacity(selected ? 0.1:0),radius:2,y:1)
             }
             .appOverlay {
                 if selected {
@@ -220,7 +261,7 @@ struct AppSegmentedPicker<Value:Hashable>:View {
                     .help(choice.help ?? choice.title)
                     .accessibilityLabel(choice.title).accessibilityAddTraits(selected ? .isSelected:[])
             }
-        }.padding(3).modifier(GlassBar()).opacity(enabled ? 1:0.5)
+        }.padding(3).modifier(SegmentBar()).opacity(enabled ? 1:0.5)
             .accessibilityElement(children:.contain).accessibilityLabel(title)
             .onMoveCommand {direction in
                 let step=direction == .left || direction == .up ? -1:1

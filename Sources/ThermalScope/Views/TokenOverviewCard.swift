@@ -66,7 +66,7 @@ struct TokenOverviewCard:View {
                         TokenUsageChart(buckets:report.buckets,period:.day,now:content.now,compact:true)
                             .id(ElectricityPeriod.day.interval(containing:content.now).start).frame(maxWidth:.infinity)
                     }.frame(minHeight:height).padding(.horizontal,inset).padding(.vertical,padding)
-                        .modifier(NeutralPanelSurface(glassTint:Palette.accent))
+                        .modifier(NeutralPanelSurface())
                 }
                 Button(action:model.showTokenAllowance) {
                     TokenAllowanceSummary(content:content)
@@ -75,7 +75,7 @@ struct TokenOverviewCard:View {
                     .accessibilityIdentifier("openTokenAllowance")
                     .padding(.horizontal,inset).padding(.vertical,padding)
                     .frame(width:content.usage==nil ? nil:max(260,layout.width*0.39))
-                    .modifier(NeutralPanelSurface(glassTint:Palette.accent))
+                    .modifier(NeutralPanelSurface())
             }.accessibilityElement(children:.contain).accessibilityIdentifier("tokenOverview")
         }
     }
@@ -88,7 +88,7 @@ struct TokenHeadline:View {
         let total=TokenFormat.compactParts(counts.total)
         VStack(alignment:.leading,spacing:3) {
             HStack(spacing:6) {
-                AppGlyph(ConsolePage.tokens.symbol,tint:MonitorAppearance.accent,size:19)
+                AppGlyph(ConsolePage.tokens.symbol,tint:TokenUsageChart.inputColor,size:19)
                 Text(L("今日 Token")).font(AppTypography.section).lineLimit(1).minimumScaleFactor(0.8)
                 OverviewChevron()
             }
@@ -123,7 +123,7 @@ struct TokenAllowanceSummary:View {
     var body:some View {
         VStack(alignment:.leading,spacing:layout.wide ? 12:7) {
             HStack(spacing:6) {
-                AppGlyph("gauge",tint:MonitorAppearance.accent,size:19)
+                AppGlyph("gauge",tint:Palette.jade,size:19)
                 Text(L("剩余额度")).font(AppTypography.section).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength:0)
                 if content.extraGroups>0 {Text("+\(content.extraGroups)").font(AppTypography.caption).foregroundColor(Palette.secondaryText)}
@@ -131,7 +131,7 @@ struct TokenAllowanceSummary:View {
             }
             if content.groups.isEmpty {
                 Text(L("暂不可用")).font(AppTypography.body).foregroundColor(Palette.secondaryText)
-                Text(L("管理额度")).font(AppTypography.caption).foregroundColor(MonitorAppearance.accent)
+                Text(L("管理额度")).font(AppTypography.caption).foregroundColor(Palette.accent)
             } else {
                 HStack(alignment:.top,spacing:layout.wide ? 26:16) {
                     ForEach(content.groups) {group in
@@ -182,10 +182,10 @@ struct TokenAllowanceSummary:View {
                         Text(label).font(.system(size:12)).foregroundColor(Palette.secondaryText).lineLimit(1).minimumScaleFactor(0.78)
                         Spacer(minLength:0)
                         Text(QuotaFormat.percent(remaining)).font(AppTypography.number(large ? 22:(layout.wide ? 19:16),weight:.semibold))
-                            .foregroundColor(color).fixedSize()
+                            .foregroundColor(remaining<=20 ? color:Palette.primaryText).fixedSize()
                     }
                     GeometryReader {geometry in
-                        Capsule().fill(color.opacity(0.12))
+                        Capsule().fill(Palette.controlBackground)
                         Capsule().fill(color).frame(width:geometry.size.width*CGFloat(remaining/100))
                     }.frame(height:large ? 6:4)
                 }.accessibilityElement(children:.combine)

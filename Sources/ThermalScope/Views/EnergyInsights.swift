@@ -147,9 +147,9 @@ private struct OptimizationResults:View {
                 row("CPU 使用率",\.cpu,"%")
                 row("CPU 温度",\.temperature,"°C")
                 row("电池放电功率",\.watts," W")
-                if optimizer.collecting {Text(String(format:L("正在观察：%d / 60 秒"),optimizer.observationSeconds)).font(.system(size:12)).foregroundColor(Palette.violet)}
+                if optimizer.collecting {Text(String(format:L("正在观察：%d / 60 秒"),optimizer.observationSeconds)).font(.system(size:12)).foregroundColor(Palette.primaryText)}
                 else if let before=optimizer.before,let after=optimizer.after {
-                    Text(L(assessment(before.assessment(after:after)))).font(.system(size:12,weight:.medium)).foregroundColor(Palette.violet)
+                    Text(L(assessment(before.assessment(after:after)))).font(.system(size:12,weight:.medium)).foregroundColor(Palette.primaryText)
                 }
                 if optimizer.before?.sufficient != true {Text(L("优化前采样不足，暂不作前后对比。")).font(.system(size:12)).foregroundColor(Palette.secondaryText)}
                 Text(L("应用后等待 10 秒，再观察最多 60 秒；采样足够时才展示均值。")).font(.system(size:12)).foregroundColor(Palette.secondaryText)

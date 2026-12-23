@@ -25,7 +25,7 @@ struct MenuSensorPicker:View {
             }.frame(width:175)
         }.buttonStyle(AppChoiceButtonStyle(expanded:showing))
             .accessibilityLabel(L("选择状态栏读数")+" · "+source.title(in:model))
-            .popover(isPresented:$showing,arrowEdge:.bottom) {
+            .appPopover(isPresented:$showing,arrowEdge:.bottom) {
                 VStack(spacing:0) {
                     NativeSearchField(title:L("搜索传感器名称或编号"),text:$search).frame(height:24).padding(12)
                     Divider()
@@ -52,7 +52,7 @@ struct MenuSensorPicker:View {
                         }
                         if metrics.isEmpty && common.isEmpty && hardware.isEmpty {Text(L("没有匹配的传感器")).foregroundColor(.secondary)}
                     }.listStyle(.inset).appChoiceListSurface().appHideScrollIndicators()
-                }.frame(width:390,height:440).appBackground{Palette.surface}.preferredColorScheme(model.colorScheme)
+                }.frame(width:390,height:440).preferredColorScheme(model.colorScheme)
             }
     }
     private func optionRow(_ option:MenuSensorOption)->some View {
@@ -70,7 +70,7 @@ struct MenuSensorPicker:View {
                 Image(systemName:AppSymbols.resolve("checkmark")).font(.system(size:10)).opacity(source==item ? 1:0).frame(width:10)
         }.padding(.vertical,3).contentShape(Rectangle()).tag(item)
             .foregroundColor(source==item ? Palette.violet:Palette.primaryText)
-            .listRowBackground(source==item ? Palette.controlHover:Palette.surface)
+            .listRowBackground(source==item ? Palette.controlHover:Palette.popover)
             .accessibilityElement(children:.combine)
             .accessibilityLabel(title+" · "+(detail.map{$0+" · "} ?? "")+value)
     }

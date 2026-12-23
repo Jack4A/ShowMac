@@ -128,7 +128,7 @@ private struct TokenSummary:View {
                     Spacer(minLength:0)
                     Text(TokenFormat.compact(comparison.previous))
                     if let delta=comparison.change(from:counts.total) {
-                        Text(changeText(delta)).fontWeight(.medium).foregroundColor(MonitorAppearance.accent)
+                        Text(changeText(delta)).fontWeight(.medium).foregroundColor(Palette.primaryText)
                     }
                 }.font(AppTypography.caption).appMonospacedDigit().lineLimit(1).minimumScaleFactor(0.78)
                     .help(L(comparison.title)+" · "+TokenFormat.number(comparison.previous))
