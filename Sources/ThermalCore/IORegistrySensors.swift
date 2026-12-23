@@ -62,6 +62,14 @@ public struct IORegistryThermalBackend {
             ],
             speedLimitProperty: "cpu-speed-limit",
             thermalWarningProperty: "thermal-warning-level"
+        ),
+        // Battery cell temperature (distinct from the connector probe in the
+        // Sm8750 backend above). AppleSmartBattery.Temperature is centi-°C.
+        IORegistryThermalBackend(
+            serviceClass: "AppleSmartBattery",
+            temperatureProbes: [
+                .init(property: "Temperature", key: "TB1Q", label: "Battery cell", scale: 0.01)
+            ]
         )
     ]
 
@@ -109,11 +117,126 @@ public enum IORegistrySensors {
     /// Probe every known backend and return the first successful reading.
     /// Missing IOService classes short-circuit before any property I/O,
     /// so this is cheap on real Apple Silicon Macs.
+    /// Merge every backend that produces a reading (rather than stopping at
+    /// the first one). This lets e.g. Sm8750Thermal (CPU/GPU/skin/USB tin)
+    /// and AppleSmartBattery (cell temperature) be reported together.
     public static func read() -> IORegistryThermalBackend.Reading? {
+        var combined = IORegistryThermalBackend.Reading()
+        var matched = false
         for backend in IORegistryThermalBackend.known {
-            if let reading = backend.read() { return reading }
+            guard let r = backend.read() else { continue }
+            matched = true
+            combined.sensors += r.sensors
+            if combined.speedLimit == nil { combined.speedLimit = r.speedLimit }
+            if combined.thermalWarning == nil { combined.thermalWarning = r.thermalWarning }
         }
-        return nil
+        return matched ? combined : nil
+    }
+
+    // MARK: Frequency
+
+    private static func firstService(_ className: String) -> io_service_t? {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMasterPortDefault,
+                                           IOServiceMatching(className),
+                                           &iterator) == KERN_SUCCESS else { return nil }
+        defer { IOObjectRelease(iterator) }
+        let service = IOIteratorNext(iterator)
+        return service != 0 ? service : nil
+    }
+
+    private static func number(_ service: io_service_t, _ key: String) -> Double? {
+        guard let v = IORegistryEntryCreateCFProperty(service, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue(),
+              let n = v as? NSNumber else { return nil }
+        // Signed 64-bit aware, same reason as AppleSmartBatteryPower.read().
+        let cf = n as CFNumber
+        var int: Int64 = 0
+        if CFNumberGetValue(cf, .sInt64Type, &int) { return Double(int) }
+        return n.doubleValue
+    }
+
+    /// The Adreno kext used by the Sm8750 macOS port does not expose clock
+    /// properties as scalars. Instead it embeds an ASCII debug blob
+    /// ("GPU RUN 832M b59 g10/b10 s460883 f0 h0 i1 85C" and
+    ///  "DCVS 160-1100 t0/0/0/…") inside Adreno830Status. Parse the first
+    /// current-clock (MHz) token and the DVFS upper bound (MHz).
+    private static func adrenoClocks(_ service: io_service_t) -> (current: Double?, dvfsMax: Double?) {
+        guard let value = IORegistryEntryCreateCFProperty(service, "Adreno830Status" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue(),
+              let data = value as? Data, !data.isEmpty else { return (nil, nil) }
+        // Map non-printable bytes to NUL so each ASCII debug line is its own segment.
+        let mapped = data.map { $0 >= 32 && $0 < 127 ? $0 : UInt8(0) }
+        let text = String(decoding: mapped, as: UTF8.self)
+        var current: Double?
+        var ceiling: Double?
+        for segment in text.split(separator: "\u{0}", omittingEmptySubsequences: true) {
+            if current == nil, let range = segment.range(of: "GPU RUN ") {
+                let digits = segment[range.upperBound...].prefix(while: { $0.isNumber })
+                if let mhz = Double(digits), mhz > 0 { current = mhz }
+            }
+            if ceiling == nil, let range = segment.range(of: "DCVS ") {
+                // "DCVS 160-1100 ..." -> upper bound 1100 MHz
+                let tail = segment[range.upperBound...]
+                if let dash = tail.firstIndex(of: "-") {
+                    let digits = tail[tail.index(after: dash)...].prefix(while: { $0.isNumber })
+                    if let mhz = Double(digits), mhz > 0 { ceiling = mhz }
+                }
+            }
+        }
+        return (current, ceiling)
+    }
+
+    /// Returns clock-frequency sensors (MHz) for known IOService providers.
+    /// Cheap no-op on real Apple Silicon Macs (none of the listed IOService
+    /// classes are present there).
+    public static func readFrequency() -> [HardwareSensorReading] {
+        var out: [HardwareSensorReading] = []
+
+        // CPU clocks via Sm8750Thermal (OnePlus Pad 2 Pro).
+        if let service = firstService("Sm8750Thermal") {
+            defer { IOObjectRelease(service) }
+            let probes: [(String,String,String)] = [
+                ("cpu0-current-khz", "CC0Q", "CPU cluster 1 clock"),
+                ("cpu1-current-khz", "CC1Q", "CPU cluster 2 clock"),
+                ("cpu0-max-khz",     "CC0M", "CPU cluster 1 boost clock"),
+                ("cpu1-max-khz",     "CC1M", "CPU cluster 2 boost clock")
+            ]
+            for (property, key, label) in probes {
+                guard let khz = number(service, property), khz > 0 else { continue }
+                let mhz = khz / 1000
+                guard let value = HardwareSensorKind.frequency.valid(mhz) else { continue }
+                out.append(HardwareSensorReading(key: key, label: label, kind: .frequency, value: value))
+            }
+        }
+
+        // GPU clocks via NativeAdrenoGpuPublished.Adreno830Status debug blob.
+        if let service = firstService("NativeAdrenoGpuPublished") {
+            defer { IOObjectRelease(service) }
+            let clocks = adrenoClocks(service)
+            if let mhz = clocks.current, let value = HardwareSensorKind.frequency.valid(mhz) {
+                out.append(HardwareSensorReading(key: "CG0Q", label: "GPU clock", kind: .frequency, value: value))
+            }
+            if let mhz = clocks.dvfsMax, let value = HardwareSensorKind.frequency.valid(mhz) {
+                out.append(HardwareSensorReading(key: "CG0M", label: "GPU DVFS max clock", kind: .frequency, value: value))
+            }
+        }
+        return out
+    }
+
+    // MARK: Illuminance
+
+    /// Ambient light sensor (lux). Sm8750Sensors exposes a single scalar lux
+    /// property; we do not stream accelerometer/gyro because those are not
+    /// browsable sensors in this UI.
+    public static func readIlluminance() -> [HardwareSensorReading] {
+        var out: [HardwareSensorReading] = []
+        if let service = firstService("Sm8750Sensors") {
+            defer { IOObjectRelease(service) }
+            if let lux = number(service, "sm8750-sensors-lux"),
+               let value = HardwareSensorKind.illuminance.valid(lux) {
+                out.append(HardwareSensorReading(key: "TL0Q", label: "Ambient light", kind: .illuminance, value: value))
+            }
+        }
+        return out
     }
 }
 
