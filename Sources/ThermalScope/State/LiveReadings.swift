@@ -18,6 +18,9 @@ import ThermalCore
         case .chargingPower:
             guard let telemetry,telemetry.charging == true,let w=telemetry.batteryWatts,w>0 else{return nil}
             return w
+        case .dischargingPower:
+            guard let telemetry,telemetry.charging != true,let w=telemetry.batteryWatts,w<0 else{return nil}
+            return -w
         case .cpuUsage:return snapshot?.cpuUsage.flatMap{$0<=100 ? $0:nil}
         case .download:return network?.download
         case .upload:return network?.upload

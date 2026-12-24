@@ -43,7 +43,7 @@ struct MetricDetailView:View {
     private var fans:[FanReading] {readings.snapshot?.fans.filter{$0.rpm != nil} ?? []}
     private var hasFacts:Bool {
         switch kind {
-        case .cpuUsage,.download,.upload,.power,.chargingPower:return false
+        case .cpuUsage,.download,.upload,.power,.chargingPower,.dischargingPower:return false
         case .memory:return memoryText != nil || readings.snapshot?.memoryPressure != nil
         case .battery:return readings.snapshot?.acPower != nil || readings.snapshot?.temperature(.battery) != nil || readings.telemetry?.cycles != nil
         case .fan:return !fans.isEmpty
@@ -232,9 +232,10 @@ private struct MetricTrendChart<Directions:View>:View {
         // MetricHistoryStore, so long-range (1h / 24h / 7d / 30d) views use
         // those archived samples. Short ranges keep the high-resolution live
         // points from MetricHistoryStore.
-        if kind == .chargingPower,timeRange.minutes > 30 {
+        if kind == .chargingPower || kind == .dischargingPower,timeRange.minutes > 30 {
             let interval = DateInterval(start:end.addingTimeInterval(-Double(timeRange.minutes)*60),end:end)
-            return electricity.powerHistory.records(source:.charging,in:interval)
+            let source:ElectricitySource = (kind == .chargingPower) ? .charging : .battery
+            return electricity.powerHistory.records(source:source,in:interval)
         }
         return history.points(kind,minutes:timeRange.minutes)
     }
