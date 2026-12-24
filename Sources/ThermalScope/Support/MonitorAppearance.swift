@@ -9,7 +9,8 @@ enum MonitorAppearance {
 
     static func color(_ kind:MetricKind)->Color {
         switch kind {
-        case .cpuTemperature,.gpuTemperature,.storageTemperature,.fan,.upload,.memory:return Palette.graphite
+        case .cpuTemperature,.storageTemperature,.fan,.upload,.memory:return Palette.graphite
+        case .gpuTemperature:return Palette.plum
         case .battery,.power:return energy
         case .chargingPower:return Palette.accent
         case .dischargingPower:return Palette.ochre

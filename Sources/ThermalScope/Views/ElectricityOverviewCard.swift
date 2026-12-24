@@ -40,13 +40,20 @@ struct ElectricityOverviewCard:View {
     private func auxPowerColumn(source:ElectricitySource,symbol:String)->some View {
         let live=store.watts[source]
         let totals=store.history.totals(source:source,in:ElectricityPeriod.day.interval(containing:now))
-        guard live != nil || totals.observedSeconds>0 else { return AnyView(EmptyView()) }
+        // Only show a column while that source is actively reporting live watts.
+        // Showing 充电 and 放电 simultaneously just because both have history
+        // would crowd the card into four narrow columns; the active state can
+        // only be one of them at a time, so at most ONE aux column is visible.
+        // If the user has already picked this source in the dropdown, the
+        // existing primary column to the left already covers it — skip the
+        // duplicate aux column too.
+        guard live != nil,source != store.source else { return AnyView(EmptyView()) }
         return AnyView(
             HStack(spacing:12) {
                 Divider().frame(height:52).opacity(0.5)
-                let value=ElectricityFormat.number(live ?? 0,maximum:1)
-                let caption=L("今日累计")+" "+ElectricityFormat.energy(totals.kilowattHours)+(totals.observedSeconds>0 ? L("度"):"")
-                reading(title:source.title,symbol:symbol,value:live == nil ? "—":value,
+                let value=ElectricityFormat.number(live!,maximum:1)
+                let caption=L("今日")+" "+ElectricityFormat.energy(totals.kilowattHours)+L("度")
+                reading(title:source.title,symbol:symbol,value:value,
                         unit:" W",caption:caption,live:true,preferredSource:source)
                     .help(L(source.detail))
             }.accessibilityIdentifier("powerOverviewCard."+source.rawValue)

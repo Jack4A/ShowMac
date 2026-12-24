@@ -32,6 +32,7 @@ struct ElectricityUsagePage:View {
         let records=selected.map{interval in power.filter{interval.contains($0.date)}} ?? power
         return ScrollViewReader {proxy in
         VStack(alignment:.leading,spacing:14) {
+            livePowerStrip
             let controls=UsagePeriodControls(selection:$navigation.energySelection,firstDate:store.firstDate(for:store.source),
                                              identifier:"electricityPeriod",hasDrillDown:selected != nil || fullDay,onChange:resetPowerRange)
             UsagePanels(paired:!report.recorded.isEmpty && loggedDays>0 && !records.isEmpty) {
@@ -98,6 +99,66 @@ struct ElectricityUsagePage:View {
             resetPowerRange()
             navigation.energySelection=period == .year ? UsageSelection(period:.month,anchor:row.id):.day(row.id)
         }
+    }
+
+    /// Three-column live strip showing whole-system watts, charging watts,
+    /// and discharging watts, each paired with today's accumulated energy
+    /// for that same ElectricitySource. Lets the user see all three without
+    /// having to flip the source dropdown on this page. Tapping any column
+    /// selects that source so the detailed report below follows it.
+    @ViewBuilder private var livePowerStrip:some View {
+        let now=Date()
+        let systemW=store.watts[.system]
+        let chargeW=store.watts[.charging]
+        let dischargeW=store.watts[.battery]
+        let day=ElectricityPeriod.day.interval(containing:now)
+        if systemW != nil || chargeW != nil || dischargeW != nil {
+            HStack(spacing:12) {
+                stripColumn(title:"设备总功耗",source:.system,live:systemW,
+                            tint:MonitorAppearance.energy,symbol:"bolt.fill",day:day)
+                Divider().frame(height:46).opacity(0.5)
+                stripColumn(title:"充电功率",source:.charging,live:chargeW,
+                            tint:Palette.accent,symbol:"bolt.fill",day:day)
+                Divider().frame(height:46).opacity(0.5)
+                stripColumn(title:"放电功率",source:.battery,live:dischargeW,
+                            tint:Palette.ochre,symbol:"bolt",day:day)
+            }.padding(.horizontal,18).padding(.vertical,12)
+                .modifier(NeutralPanelSurface())
+                .accessibilityIdentifier("electricityLiveStrip")
+        }
+    }
+
+    private func stripColumn(title:String,source:ElectricitySource,live:Double?,
+                              tint:Color,symbol:String,day:DateInterval)->some View {
+        let today=store.history.totals(source:source,in:day)
+        let selected=store.source == source
+        return Button {
+            store.selectSource(source)
+        } label:{
+            VStack(alignment:.leading,spacing:5) {
+                HStack(spacing:6) {
+                    AppGlyph(symbol,tint:tint,size:15)
+                    Text(L(title)).font(AppTypography.caption)
+                        .foregroundColor(selected ? tint:Palette.secondaryText)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                }
+                HStack(alignment:.firstTextBaseline,spacing:5) {
+                    if let live {
+                        Text(ElectricityFormat.number(live,maximum:1))
+                            .font(AppTypography.number(22,weight:.semibold))
+                            .foregroundColor(tint)
+                    } else {
+                        Text("—").font(AppTypography.number(22,weight:.semibold))
+                            .foregroundColor(Palette.secondaryText)
+                    }
+                    Text("W").font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                }
+                Text(L("今日累计")+" "+ElectricityFormat.energy(today.kilowattHours)+L("度"))
+                    .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+            }.frame(maxWidth:.infinity,alignment:.leading)
+        }.buttonStyle(.plain)
+            .accessibilityLabel(L(title)+(live.map{" · "+ElectricityFormat.number($0,maximum:1)+" W"} ?? " · —"))
     }
 
     @ViewBuilder private func summary(_ total:ElectricityTotals)->some View {

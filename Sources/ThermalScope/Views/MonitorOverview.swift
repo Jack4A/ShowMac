@@ -24,8 +24,9 @@ struct MonitorOverview:View {
             OverviewTrends(model:model,expanded:navigation.showTemperatureTrend,onOpen:onOpen)
             MetricsDashboard(model:model,onOpen:onOpen)
             NetworkOverview(readings:model.readings,history:model.metricHistory,onOpen:onOpen)
-            OverviewRecommendations(store:model.diagnostics,readings:model.readings,onAction:model.follow,onReview:{navigation.go(.findings)})
-            LiveThermalDetails(readings:model.readings)
+            // 主页不再展示「优先建议 / 状态详情」。诊断信息仍可在
+            // 「诊断与记录」页查看，不要在实时监测里 pop up 大段告警块
+            // 把主页拉得过长，也避免和介绍性的指标卡抢视觉焦点。
         }
         // Give spare viewport height to the plots when some optional rows are absent.
         .frame(minHeight:max(0,layout.size.height-88),alignment:.top)
