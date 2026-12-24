@@ -79,15 +79,6 @@ private struct MonitorFocus:View {
                 ResourceTile(kind:.memory,value:"—",unit:"",reading:nil,caption:readings.telemetry == nil ? "采样中":"暂无读数",
                              level:.unknown,points:[],end:history.end,action:{onOpen(.memory)})
             }
-            // Small charging tile: only present while actually charging so we do
-            // not steal vertical room on a desktop or a device on battery.
-            if let watts=readings.value(.chargingPower) {
-                ResourceTile(kind:.chargingPower,value:valueText(watts),unit:" W",reading:watts,
-                             caption:"正在充电",level:.normal,
-                             points:history.points(.chargingPower,minutes:2),end:history.end,
-                             action:{onOpen(.chargingPower)})
-                    .help(L("电池充电功率")+" · "+L("最近 2 分钟"))
-            }
         }
     }
 }
