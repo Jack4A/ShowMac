@@ -186,7 +186,10 @@ struct ThermalOverview:View {
     let onOpen:(MetricKind)->Void
     var body:some View {
         let visible=readings.thermalMetrics.filter{$0 != .cpuTemperature}
-        if !visible.isEmpty {
+        let snapshot=readings.snapshot
+        let gpuClock=snapshot?.additionalSensors?.first{$0.key=="CG0Q" && $0.kind == .frequency}?.value
+        let gpuMemory=snapshot?.additionalSensors?.first{$0.key=="CG0V" && $0.kind == .memory}?.value
+        if !visible.isEmpty || gpuClock != nil || gpuMemory != nil {
             HStack(spacing:layout.width<920 ? 9:16) {
                 ForEach(visible) {kind in
                     if kind != visible.first {Divider().frame(height:48).opacity(0.5)}
@@ -195,10 +198,58 @@ struct ThermalOverview:View {
                     let detail=kind == .fan ? model.coolingStatus:"传感器最高温度"
                     ThermalReading(kind:kind,value:value,detail:detail,level:level,action:{onOpen(kind)})
                 }
+                // Extra columns for GPU clock (MHz) and GPU mapped memory (MB).
+                // Rendered only when the Sm8750 backend reports them; real
+                // MacBooks silently skip these.
+                if let mhz=gpuClock {
+                    if !visible.isEmpty {Divider().frame(height:48).opacity(0.5)}
+                    AuxReading(title:"GPU 时钟",symbol:"speedometer",value:mhz,valueFormat:"%.0f",
+                               unit:"MHz",color:Palette.accent) {
+                        model.navigation.page = .sensors
+                    }
+                }
+                if let mb=gpuMemory {
+                    if !visible.isEmpty || gpuClock != nil {Divider().frame(height:48).opacity(0.5)}
+                    AuxReading(title:"GPU 显存",symbol:"memorychip",value:mb,valueFormat:"%.0f",
+                               unit:"MB",color:Palette.graphite) {
+                        model.navigation.page = .sensors
+                    }
+                }
             }.padding(.horizontal,layout.wide ? 20:14)
                 .frame(maxWidth:.infinity,minHeight:layout.short ? 98:116)
                 .modifier(NeutralPanelSurface())
         }
+    }
+}
+
+/// One numeric tile for a hardware sensor that is not a MetricKind (e.g. GPU
+/// clock frequency, GPU mapped memory). Matches the visual style of
+/// ThermalReading so the row stays visually consistent.
+private struct AuxReading:View {
+    @Environment(\.consoleLayout) private var layout
+    let title:String
+    let symbol:String
+    let value:Double
+    let valueFormat:String
+    let unit:String
+    let color:Color
+    let action:()->Void
+    var body:some View {
+        let compact = !layout.wide
+        Button(action:action) {
+            VStack(alignment:.leading,spacing:8) {
+                HStack(spacing:5) {
+                    AppGlyph(symbol,tint:color,size:18)
+                    Text(L(title)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                    Spacer(minLength:0)
+                    if !compact {OverviewChevron()}
+                }
+                MetricValue(value:String(format:valueFormat,value),unit:unit,size:compact ? 21:25,
+                            unitSize:compact ? 10:12,minimumScale:0.75,foreground:color)
+            }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
+        }.buttonStyle(OverviewButtonStyle())
+            .help(L(title)+" · "+L("传感器详情"))
     }
 }
 

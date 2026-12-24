@@ -27,10 +27,37 @@ struct ElectricityOverviewCard:View {
                 .help(ElectricityFormat.energyLabel(today.kilowattHours))
                 .accessibilityIdentifier("electricityOverviewCard")
         }
+        // Extra columns for charging / discharging. Each becomes visible when the
+        // matching source currently has a live watt reading OR has logged any
+        // energy today, so the row keeps its width when neither is present
+        // (e.g. desktops, devices that have never been on battery).
+        auxPowerColumn(source:.charging,symbol:"bolt.fill")
+        auxPowerColumn(source:.battery,symbol:"bolt")
     }
 
-    private func reading(title:String,symbol:String,value:String,unit:String,caption:String?,live:Bool)->some View {
-        return Button(action:onOpen) {
+    /// One extra column for a single ElectricitySource (charging or discharging).
+    /// If neither live watts nor today's energy is present, nothing is rendered.
+    private func auxPowerColumn(source:ElectricitySource,symbol:String)->some View {
+        let live=store.watts[source]
+        let totals=store.history.totals(source:source,in:ElectricityPeriod.day.interval(containing:now))
+        guard live != nil || totals.observedSeconds>0 else { return AnyView(EmptyView()) }
+        return AnyView(
+            HStack(spacing:12) {
+                Divider().frame(height:52).opacity(0.5)
+                let value=ElectricityFormat.number(live ?? 0,maximum:1)
+                let caption=L("今日累计")+" "+ElectricityFormat.energy(totals.kilowattHours)+(totals.observedSeconds>0 ? L("度"):"")
+                reading(title:source.title,symbol:symbol,value:live == nil ? "—":value,
+                        unit:" W",caption:caption,live:true,preferredSource:source)
+                    .help(L(source.detail))
+            }.accessibilityIdentifier("powerOverviewCard."+source.rawValue)
+        )
+    }
+
+    private func reading(title:String,symbol:String,value:String,unit:String,caption:String?,live:Bool,preferredSource:ElectricitySource? = nil)->some View {
+        return Button(action: {
+            if let source = preferredSource { store.selectSource(source) }
+            onOpen()
+        }) {
             VStack(alignment:.leading,spacing:5) {
                 HStack {
                     Label {
