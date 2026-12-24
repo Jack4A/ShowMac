@@ -21,30 +21,14 @@ struct OverviewTrends:View {
         let range=DateInterval(start:history.end.addingTimeInterval(-120),end:history.end)
         let source=electricity.source
         let power=electricity.powerHistory.recentRecords(source:source,in:range)
-        // Charging has its own persistent ElectricitySource. Show a dedicated card
-        // so it does not hide behind the source dropdown. The card only appears
-        // once the device has been seen charging (so it does not eat vertical
-        // space on a desktop that is never plugged in), and remains visible for
-        // 30 days of history via the hourly power aggregator.
-        let chargingPower=electricity.powerHistory.recentRecords(source:.charging,in:range)
         let sensor=readings.thermalMetrics.first{$0.sensor != nil}
         let temperature=sensor.map{history.points($0,minutes:2).filter{$0.value != nil}} ?? []
         let showPower=electricity.watts[source] != nil && !power.isEmpty
-        // Always-on entry point once charging has been seen at least once. The
-        // 2-minute sparkline becomes empty when unplugged, but the card stays
-        // as a clear navigation path into the charging history view.
-        let showCharging=electricity.sources.contains(.charging)
         let showTemperature = !expanded && !temperature.isEmpty
-        if showPower || showCharging || showTemperature {
+        if showPower || showTemperature {
             HStack(spacing:layout.gap) {
                 if showPower {
                     LiveTrend(title:"功率趋势",kind:nil,points:power,range:range,hoverOffset:$hoverOffset) {
-                        model.navigation.page = .electricity
-                    }
-                }
-                if showCharging {
-                    LiveTrend(title:"充电功率",kind:nil,points:chargingPower,range:range,hoverOffset:$hoverOffset) {
-                        model.electricity.selectSource(.charging)
                         model.navigation.page = .electricity
                     }
                 }

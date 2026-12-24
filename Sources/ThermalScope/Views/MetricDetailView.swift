@@ -26,7 +26,7 @@ struct MetricDetailView:View {
                 if kind.sensor != nil {
                     TemperaturePanel(timeline:model.timeline,detail:reading).equatable()
                 } else {
-                    MetricTrendChart(history:history,reading:reading,warningsEnabled:model.menuCPUWarnings) {
+                    MetricTrendChart(history:history,electricity:model.electricity,reading:reading,warningsEnabled:model.menuCPUWarnings) {
                         NetworkReadings(readings:readings,kind:kind,onSelect:model.navigation.showMetric)
                     }
                 }
@@ -212,6 +212,7 @@ struct NetworkPinMenu:View {
 private struct MetricTrendChart<Directions:View>:View {
     @Environment(\.consoleLayout) private var layout
     @ObservedObject var history:MetricHistoryStore
+    @ObservedObject var electricity:ElectricityHistoryStore
     let reading:LiveMetricReading
     let warningsEnabled:Bool
     @ViewBuilder let directions:()->Directions
@@ -224,7 +225,19 @@ private struct MetricTrendChart<Directions:View>:View {
     @State private var automatic=false
     @State private var filled=true
     var end:Date {frozenEnd ?? history.end}
-    var full:[MetricPoint] {frozen ?? history.points(kind,minutes:timeRange.minutes)}
+    var full:[MetricPoint] {
+        if let frozen {return frozen}
+        // .chargingPower history lives in the persistent ElectricityPowerHistory
+        // (hourly envelopes + recent 30-minute live buffer) rather than the
+        // MetricHistoryStore, so long-range (1h / 24h / 7d / 30d) views use
+        // those archived samples. Short ranges keep the high-resolution live
+        // points from MetricHistoryStore.
+        if kind == .chargingPower,timeRange.minutes > 30 {
+            let interval = DateInterval(start:end.addingTimeInterval(-Double(timeRange.minutes)*60),end:end)
+            return electricity.powerHistory.records(source:.charging,in:interval)
+        }
+        return history.points(kind,minutes:timeRange.minutes)
+    }
     var values:[Double] {full.compactMap(\.value)}
     private var axis:(divisor:Double,unit:String) {
         kind.isNetwork ? NetworkRateFormat.scale(for:values.max() ?? 0):(1,kind.unit)
