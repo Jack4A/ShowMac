@@ -28,11 +28,11 @@ struct StatusOverview:View {
         return model.systemFanHeatWarning ? L("温度较高，系统风扇仍接近最低转速"):nil
     }
     private func panelHeight(cardCount:Int,summary:TokenOverviewContent?)->CGFloat {
-        if editing {return height}
+        if editing {return min(height,640)}
         let warningHeight:CGFloat=thermalWarning==nil ? 0:42
         let tokenHeight:CGFloat=summary.map{StatusTokenSummary.height($0)+10} ?? 0
         let rows=model.statusPanel.showProcesses ? StatusCPUContributor.visibleRows(processes).count:0
-        let processHeight:CGFloat=rows>0 ? 28+CGFloat(rows)*24:0
+        let processHeight:CGFloat=rows>0 ? 10+28+CGFloat(rows)*24:0
         let contents:CGFloat=StatusCardLayout.chromeHeight+tokenHeight+StatusCardLayout.height(count:cardCount)+warningHeight+processHeight+(model.messageIsError ? 48:0)
         return min(height,contents)
     }
@@ -45,7 +45,7 @@ struct StatusOverview:View {
             if editing {
                 StatusCardEditor(model:model,showsHeading:false)
             } else {
-                ScrollView(showsIndicators:false) {
+                ScrollView {
                     VStack(spacing:10) {
                         if let summary {
                             StatusTokenSummary(content:summary,drag:drag,onNavigate:onNavigate)
@@ -88,7 +88,7 @@ struct StatusOverview:View {
                         .appBackground(drag.removalTarget ? Color.red:Color.red.opacity(0.07),in:RoundedRectangle(cornerRadius:8))
                         .appOverlay {StatusCardDragSurface(controller:drag,trash:true)}
                         .accessibilityIdentifier("statusCardRemovalZone")
-                } else {footer.padding(.horizontal,12).frame(minHeight:32).appBackground(Palette.surface,in:Capsule())}
+                } else {footer.padding(.horizontal,12).frame(minHeight:32).modifier(NeutralPanelSurface(radius:16))}
             }.padding(.top,5)
         }.foregroundColor(Palette.primaryText).font(AppTypography.body).padding(.horizontal,16).padding(.vertical,12).frame(width:390,height:panelHeight)
             .appFlatScrollEdges().background(Palette.canvas.ignoresSafeArea())
@@ -133,7 +133,12 @@ struct StatusOverview:View {
     }
     var footer:some View {
         HStack(spacing:10) {
-            Button {onNavigate("metrics")} label:{Text(L("打开主窗口")).lineLimit(1).minimumScaleFactor(0.82)}
+            Button {onNavigate("metrics")} label:{
+                HStack(spacing:5) {
+                    AppGlyph(ConsolePage.metrics.symbol,tint:Palette.accent,size:16)
+                    Text(L("打开主窗口")).lineLimit(1).minimumScaleFactor(0.82)
+                }.frame(minHeight:24).contentShape(Rectangle())
+            }
                 .font(.system(size:12,weight:.medium)).buttonStyle(.plain)
             Spacer(minLength:4)
             AppUpdateBadge(updates:model.updates)
@@ -175,10 +180,10 @@ struct StatusCPUContributor:View {
                     Button(action:onOpen) {
                         HStack(spacing:6) {
                             if let icon=row.application?.icon {Image(nsImage:icon).resizable().frame(width:14,height:14)} else {Image(systemName:AppSymbols.resolve("app")).frame(width:14,height:14).foregroundColor(.secondary)}
-                            Text(row.name).lineLimit(1);Spacer(minLength:2)
+                            Text(row.name).lineLimit(1).minimumScaleFactor(0.9);Spacer(minLength:2)
                             MetricValue(value:String(format:"%.1f",row.reading.cpu),unit:"%",size:12,unitSize:10,weight:.regular).fixedSize(horizontal:true,vertical:false)
                         }.font(.system(size:12)).foregroundColor(.primary).frame(minHeight:18).contentShape(Rectangle())
-                    }.buttonStyle(.plain).help(L("每 5 秒更新；进程 CPU 以单个核心 100% 计，多线程应用可能超过 100%。"))
+                    }.buttonStyle(.plain).help(row.name+" · "+L("每 5 秒更新；进程 CPU 以单个核心 100% 计，多线程应用可能超过 100%。"))
                 }
             }.padding(.vertical,8)
         }

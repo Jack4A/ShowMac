@@ -161,7 +161,11 @@ struct ProcessObserverPanel:View {
                 if !searching,observer.rows.count>5 {Button(expanded ? L("仅显示前 5 项"):String(format:L("显示全部 %d 项"),observer.rows.count)) {expanded.toggle()}.buttonStyle(.borderless).font(.system(size:12))}
             }
             if !observer.rows.isEmpty || searching {
-                NativeSearchField(title:L("搜索应用、进程或 PID"),text:$query).frame(height:24)
+                HStack(spacing:12) {
+                    NativeSearchField(title:L("搜索应用、进程或 PID"),text:$query,large:true).frame(height:30)
+                    Text(String(format:L("显示 %d / %d 项可读进程"),visible.count,observer.rows.count))
+                        .font(AppTypography.caption).foregroundColor(Palette.secondaryText).appMonospacedDigit().fixedSize()
+                }
             }
             if observer.rows.isEmpty {
                 HStack(spacing:10) {
@@ -169,9 +173,8 @@ struct ProcessObserverPanel:View {
                     Text(L("正在采样进程，约 5 秒后显示排行…")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                 }.frame(maxWidth:.infinity,minHeight:96)
             } else if visible.isEmpty {
-                Text(L("没有匹配的进程，可尝试应用名称或 PID。")).font(AppTypography.body).foregroundColor(Palette.secondaryText)
+                EmptyPanelContent(symbol:"magnifyingglass",title:"没有匹配的进程，可尝试应用名称或 PID。")
             } else {
-                Text(String(format:L("显示 %d / %d 项可读进程"),visible.count,observer.rows.count)).font(.system(size:12)).foregroundColor(Palette.secondaryText)
                 HStack(spacing:12) {
                     Text(L("应用 / 进程"));Spacer()
                     column(.cpu,"CPU",65)
@@ -211,13 +214,14 @@ struct ProcessObserverPanel:View {
                     if let icon=row.application?.icon {Image(nsImage:icon).resizable().frame(width:30,height:30)}
                     else {AppGlyph("app",size:30)}
                     VStack(alignment:.leading,spacing:3) {
-                        Text(row.name).font(.system(size:13,weight:.medium))
+                        Text(row.name).font(.system(size:13,weight:.medium)).lineLimit(2)
+                            .multilineTextAlignment(.leading).fixedSize(horizontal:false,vertical:true)
                         Text(verbatim:"PID \(row.reading.pid)"+(row.application.flatMap{$0.processIdentifier != row.reading.pid ? $0.localizedName:nil}.map{" · "+$0} ?? ""))
                             .font(.system(size:11)).appMonospacedDigit().foregroundColor(Palette.secondaryText)
                     }.lineLimit(1).truncationMode(.middle)
                     OverviewChevron()
                 }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
-            }.buttonStyle(OverviewButtonStyle()).help(row.name+" · "+L("查看相关应用")).disabled(onInspect==nil)
+            }.buttonStyle(OverviewButtonStyle(outset:5)).help(row.name+" · "+L("查看相关应用")).disabled(onInspect==nil)
             Text(String(format:"%.1f%%",row.reading.cpu)).foregroundColor(observer.sort == .cpu ? Palette.violet:Palette.primaryText)
                 .frame(width:65,alignment:.trailing)
             Text(ByteCountFormatter.string(fromByteCount:Int64(clamping:row.reading.memory),countStyle:.memory))

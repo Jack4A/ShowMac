@@ -29,7 +29,7 @@ struct ClamshellModeSettings:View {
                 SettingsDivider()
                 if let ac=mode.environment?.acPower {
                     HStack {
-                        Text(L("当前供电"))
+                        Label(L("当前供电"),systemImage:AppSymbols.resolve("bolt"))
                         Spacer()
                         Label(L(ac ? "插电":"电池供电"),systemImage:AppSymbols.resolve(ac ? "powerplug":"battery.75percent"))
                             .foregroundColor(ac ? Palette.jade:Palette.secondaryText)
@@ -37,7 +37,7 @@ struct ClamshellModeSettings:View {
                     SettingsDivider()
                 }
                 HStack(spacing:10) {
-                    Text(L("运行方式"))
+                    Label(L("运行方式"),systemImage:AppSymbols.resolve("slider.horizontal.3"))
                     Spacer(minLength:4)
                     AppChoicePicker(title:L("运行方式"),
                         selection:Binding(get:{mode.activation},set:{mode.setActivation($0)}),
@@ -48,7 +48,7 @@ struct ClamshellModeSettings:View {
                 }.font(AppTypography.body).disabled(busy || mode.changing)
                 SettingsDivider()
                 HStack {
-                    Text(L("定时关闭"))
+                    Label(L("定时关闭"),systemImage:AppSymbols.resolve("timer"))
                     Spacer()
                     ClamshellDuration(mode:mode)
                 }.font(AppTypography.body).disabled(busy || mode.changing)
@@ -56,6 +56,8 @@ struct ClamshellModeSettings:View {
                 Label(L(mode.explanation),systemImage:AppSymbols.resolve("info.circle"))
                     .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                     .fixedSize(horizontal:false,vertical:true)
+                    .padding(12).frame(maxWidth:.infinity,alignment:.leading)
+                    .appBackground(Palette.canvas,in:RoundedRectangle(cornerRadius:9,style:.continuous))
             }
         }.subtlePanel(padding:18)
     }

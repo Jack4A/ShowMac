@@ -38,7 +38,7 @@ struct DevicePage:View {
     }
     private var sample:DeviceMetrics {monitor.sample}
     var body:some View {
-        VStack(alignment:.leading,spacing:14) {
+        VStack(alignment:.leading,spacing:layout.sectionGap) {
             if let notice=monitor.notice {Text(notice).font(AppTypography.caption).foregroundColor(Palette.secondaryText)}
             switch monitor.tab {
             case .overview:overview
@@ -55,7 +55,7 @@ struct DevicePage:View {
             HStack(spacing:14) {
                 MacIllustration(size:layout.wide ? 122:92)
                 VStack(alignment:.leading,spacing:5) {
-                    Text(sample.chip.isEmpty ? sample.machine:sample.chip).font(.system(size:21,weight:.semibold))
+                    Text(sample.chip.isEmpty ? sample.machine:sample.chip).font(.system(size:21,weight:.semibold)).lineLimit(2).minimumScaleFactor(0.8)
                     Text([sample.chip.isEmpty ? "":sample.machine,sample.system].filter{!$0.isEmpty}.joined(separator:"  ·  "))
                         .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                 }
@@ -69,7 +69,7 @@ struct DevicePage:View {
             if !sample.cores.isEmpty {
                 VStack(alignment:.leading,spacing:14) {
                     HStack {
-                        ToolSection(title:"核心负载",symbol:"cpu")
+                        ToolSection(title:"核心负载",symbol:"cpu",tint:MonitorAppearance.color(.cpuUsage))
                         Spacer(minLength:4)
                         if sample.load.count==3 {
                             Text(L("平均负载")).foregroundColor(Palette.secondaryText)
@@ -82,7 +82,7 @@ struct DevicePage:View {
                     DeviceCores(values:sample.cores,height:(sample.cores.count>12 ? 38:60)+layout.extra*0.14)
                 }.subtlePanel(padding:16)
             }
-            HStack(spacing:12) {
+            HStack(spacing:layout.sectionGap) {
                 if let cpu=readings.value(.cpuUsage) {trace(.cpuUsage,value:cpu,minutes:2,height:layout.trendHeight)}
                 if let gpu=sample.gpu {
                     DeviceTrace(title:"GPU 使用率",symbol:MonitorAppearance.graphicsSymbol,
@@ -141,26 +141,26 @@ struct DevicePage:View {
         }
         let top=processes.allRows.filter{($0.reading.diskRate ?? 0)>0}.sorted{($0.reading.diskRate ?? 0)>($1.reading.diskRate ?? 0)}.prefix(5)
         if !top.isEmpty {
-            VStack(alignment:.leading,spacing:10) {
+            VStack(alignment:.leading,spacing:layout.short ? 8:10) {
                 HStack {ToolSection(title:"磁盘活动",symbol:"waveform.path.ecg");Spacer();Button(L("全部进程")){processes.sort = .disk;model.navigation.go(.processes)}.buttonStyle(AppChoiceButtonStyle())}
                 ForEach(top){row in
                     Divider()
                     Button {model.navigation.applicationID=row.groupID} label:{
                         HStack(spacing:14) {
-                            Text(row.name).lineLimit(1).truncationMode(.middle)
+                            Text(row.name).lineLimit(2).minimumScaleFactor(0.88).multilineTextAlignment(.leading)
                             Spacer()
                             LevelTrack(fraction:(row.reading.diskRate ?? 0)/max(1,top.first?.reading.diskRate ?? 1),color:Palette.ochre).frame(width:110)
                             Text(NetworkRateFormat(row.reading.diskRate).text).font(AppTypography.number(13)).frame(width:104,alignment:.trailing)
                             OverviewChevron()
                         }.contentShape(Rectangle())
-                    }.buttonStyle(OverviewButtonStyle())
+                    }.buttonStyle(OverviewButtonStyle()).help(row.name)
                 }
             }.subtlePanel(padding:18)
         }
     }
     private func diskPlot(_ label:String,value:Double,key:KeyPath<DeviceMetrics,Double?>)->some View {
         DeviceTrace(title:label,symbol:"internaldrive",points:devicePoints(monitor.history,key),
-                    end:sample.date,current:value,rate:true,height:112+layout.extra*0.32)
+                    end:sample.date,current:value,rate:true,height:layout.short ? 96:112+layout.extra*0.32)
     }
     @ViewBuilder private var power:some View {
         let source:ElectricitySource=electricity.watts[.system] != nil ? .system:electricity.source

@@ -39,9 +39,9 @@ struct SegmentBar:ViewModifier {
     func body(content:Content)->some View {
         content.appBackground(Palette.controlBackground,in:Capsule())
             .appOverlay {
-                if contrast == .increased {
-                    Capsule().strokeBorder(Palette.secondaryText,lineWidth:1).allowsHitTesting(false)
-                }
+                let strong=contrast == .increased
+                Capsule().strokeBorder(strong ? Palette.secondaryText:Palette.controlBorder.opacity(0.55),
+                                       lineWidth:strong ? 1:0.6).allowsHitTesting(false)
             }
     }
 }
@@ -108,11 +108,12 @@ struct AppControlSurface:ViewModifier {
                 .glassEffect(.regular.interactive(enabled),in:Capsule())
         } else {
             content.foregroundColor(active ? Palette.accent:Palette.primaryText)
-                .appBackground(active || (hovered && enabled) ? Palette.controlHover:Palette.controlBackground,in:Capsule())
+                .appBackground(active ? Palette.accent.opacity(0.1):(hovered && enabled ? Palette.controlHover:Palette.controlBackground),in:Capsule())
                 .appOverlay {
-                    if contrast == .increased {
-                        Capsule().strokeBorder(Palette.secondaryText,lineWidth:1).allowsHitTesting(false)
-                    }
+                    let strong=contrast == .increased
+                    let edge=active ? Palette.accent.opacity(0.45):Palette.controlBorder.opacity(hovered && enabled ? 1:0.5)
+                    Capsule().strokeBorder(strong ? Palette.secondaryText:edge,lineWidth:strong ? 1:0.6)
+                        .allowsHitTesting(false)
                 }
                 .onHover{hovered=$0}
         }

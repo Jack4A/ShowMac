@@ -208,6 +208,7 @@ struct SegmentSurface:ViewModifier {
             .appBackground {
                 Capsule()
                     .fill(selected ? Palette.segment:(hovered ? Palette.segment.opacity(0.62):.clear))
+                    .shadow(color:.black.opacity(selected && !strong ? 0.07:0),radius:1.5,y:1)
             }
             .appOverlay {
                 if selected {

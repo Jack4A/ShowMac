@@ -87,7 +87,7 @@ struct CarePage:View {
     @ObservedObject var care:CareStore
     let model:AppModel
     var body:some View {
-        VStack(alignment:.leading,spacing:14) {
+        VStack(alignment:.leading,spacing:layout.sectionGap) {
             if let notice=care.notice,!care.busy {
                 Text(notice).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
             }
@@ -112,7 +112,7 @@ struct CarePage:View {
                                 care.open(m)
                             }
                         }
-                        ToolTile(title:L("空间透视"),detail:L("目录占用与重复文件"),symbol:ConsolePage.space.symbol,vertical:true) {
+                        ToolTile(title:L("空间透视"),detail:L("目录占用与重复文件"),symbol:ConsolePage.space.symbol,vertical:true,tint:Palette.ochre) {
                             model.navigation.page = .space
                         }
                     }.frame(maxWidth:.infinity).disabled(care.busy)

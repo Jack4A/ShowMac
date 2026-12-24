@@ -270,6 +270,7 @@ extension View {
 }
 
 struct DisplayOption<Preview:View>:View {
+    @Environment(\.consoleLayout) private var layout
     let title:String
     let symbol:String
     @ObservedObject var transfer:DisplayTransfer
@@ -297,8 +298,15 @@ struct DisplayOption<Preview:View>:View {
                 Image(systemName:active ? (removesActive && hovering ? "minus":"checkmark"):(replacing ? "arrow.left.arrow.right":"plus"))
                     .font(.system(size:11,weight:.semibold))
                     .foregroundColor(active || hovering ? Palette.accent:Palette.secondaryText)
-            }.padding(.horizontal,compact ? 10:12).frame(height:compact ? 31:43)
-                .appBackground(hovering ? Palette.controlHover:Palette.inset,in:RoundedRectangle(cornerRadius:11,style:.continuous))
+            }.padding(.horizontal,compact ? 10:12).frame(height:compact ? (layout.short ? 28:31):43)
+                .appBackground(active ? Palette.accent.opacity(hovering ? 0.12:0.065):(hovering ? Palette.controlHover:Palette.inset),
+                               in:RoundedRectangle(cornerRadius:10,style:.continuous))
+                .appOverlay {
+                    if active {
+                        RoundedRectangle(cornerRadius:10,style:.continuous).strokeBorder(Palette.accent.opacity(0.3),lineWidth:0.7)
+                            .allowsHitTesting(false)
+                    }
+                }
                 .contentShape(Rectangle())
                 .opacity(lifted ? 0.45:1)
                 .scaleEffect(lifted ? 0.965:1)

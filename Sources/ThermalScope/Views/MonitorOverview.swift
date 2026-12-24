@@ -24,9 +24,6 @@ struct MonitorOverview:View {
             OverviewTrends(model:model,expanded:navigation.showTemperatureTrend,onOpen:onOpen)
             MetricsDashboard(model:model,onOpen:onOpen)
             NetworkOverview(readings:model.readings,history:model.metricHistory,onOpen:onOpen)
-            // 主页不再展示「优先建议 / 状态详情」。诊断信息仍可在
-            // 「诊断与记录」页查看，不要在实时监测里 pop up 大段告警块
-            // 把主页拉得过长，也避免和介绍性的指标卡抢视觉焦点。
         }
         // Give spare viewport height to the plots when some optional rows are absent.
         .frame(minHeight:max(0,layout.size.height-88),alignment:.top)
@@ -76,11 +73,9 @@ private struct MonitorFocus:View {
                              caption:readings.snapshot?.memoryPressure?.title ?? "最近 2 分钟",level:memoryLevel,
                              points:history.points(.memory,minutes:2),end:history.end,action:{onOpen(.memory)})
                     .help(L("内存压力")+" · "+L("最近 2 分钟"))
-                    .layoutPriority(1.25)
             } else {
                 ResourceTile(kind:.memory,value:"—",unit:"",reading:nil,caption:readings.telemetry == nil ? "采样中":"暂无读数",
                              level:.unknown,points:[],end:history.end,action:{onOpen(.memory)})
-                    .layoutPriority(1.25)
             }
         }
     }
@@ -155,7 +150,7 @@ private struct ResourceTile:View {
         Button(action:action) {
             VStack(spacing:layout.short ? 8:12) {
                 HStack(spacing:6) {
-                    Text(L(kind.title)).font(AppTypography.section)
+                    Text(L(kind.title)).font(AppTypography.section).lineLimit(1).minimumScaleFactor(0.8)
                     Spacer(minLength:1)
                     OverviewChevron()
                 }
@@ -191,11 +186,10 @@ private struct ResourceTile:View {
                     }
                 }.frame(maxWidth:.infinity).frame(height:layout.short ? 26:min(62,30+layout.extra*0.08))
             }.padding(.horizontal,compact ? 14:20).padding(.vertical,layout.short ? 12:16)
-                .frame(maxWidth:.infinity).modifier(NeutralPanelSurface())
+                .frame(minWidth:0,maxWidth:.infinity)
                 .contentShape(RoundedRectangle(cornerRadius:14))
         }
-        // Shared hover treatment with every other tappable tile on the home page.
-        .buttonStyle(OverviewButtonStyle())
+        .buttonStyle(OverviewButtonStyle(panel:true))
         .accessibilityElement(children:.combine)
         .accessibilityIdentifier("liveReading."+kind.rawValue)
     }

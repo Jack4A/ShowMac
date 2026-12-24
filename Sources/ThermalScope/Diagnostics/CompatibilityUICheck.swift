@@ -529,6 +529,22 @@ import WidgetUI
         let second=FanReading(id:1,rpm:1720,minimum:1200,maximum:6500,manual:false,controllable:true)
         model.tab=0;model.navigation.metric=nil
         var count=0
+        // Exercise all three GPU readings and the battery caption in the same
+        // narrow pane as the CPU, memory and power readings.
+        let graphics=[HardwareSensorReading(key:"CG0Q",label:"GPU clock",kind:.frequency,value:1100),
+                      HardwareSensorReading(key:"CG0V",label:"GPU mapped memory",kind:.memory,value:2048)]
+        let portable=Snapshot(date:end,cpuUsage:sample.cpuUsage,sensors:sample.sensors.filter{$0.category != .storage},
+                              fans:[],speedLimit:100,schedulerLimit:100,availableCPUs:8,totalCPUs:8,thermalState:0,
+                              thermalWarning:nil,turbo:.unsupported,acPower:true,lowPower:false,smcAvailable:false,
+                              memoryPressure:.normal,additionalSensors:(sample.additionalSensors ?? [])+graphics)
+        model.navigation.page = .metrics
+        model.readings.update(portable,network:model.readings.network,publish:false)
+        model.electricity.recordPower(12.5,source:.charging,at:end,publish:false)
+        for theme in ["light","dark"] {
+            model.theme=theme
+            _=try render(ConsoleShell(model:model),name:theme+"-metrics-adreno",size:ConsoleShell.minimumWindowSize);count+=1
+        }
+        model.electricity.recordPower(nil,source:.charging,at:end.addingTimeInterval(1),publish:false)
         for fans in [[first,second],[]] {
             let date=end.addingTimeInterval(fans.isEmpty ? 2:1)
             let update=Snapshot(date:date,cpuUsage:40,sensors:sample.sensors,fans:fans,speedLimit:100,schedulerLimit:100,
@@ -584,7 +600,7 @@ import WidgetUI
         func electricitySummary()->ElectricityOverviewCard {
             let store=model.electricity
             let today=store.history.totals(source:store.source,in:ElectricityPeriod.day.interval(containing:end))
-            return ElectricityOverviewCard(store:store,watts:store.watts[store.source],today:today,now:end,onOpen:{})
+            return ElectricityOverviewCard(store:store,watts:store.watts[store.overviewPowerSource],today:today,now:end,onOpen:{})
         }
         // With power unavailable the compact temperature chart fills the row until expanded.
         var count=0
@@ -817,6 +833,19 @@ import WidgetUI
             guard let selected,zip(selected,expected).allSatisfy({abs($0-$1)<=3}) else {throw ScopeError.message("Selection color drift: "+name+" "+String(describing:selected))}
             let expectedTop=name.hasPrefix("dark") ? [28,28,28,255]:[245,245,245,255]
             guard let contentTop,zip(contentTop,expectedTop).allSatisfy({abs($0-$1)<=3}) else {throw ScopeError.message("Content background does not reach titlebar: "+name+" "+String(describing:contentTop))}
+            if name.hasSuffix("-metrics-compact") || name.hasSuffix("-metrics-adreno") {
+                // A higher layout priority on one tile can collapse its siblings
+                // even when all three still have a visible background.
+                let pane=ConsoleLayout(size:CGSize(width:size.width-sidebar.bounds.width,height:size.height))
+                let center=(size.width+sidebar.bounds.width)/2
+                let offset=(pane.width+pane.gap)/6
+                for (x,y) in [(center-offset,269.0),(center+offset,269.0),(center,430.0),(center,600.0)] {
+                    guard let gap=color(CGPoint(x:x,y:host.isFlipped ? y:size.height-y)),
+                          zip(gap,expectedTop).allSatisfy({abs($0-$1)<=3}) else {
+                        throw ScopeError.message("Uneven overview columns at \(x),\(y): "+name)
+                    }
+                }
+            }
             // Sample the clear space inside the middle tile, away from its
             // number, title and thermometer. A bare label on the canvas fails.
             if ["-metrics-compact","-metrics-sparse","-metrics-gpu-only"].contains(where:name.hasSuffix) {

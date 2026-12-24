@@ -37,6 +37,7 @@ extension EnvironmentValues {
 
 /// A stable value column keeps plots aligned across usage and live metric pages.
 struct StatisticsSplit<Summary:View,Chart:View>:View {
+    @Environment(\.consoleLayout) private var layout
     let width:CGFloat
     let summary:Summary
     let chart:Chart
@@ -46,10 +47,11 @@ struct StatisticsSplit<Summary:View,Chart:View>:View {
     }
 
     var body:some View {
-        HStack(spacing:26) {
+        HStack(spacing:layout.width<760 ? 16:22) {
             VStack(alignment:.leading,spacing:7) {summary}
                 .frame(width:width,alignment:.leading)
-            chart.frame(maxWidth:.infinity)
+            Divider().opacity(0.45)
+            chart.frame(minWidth:0,maxWidth:.infinity)
         }
     }
 }
@@ -117,7 +119,7 @@ struct LiveMetricSummary:View {
         let kind=reading.kind
         let title=reading.level > .normal ? MetricWarningBands.title(reading.level,kind:kind):"当前读数"
         if let value=reading.value {
-            StatisticHeadline(title:L(title),value:valueText(value,kind.sensor == nil && kind != .power ? "%.0f":"%.1f"),
+            StatisticHeadline(title:L(title),value:valueText(value,kind.sensor == nil && !kind.isPower ? "%.0f":"%.1f"),
                               unit:kind.unit.trimmingCharacters(in:.whitespaces),color:reading.level.readingColor())
         }
         RangeStatistics(values:values,format:reading.format,meanTitle:kind.sensor == nil ? "采样均值":"区间均温")
@@ -166,8 +168,10 @@ extension ElectricityPeriod {
             let value=Calendar.current.component(self == .day ? .hour:.day,from:date)
             let last=count-1
             if compact {
-                let step=count<=7 ? 2:(count>17 ? 6:4)
-                let gap=count<=12 ? 2:4
+                // Aim for three even-hour intervals. Leave at least a quarter
+                // of the small overview plot for the final timestamp.
+                let step=max(2,Int((Double(last)/6).rounded())*2)
+                let gap=max(2,(count+3)/4)
                 guard index==last || (index%step==0 && index<=last-gap) else{return ""}
                 return String(format:"%02d:00",value)
             }

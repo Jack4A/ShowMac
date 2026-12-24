@@ -56,6 +56,19 @@ import ThermalCore
         do {
             try checkStatistics()
             let start=Date(timeIntervalSince1970:1_800_000_000)
+            let live=ElectricityHistoryStore(persistent:false,defaults:defaults)
+            live.recordPower(18,source:.system,at:start)
+            for flow in [ElectricitySource.battery,.charging] {
+                live.selectSource(flow)
+                guard live.overviewPowerSource == .system,live.source == flow else {
+                    throw ScopeError.message("Inactive battery source hid live power or changed the selected report")
+                }
+                live.recordPower(0,source:flow,at:start)
+                guard live.overviewPowerSource == flow else {throw ScopeError.message("Zero power is a live reading")}
+                live.recordPower(nil,source:flow,at:start.addingTimeInterval(1))
+            }
+            live.selectSource(.dcInput)
+            guard live.overviewPowerSource == .dcInput else {throw ScopeError.message("DC input must remain independent")}
             let store=ElectricityHistoryStore(fileURL:file,defaults:defaults)
             store.rate=0.6;store.currency="USD";store.selectSource(.dcInput)
             var notifications=0

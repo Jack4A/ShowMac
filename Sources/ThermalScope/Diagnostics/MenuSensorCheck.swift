@@ -17,7 +17,15 @@ import ThermalCore
                     SensorReading(key:"TX9Z",label:"TX9Z",celsius:32)],
                     fans:missing ? []:[FanReading(id:0,rpm:0,minimum:0,maximum:6000,manual:false,controllable:true),FanReading(id:1,rpm:1800,minimum:1000,maximum:6000,manual:false,controllable:true)],
                     speedLimit:100,schedulerLimit:100,availableCPUs:4,totalCPUs:4,thermalState:0,thermalWarning:nil,turbo:.unsupported,acPower:true,lowPower:false,smcAvailable:true,
-                    additionalSensors:missing ? []:[HardwareSensorReading(key:"PSTR",label:"PSTR",kind:.power,value:-2.125),HardwareSensorReading(key:"PG0R",label:"PG0R",kind:.power,value:26.6),HardwareSensorReading(key:"VD0R",label:"VD0R",kind:.voltage,value:12.125),HardwareSensorReading(key:"ID0R",label:"ID0R",kind:.current,value:-1.25),HardwareSensorReading(key:"IZ9X",label:"IZ9X",kind:.current,value:nil)])
+                    additionalSensors:missing ? []:[
+                        HardwareSensorReading(key:"PSTR",label:"PSTR",kind:.power,value:-2.125),
+                        HardwareSensorReading(key:"PG0R",label:"PG0R",kind:.power,value:26.6),
+                        HardwareSensorReading(key:"VD0R",label:"VD0R",kind:.voltage,value:12.125),
+                        HardwareSensorReading(key:"ID0R",label:"ID0R",kind:.current,value:-1.25),
+                        HardwareSensorReading(key:"IZ9X",label:"IZ9X",kind:.current,value:nil),
+                        HardwareSensorReading(key:"CG0Q",label:"GPU clock",kind:.frequency,value:734),
+                        HardwareSensorReading(key:"CG0V",label:"GPU mapped memory",kind:.memory,value:760),
+                        HardwareSensorReading(key:"TL0Q",label:"Ambient light",kind:.illuminance,value:320)])
             }
             model.menuStyle="custom";model.menuComposition=nil;model.menuItems=[.cpu];model.menuTileColors=[:]
             let initial=sample(0)

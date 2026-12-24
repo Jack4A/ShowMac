@@ -4,6 +4,23 @@ func toolItemCount(_ count:Int)->String {
     count == 1 ? L("1 项"):String(format:L("%d 项"),count)
 }
 
+struct EmptyPanelContent:View {
+    let symbol:String
+    let title:String
+    var detail:String?=nil
+    var body:some View {
+        VStack(spacing:9) {
+            AppGlyph(symbol,tint:Palette.secondaryText,size:32)
+            Text(L(title)).font(AppTypography.section)
+            if let detail {
+                Text(L(detail)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                    .multilineTextAlignment(.center).fixedSize(horizontal:false,vertical:true)
+            }
+        }.padding(.horizontal,16).frame(maxWidth:.infinity,minHeight:130)
+            .accessibilityElement(children:.combine)
+    }
+}
+
 /// Restore motion only inside interactive controls, leaving live readings stationary.
 private struct ToolFeedback:ViewModifier {
     let scale:CGFloat
@@ -61,7 +78,6 @@ struct ToolTile:View {
     var attention=false
     var tint:Color=Palette.graphite
     let action:()->Void
-    @State private var hovered=false
     var body:some View {
         Button(action:action) {
             Group {
@@ -82,11 +98,8 @@ struct ToolTile:View {
                         indicator
                     }.padding(.horizontal,layout.wide ? 22:15).frame(maxWidth:.infinity,minHeight:74+layout.extra*0.14)
                 }
-            }.modifier(NeutralPanelSurface(hovered:hovered))
-                .contentShape(RoundedRectangle(cornerRadius:16))
-        }.buttonStyle(.plain).frame(maxWidth:.infinity)
-            .modifier(ToolFeedback(scale:hovered ? 1.012:1))
-            .onHover{hovered=$0}
+            }.contentShape(RoundedRectangle(cornerRadius:14,style:.continuous))
+        }.buttonStyle(OverviewButtonStyle(panel:true)).frame(minWidth:0,maxWidth:.infinity)
     }
     private var labels:some View {
         VStack(alignment:.leading,spacing:5) {
@@ -138,9 +151,10 @@ struct LevelTrack:View {
 struct ToolSection:View {
     let title:String
     let symbol:String
+    var tint:Color=Palette.secondaryText
     var body:some View {
         HStack(spacing:7) {
-            AppGlyph(symbol,size:20)
+            AppGlyph(symbol,tint:tint,size:20)
             Text(L(title)).font(AppTypography.section).lineLimit(1).minimumScaleFactor(0.85)
         }.accessibilityAddTraits(.isHeader)
     }

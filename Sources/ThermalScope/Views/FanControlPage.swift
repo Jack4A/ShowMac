@@ -2,6 +2,7 @@ import SwiftUI
 import ThermalCore
 
 struct FanControlPage:View {
+    @Environment(\.consoleLayout) private var layout
     @ObservedObject var model:AppModel
     @ObservedObject var readings:LiveReadings
     @ObservedObject var control:FanControlReadings
@@ -15,7 +16,7 @@ struct FanControlPage:View {
     private var hasControl:Bool {model.coolingToken != nil || draft != nil || available}
     var body:some View {
         ScrollView(showsIndicators:false) {
-            VStack(alignment:.leading,spacing:14) {
+            VStack(alignment:.leading,spacing:layout.sectionGap) {
                 FanLiveReadings(model:model,readings:readings,history:model.metricHistory,sensors:model.sensorHistory)
                 if hasControl {
                     modePanel
@@ -46,8 +47,10 @@ struct FanControlPage:View {
                                 }
                             }
                     }
-                    Text(L(AppDistribution.isAppStore ? AppDistribution.monitoringOnlyMessage:"风扇或温度读数不可用，暂不能调速。"))
+                    Label(L(AppDistribution.isAppStore ? AppDistribution.monitoringOnlyMessage:"风扇或温度读数不可用，暂不能调速。"),
+                          systemImage:AppSymbols.resolve("info.circle"))
                         .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                        .fixedSize(horizontal:false,vertical:true).padding(.horizontal,4)
                 }
             }.consolePageContent().padding(.bottom,20)
         }.onAppear {
@@ -78,7 +81,7 @@ struct FanControlPage:View {
     private var modePanel:some View {
         VStack(alignment:.leading,spacing:13) {
             HStack(spacing:10) {
-                Text(L("风扇模式")).font(AppTypography.section)
+                ToolSection(title:"风扇模式",symbol:"fanblades")
                 if model.isFanControlPreview {
                     Text(L("模拟")).font(AppTypography.caption).foregroundColor(Palette.warmReading)
                         .help(L("界面模拟 · 不会控制硬件"))

@@ -29,7 +29,7 @@ struct SpaceWelcome:View {
             }
             VStack(alignment:.leading,spacing:11) {
                 HStack {
-                    Text(L("扫描文件夹")).font(AppTypography.section)
+                    ToolSection(title:"扫描文件夹",symbol:"folder")
                     Spacer()
                     Label(L("仅在这台 Mac 上扫描"),systemImage:"lock").font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                 }
@@ -52,16 +52,16 @@ struct SpaceWelcome:View {
                 }
             }.subtlePanel(padding:16)
             LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:layout.gap),count:2),spacing:layout.gap) {
-                ToolTile(title:L("大文件"),detail:L("按占用空间排序"),symbol:"doc.text.magnifyingglass") {
+                ToolTile(title:L("大文件"),detail:L("按占用空间排序"),symbol:"doc.text.magnifyingglass",tint:Palette.ochre) {
                     _=store.choose(initial:.large)
                 }
                 ToolTile(title:L("久未修改"),detail:L("超过 180 天未修改"),symbol:"clock.arrow.circlepath") {
                     _=store.choose(initial:.older)
                 }
-                ToolTile(title:L("查找重复文件"),detail:L("比对文件内容，保留一份"),symbol:"doc.on.doc") {
+                ToolTile(title:L("查找重复文件"),detail:L("比对文件内容，保留一份"),symbol:"doc.on.doc",tint:Palette.plum) {
                     _=store.choose(initial:.duplicates)
                 }
-                ToolTile(title:L("查找相似图片"),detail:L("按画面相似度分组"),symbol:"photo.on.rectangle") {
+                ToolTile(title:L("查找相似图片"),detail:L("按画面相似度分组"),symbol:"photo.on.rectangle",tint:Palette.jade) {
                     _=store.choose(initial:.similar)
                 }
             }.frame(maxWidth:.infinity)

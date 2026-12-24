@@ -11,6 +11,7 @@ struct ElectricitySourcePicker:View {
 }
 
 struct ElectricityUsagePage:View {
+    @Environment(\.consoleLayout) private var layout
     @ObservedObject var navigation:DiagnosticNavigation
     @ObservedObject var store:ElectricityHistoryStore
     private var period:ElectricityPeriod {navigation.energySelection.period}
@@ -31,18 +32,20 @@ struct ElectricityUsagePage:View {
         let selected=powerHour.flatMap{hours.contains($0) ? $0:nil}
         let records=selected.map{interval in power.filter{interval.contains($0.date)}} ?? power
         return ScrollViewReader {proxy in
-        VStack(alignment:.leading,spacing:14) {
+        VStack(alignment:.leading,spacing:layout.sectionGap) {
             livePowerStrip
             let controls=UsagePeriodControls(selection:$navigation.energySelection,firstDate:store.firstDate(for:store.source),
                                              identifier:"electricityPeriod",hasDrillDown:selected != nil || fullDay,onChange:resetPowerRange)
             UsagePanels(paired:!report.recorded.isEmpty && loggedDays>0 && !records.isEmpty) {
                 if report.recorded.isEmpty {
-                    controls.padding(.horizontal,4)
-                    HStack {
-                        Text(L("当前时段没有用量记录")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-                        Spacer()
-                        rateButton
-                    }.padding(.horizontal,4)
+                    VStack(alignment:.leading,spacing:14) {
+                        controls
+                        HStack {
+                            Label(L("当前时段没有用量记录"),systemImage:AppSymbols.resolve("calendar")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                            Spacer()
+                            rateButton
+                        }
+                    }.subtlePanel(padding:18)
                 } else {
                     VStack(alignment:.leading,spacing:16) {
                         controls
@@ -101,64 +104,60 @@ struct ElectricityUsagePage:View {
         }
     }
 
-    /// Three-column live strip showing whole-system watts, charging watts,
-    /// and discharging watts, each paired with today's accumulated energy
-    /// for that same ElectricitySource. Lets the user see all three without
-    /// having to flip the source dropdown on this page. Tapping any column
-    /// selects that source so the detailed report below follows it.
+    /// Keep inactive sources with a measured total today. Older records
+    /// remain available through the source picker in the toolbar.
     @ViewBuilder private var livePowerStrip:some View {
-        let now=Date()
-        let systemW=store.watts[.system]
-        let chargeW=store.watts[.charging]
-        let dischargeW=store.watts[.battery]
-        let day=ElectricityPeriod.day.interval(containing:now)
-        if systemW != nil || chargeW != nil || dischargeW != nil {
-            HStack(spacing:12) {
-                stripColumn(title:"设备总功耗",source:.system,live:systemW,
-                            tint:MonitorAppearance.energy,symbol:"bolt.fill",day:day)
-                Divider().frame(height:46).opacity(0.5)
-                stripColumn(title:"充电功率",source:.charging,live:chargeW,
-                            tint:Palette.accent,symbol:"bolt.fill",day:day)
-                Divider().frame(height:46).opacity(0.5)
-                stripColumn(title:"放电功率",source:.battery,live:dischargeW,
-                            tint:Palette.ochre,symbol:"bolt",day:day)
-            }.padding(.horizontal,18).padding(.vertical,12)
-                .modifier(NeutralPanelSurface())
+        let day=ElectricityPeriod.day.interval(containing:Date())
+        let sources=[ElectricitySource.system,.dcInput,.charging,.battery].filter {
+            store.watts[$0] != nil || store.history.totals(source:$0,in:day).observedSeconds>0
+        }
+        if !sources.isEmpty {
+            HStack(spacing:8) {
+                ForEach(sources) {source in
+                    stripColumn(source,day:day,single:sources.count==1)
+                }
+            }.padding(7).modifier(NeutralPanelSurface())
                 .accessibilityIdentifier("electricityLiveStrip")
         }
     }
 
-    private func stripColumn(title:String,source:ElectricitySource,live:Double?,
-                              tint:Color,symbol:String,day:DateInterval)->some View {
+    private func stripColumn(_ source:ElectricitySource,day:DateInterval,single:Bool)->some View {
         let today=store.history.totals(source:source,in:day)
-        let selected=store.source == source
-        return Button {
-            store.selectSource(source)
-        } label:{
+        let selected=store.source==source
+        let live=store.watts[source]
+        let metric=source.overviewMetric
+        let tint=metric.map(MonitorAppearance.color) ?? Palette.graphite
+        let title=source == .battery ? MetricKind.dischargingPower.title:source.title
+        let symbol=source.powerSymbol
+        let shape=RoundedRectangle(cornerRadius:9,style:.continuous)
+        let total=L("今日累计")+" "+ElectricityFormat.energyLabel(today.kilowattHours)
+        let value=live.map{ElectricityFormat.number($0,maximum:1)} ?? "—"
+        return Button {store.selectSource(source)} label:{
             VStack(alignment:.leading,spacing:5) {
                 HStack(spacing:6) {
-                    AppGlyph(symbol,tint:tint,size:15)
-                    Text(L(title)).font(AppTypography.caption)
-                        .foregroundColor(selected ? tint:Palette.secondaryText)
-                        .lineLimit(1).minimumScaleFactor(0.8)
-                }
-                HStack(alignment:.firstTextBaseline,spacing:5) {
-                    if let live {
-                        Text(ElectricityFormat.number(live,maximum:1))
-                            .font(AppTypography.number(22,weight:.semibold))
-                            .foregroundColor(tint)
-                    } else {
-                        Text("—").font(AppTypography.number(22,weight:.semibold))
-                            .foregroundColor(Palette.secondaryText)
+                    AppGlyph(symbol,tint:tint,size:17)
+                    Text(L(title)).font(AppTypography.caption.weight(.medium))
+                    if single {
+                        MetricValue(value:value,unit:live == nil ? "":"W",size:21,weight:.semibold)
                     }
-                    Text("W").font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                    Spacer(minLength:0)
+                    if single {Text(total).font(AppTypography.caption).foregroundColor(Palette.secondaryText)}
+                    if selected {Image(systemName:"checkmark.circle.fill").foregroundColor(tint)}
                 }
-                Text(L("今日累计")+" "+ElectricityFormat.energy(today.kilowattHours)+L("度"))
-                    .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-                    .lineLimit(1).minimumScaleFactor(0.8)
-            }.frame(maxWidth:.infinity,alignment:.leading)
-        }.buttonStyle(.plain)
-            .accessibilityLabel(L(title)+(live.map{" · "+ElectricityFormat.number($0,maximum:1)+" W"} ?? " · —"))
+                if !single {
+                    MetricValue(value:value,unit:live == nil ? "":"W",size:22,weight:.semibold,
+                                foreground:live == nil ? Palette.secondaryText:Palette.primaryText)
+                    Text(total).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                }
+            }.lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal,11).padding(.vertical,9)
+                .frame(minWidth:0,maxWidth:.infinity,alignment:.leading)
+                .appBackground(selected ? tint.opacity(0.08):.clear,in:shape)
+                .appOverlay {shape.strokeBorder(selected ? tint.opacity(0.4):.clear,lineWidth:1)}
+                .contentShape(shape)
+        }.buttonStyle(OverviewButtonStyle(outset:0)).help(L(source.detail))
+            .accessibilityLabel(L(title)+" · "+value+(live == nil ? "":" W")+" · "+total)
+            .accessibilityAddTraits(selected ? .isSelected:[])
+            .accessibilityIdentifier("electricityLiveStrip."+source.rawValue)
     }
 
     @ViewBuilder private func summary(_ total:ElectricityTotals)->some View {

@@ -20,6 +20,10 @@ struct TokenSourcesView:View {
                 Spacer()
                 Toggle(L("本机 Token 统计"),isOn:$store.enabled).toggleStyle(.switch)
             }
+            if let warning=store.scanWarning {
+                Label(L(warning),systemImage:"exclamationmark.triangle")
+                    .font(AppTypography.body).fixedSize(horizontal:false,vertical:true)
+            }
             HStack {
                 TextField(L("搜索 Agent…"),text:$sourceSearch).textFieldStyle(.roundedBorder).frame(maxWidth:260)
                 Spacer()
@@ -43,7 +47,7 @@ struct TokenSourcesView:View {
             }
             HStack {
                 Button(L("恢复默认日志位置")){store.resetDirectories()}.buttonStyle(.borderless)
-                if store.hasScanned {
+                if store.hasScanned,store.snapshot.engineFailure==nil {
                     Text(store.snapshot.scannedAt,style:.time).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                         .help(ElectricityFormat.powerDate(store.snapshot.scannedAt))
                 }

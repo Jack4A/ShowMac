@@ -3,6 +3,8 @@ import CryptoKit
 import Darwin
 
 public struct TokenScanSnapshot:Codable,Sendable {
+    public enum EngineFailure:String,Codable,Sendable {case missing,scanFailed}
+    public var engineFailure:EngineFailure?
     public var events:[TokenUsageEvent]=[]
     public var fileCount=0
     public var unreadable=0
@@ -89,7 +91,11 @@ public final class AgentUsageEngine {
             }
             return snapshot
         } catch {
-            var snapshot=cached?.snapshot ?? TokenScanSnapshot();snapshot.unreadable=max(1,snapshot.unreadable);snapshot.scannedAt=Date();return snapshot
+            // Keep the last successful scan time when displaying cached events.
+            var snapshot=cached?.snapshot ?? TokenScanSnapshot()
+            snapshot.unreadable=max(1,snapshot.unreadable)
+            snapshot.engineFailure=FileManager.default.isExecutableFile(atPath:executable.path) ? .scanFailed:.missing
+            return snapshot
         }
     }
     private func run(environment:[String:String])throws->(data:Data,partial:Bool) {

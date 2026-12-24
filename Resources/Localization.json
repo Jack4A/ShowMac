@@ -634,6 +634,12 @@
     "ja": "GPU温度",
     "ko": "GPU 온도"
   },
+  "GPU 时钟": {
+    "en": "GPU clock"
+  },
+  "GPU 显存": {
+    "en": "GPU memory"
+  },
   "Intel 睿频": {
     "de": "Intel Turbo Boost",
     "en": "Intel Turbo Boost",
@@ -3384,7 +3390,7 @@
   },
   "显示内容": {
     "de": "Inhalte",
-    "en": "Display content",
+    "en": "Content",
     "es": "Contenido",
     "fr": "Contenu affiché",
     "ja": "表示内容",
@@ -4806,6 +4812,9 @@
   },
   "电池与闪电": {
     "en": "Battery and bolt"
+  },
+  "电源插头": {
+    "en": "Power plug"
   },
   "电池供电": {
     "de": "Batteriebetrieb",
@@ -7062,6 +7071,18 @@
   "设备总功耗": {
     "en": "Device power"
   },
+  "充电功率": {
+    "en": "Charging"
+  },
+  "放电功率": {
+    "en": "Discharging"
+  },
+  "今日累计": {
+    "en": "Today"
+  },
+  "仅统计充电时输入电池的功率，不包含适配器损耗。": {
+    "en": "Only power going into the battery while charging is counted. Adapter losses are excluded."
+  },
   "设备内部报告的总功耗，不包含所有插座侧损耗。": {
     "en": "Total power reported inside the device; excludes some wall-outlet losses."
   },
@@ -7291,6 +7312,27 @@
   "今日用电": {
     "en": "Today’s electricity"
   },
+  "今日输入": {
+    "en": "Input today"
+  },
+  "今日放电": {
+    "en": "Discharged today"
+  },
+  "今日充电": {
+    "en": "Charged today"
+  },
+  "所选时段没有功率记录": {
+    "en": "No power readings for this period"
+  },
+  "电池充电时会记录功率。可切换时间范围查看之前的记录。": {
+    "en": "Power is recorded while the battery charges. Select a longer range to see earlier readings."
+  },
+  "电池放电时会记录功率。可切换时间范围查看之前的记录。": {
+    "en": "Power is recorded while the battery discharges. Select a longer range to see earlier readings."
+  },
+  "此设备可能没有风扇，或系统没有提供转速读数。": {
+    "en": "This device may be fanless, or the system may not report fan speed."
+  },
   "设置电价，查看费用估算": {
     "en": "Set your rate to estimate cost"
   },
@@ -7356,6 +7398,15 @@
   },
   "Token 统计已暂停": {
     "en": "Token scanning is paused"
+  },
+  "缺少用量统计引擎，请重新安装完整的 ShowMac。": {
+    "en": "The usage engine is missing. Reinstall the full ShowMac app."
+  },
+  "用量刷新失败，请稍后重试。": {
+    "en": "Couldn’t refresh usage. Try again later."
+  },
+  "当前显示上次成功读取的用量。": {
+    "en": "Showing usage from the last successful scan."
   },
   "支持 Codex 与 Claude Code 的本机 JSONL 会话日志；没有日志的工具无法统计。": {
     "en": "Supports local Codex and Claude Code JSONL session logs. Tools without usage logs cannot be counted."

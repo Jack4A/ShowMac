@@ -97,6 +97,14 @@ struct TokenUsageTests {
         expectEqual(restored.scan(environment:environment).events,first.events)
         try FileManager.default.removeItem(at:script)
         let failed=restored.scan(environment:environment);expectEqual(failed.events.count,1);expectTrue(failed.unreadable>0)
+        expectEqual(failed.engineFailure,.missing)
+        expectEqual(failed.scannedAt,first.scannedAt)
+        try "#!/bin/sh\nexit 1\n".write(to:script,atomically:true,encoding:.utf8)
+        try FileManager.default.setAttributes([.posixPermissions:0o700],ofItemAtPath:script.path)
+        expectEqual(restored.scan(environment:environment).engineFailure,.scanFailed)
+        try "#!/bin/sh\n/bin/cat '\(fixture.path)'\n".write(to:script,atomically:true,encoding:.utf8)
+        try FileManager.default.setAttributes([.posixPermissions:0o700],ofItemAtPath:script.path)
+        expectTrue(restored.scan(environment:environment).engineFailure==nil)
     }
     func testLegacyCountsDecodeAndSourceLocations()throws {
         let data=Data("{\"input\":60,\"output\":5,\"cacheRead\":30,\"cacheWrite\":20,\"reasoning\":0}".utf8)

@@ -13,7 +13,7 @@ struct UsagePeriodControls:View {
         let range=selection.range
         HStack(spacing:8) {
             AppSegmentedPicker(title:L("统计周期"),selection:selection.period,
-                choices:ElectricityPeriod.allCases.map{AppChoice($0,L($0.title))},
+                choices:ElectricityPeriod.allCases.map{AppChoice($0,L($0.title),help:L($0.title))},
                 onSelect:{selection.period=$0;onChange()})
                 .accessibilityIdentifier(identifier)
             Spacer(minLength:0)

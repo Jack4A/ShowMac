@@ -10,7 +10,7 @@ struct PreferencesPage:View {
 
     var body:some View {
         VStack(alignment:.leading,spacing:layout.short ? 16:22) {
-            settingsGroup("外观与语言") {
+            settingsGroup("外观与语言",symbol:"paintpalette") {
                 ThemeChooser(theme:$model.theme)
                     .padding(.top,layout.short ? 16:20).padding(.bottom,14)
                 SettingsDivider()
@@ -22,7 +22,7 @@ struct PreferencesPage:View {
             }
             ConsoleColumns(threshold:ConsoleLayout.settingsThreshold) {
                 monitoring
-                settingsGroup("关于与更新") {
+                settingsGroup("关于与更新",symbol:"info.circle") {
                     AppUpdateSettings(updates:model.updates,extraRows:showTurbo ? 1:0)
                 }
             }
@@ -32,7 +32,7 @@ struct PreferencesPage:View {
     private var showTurbo:Bool {!AppDistribution.isAppStore && !ControlAvailability.isAppleSilicon}
 
     private var monitoring:some View {
-        settingsGroup("运行与监测") {
+        settingsGroup("运行与监测",symbol:"waveform.path.ecg") {
             LoginItemSettings(login:model.loginItem)
             SettingsDivider()
             SettingsRow("采样频率") {
@@ -50,10 +50,9 @@ struct PreferencesPage:View {
         }
     }
 
-    private func settingsGroup<Content:View>(_ title:String,@ViewBuilder content:()->Content)->some View {
+    private func settingsGroup<Content:View>(_ title:String,symbol:String,@ViewBuilder content:()->Content)->some View {
         VStack(alignment:.leading,spacing:9) {
-            Text(L(title)).font(AppTypography.section).padding(.leading,3)
-                .accessibilityAddTraits(.isHeader)
+            ToolSection(title:title,symbol:symbol).padding(.leading,2)
             VStack(alignment:.leading,spacing:0,content:content)
                 .frame(maxWidth:.infinity,alignment:.leading)
                 .padding(.horizontal,18).modifier(NeutralPanelSurface())
@@ -114,7 +113,7 @@ private struct ThemeButton:View {
     @State private var hovered=false
     var body:some View {
         let shape=RoundedRectangle(cornerRadius:11,style:.continuous)
-        let edge=selected ? Palette.primaryText:(hovered || contrast == .increased ? Palette.secondaryText:Palette.border)
+        let edge=selected ? Palette.accent:(hovered || contrast == .increased ? Palette.secondaryText:Palette.border)
         Button(action:choose) {
             VStack(spacing:9) {
                 ZStack {
@@ -129,7 +128,7 @@ private struct ThemeButton:View {
                 .accessibilityHidden(true)
                 HStack(spacing:5) {
                     if selected {
-                        Image(systemName:"checkmark.circle.fill").font(.system(size:12))
+                        Image(systemName:"checkmark.circle.fill").font(.system(size:12)).foregroundColor(Palette.accent)
                     }
                     Text(option.title).font(AppTypography.body.weight(selected ? .semibold:.regular))
                 }.foregroundColor(selected ? Palette.primaryText:Palette.secondaryText)

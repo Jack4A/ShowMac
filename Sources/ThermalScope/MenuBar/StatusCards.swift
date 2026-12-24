@@ -61,7 +61,7 @@ enum StatusCardSource:Codable,Hashable,Identifiable {
     }
     func valueText(_ value:Double?)->String {
         guard let value else{return "—"}
-        if case .metric(.power)=self {return String(format:"%.1f",value)}
+        if case .metric(let kind)=self,kind.isPower {return String(format:"%.1f",value)}
         if case .sensor(let ref)=self {
             switch ref.kind {
             case .power:return String(format:"%.2f",value)
@@ -171,6 +171,12 @@ struct StatusMetricCard:View {
     private var runs:[CPULoadRun] {MetricWarningBands.runs(full,kind:source.warningKind,enabled:model.menuCPUWarnings,budget:80)}
     private var level:CPULoadLevel {MetricWarningBands.current(source.value(readings),points:full,at:end,kind:source.warningKind,enabled:model.menuCPUWarnings)}
     private var scale:ClosedRange<Double> {
+        if case .metric(let kind)=source,let sensor=kind.gpuSensorKind {
+            return sensorTrendScale(full,kind:sensor)
+        }
+        if let sensor=source.sensor?.kind,[HardwareSensorKind.frequency,.memory,.illuminance].contains(sensor) {
+            return sensorTrendScale(full,kind:sensor)
+        }
         let values=full.compactMap(\.value)+[source.value(readings)].compactMap{$0}
         return min(0,values.min() ?? 0)...max(source.upper,values.max() ?? 0)
     }
@@ -183,9 +189,10 @@ struct StatusMetricCard:View {
         Button {onOpen?()} label:{
             Group {
                 if wide {
-                    HStack(spacing:18) {
+                    HStack(spacing:12) {
                         reading
-                        graph.frame(width:106,height:26)
+                        graph.frame(minWidth:48,maxWidth:96).frame(height:26)
+                        if onOpen != nil {OverviewChevron()}
                     }
                 } else {
                     let display=source.display(source.value(readings))
@@ -211,7 +218,7 @@ struct StatusMetricCard:View {
                     }
                 }
             }.padding(.horizontal,12).padding(.vertical,10)
-                .frame(maxWidth:.infinity,alignment:.leading).frame(height:wide ? StatusCardLayout.wideHeight:StatusCardLayout.tileHeight)
+                .frame(minWidth:0,maxWidth:.infinity,alignment:.leading).frame(height:wide ? StatusCardLayout.wideHeight:StatusCardLayout.tileHeight)
                 .modifier(NeutralPanelSurface(radius:12,hovered:hovered))
                 .contentShape(RoundedRectangle(cornerRadius:12,style:.continuous))
         }.buttonStyle(.plain).onHover{hovered=$0}
@@ -222,7 +229,7 @@ struct StatusMetricCard:View {
     }
     private var reading:some View {
         let display=source.display(source.value(readings))
-        let title=wide ? source.title(model):source.compactTitle(model)
+        let title=source.compactTitle(model)
         return HStack(alignment:.firstTextBaseline,spacing:5) {
             AppGlyph(source.symbol,tint:accent,size:16).alignmentGuide(.firstTextBaseline){$0.height-4}
             Text(title).font(.system(size:11,weight:.medium)).foregroundColor(Palette.secondaryText).lineLimit(1).minimumScaleFactor(0.9)

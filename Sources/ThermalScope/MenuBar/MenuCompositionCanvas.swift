@@ -51,7 +51,6 @@ struct MenuCompositionCanvas:View {
     @Binding private var source:MenuComponentSource
     @ObservedObject private var transfer:DisplayTransfer
     @State private var hovered:String?
-    @State private var priorIDs=[String]()
     let onEdit:(MenuBarComponent)->Void
     init(model:AppModel,source:Binding<MenuComponentSource>,onEdit:@escaping(MenuBarComponent)->Void) {
         _source=source
@@ -69,48 +68,175 @@ struct MenuCompositionCanvas:View {
         }
     }
 
+    @Environment(\.consoleLayout) private var layout
+    @State private var showsTemplates=false
+    @State private var showsAppearance=false
+    private var editorWidth:CGFloat {
+        let available=min(layout.width,1080)
+        return layout.splitDisplayEditor ? max(422,available*0.56):available
+    }
+    private static let gpuShortcuts:[(kind:MetricKind,sensor:MenuSensorReference)]=[
+        (.gpuClock,.init(key:"CG0Q",kind:.frequency)),
+        (.gpuMemory,.init(key:"CG0V",kind:.memory))
+    ]
+
     var body:some View {
         let plan=transfer.drag.flatMap{MenuPlacement($0,items:components)}
-        VStack(alignment:.leading,spacing:16) {
-            VStack(alignment:.leading,spacing:14) {
-                HStack {
-                    Text(L("状态栏预览")).font(AppTypography.section)
-                    Text("\(plan?.items.count ?? components.count)/\(MenuBarComponent.limit)").font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-                    Spacer()
-                    MenuPresetGallery(model:model)
+        ConsoleColumns(threshold:ConsoleLayout.displayEditorThreshold) {
+            VStack(spacing:layout.sectionGap) {
+                VStack(alignment:.leading,spacing:12) {
+                    HStack {
+                        ToolSection(title:"状态栏预览",symbol:DisplayDestination.menu.symbol)
+                        Text("\(plan?.items.count ?? components.count)/\(MenuBarComponent.limit)")
+                            .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                        Spacer()
+                        MenuPresetGallery(model:model)
+                    }
+                    preview(plan)
+                    componentGrid
+                    instructions
+                }.subtlePanel(padding:16)
+                appearanceSettings
+            }.frame(width:editorWidth)
+            componentLibrary
+        }
+    }
+
+    private var componentGrid:some View {
+        let items=components
+        return VStack(spacing:StatusCardLayout.spacing) {
+            ForEach(Array(stride(from:0,to:items.count,by:2)),id:\.self) {index in
+                HStack(spacing:StatusCardLayout.spacing) {
+                    componentCard(items[index],index:index,wide:index+1==items.count)
+                    if index+1<items.count {componentCard(items[index+1],index:index+1,wide:false)}
                 }
-                preview(plan)
-                HStack {
-                    Text(L("拖动添加或排序，点按编辑。")).foregroundColor(Palette.secondaryText)
-                    Spacer()
-                    Label(L("拖到这里移除"),systemImage:"trash")
-                        .foregroundColor(transfer.drag?.landing == .remove ? Palette.accent:Palette.secondaryText).padding(6)
-                        .appBackground(Palette.accent.opacity(transfer.drag?.landing == .remove ? 0.11:0),in:Capsule())
-                        .displayDrop(transfer,at:.remove,accepts:{token in
-                            if case .existing=MenuComponentDrag(token) {return components.count>1}
-                            return false
-                        }) {commit($0,at:.remove)}
-                }.font(AppTypography.caption)
-            }.subtlePanel(padding:18)
-            VStack(alignment:.leading,spacing:16) {
-                Text(L("添加组件")).font(AppTypography.section)
-                LazyVGrid(columns:[GridItem(.adaptive(minimum:180),spacing:10)],spacing:10) {
-                    ForEach(MenuMetric.allCases) {metric in
-                        let style=metric.defaultTileStyle
-                        DisplayOption(title:metric.title,symbol:metric.symbol,transfer:transfer,token:MenuComponentDrag.template(metric,style).token,
-                                      add:{model.insertMenuComponent(metric:metric,style:style)}) {
-                            AppGlyph(metric.symbol,tint:metric.historyKind.map(MonitorAppearance.color) ?? Palette.graphite,size:19)
-                        }.disabled(full).accessibilityIdentifier("addMenu."+metric.rawValue)
+            }
+            if !full {
+                Button {showsTemplates.toggle()} label:{
+                    Label(L(showsTemplates ? "完成":"添加组件"),systemImage:showsTemplates ? "checkmark":"plus").font(AppTypography.body)
+                        .frame(maxWidth:.infinity,minHeight:36)
+                        .appOverlay {RoundedRectangle(cornerRadius:10)
+                            .strokeBorder(transfer.drag?.landing == .end ? Palette.accent:Palette.secondaryText.opacity(0.5),
+                                          style:StrokeStyle(lineWidth:1,dash:[5,4]))}
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain).displayDrop(transfer){commit($0,at:.end)}
+                    .accessibilityIdentifier("menuAddComponent")
+                if showsTemplates {
+                    HStack {
+                        ToolSection(title:"显示样式",symbol:"slider.horizontal.3")
+                        Spacer(minLength:4)
+                        MenuSensorPicker(model:model,source:$source)
+                    }
+                    HStack(spacing:8) {ForEach(templateStyles) {style in template(style)}}
+                }
+            }
+        }.padding(14).appBackground(Palette.inset,in:RoundedRectangle(cornerRadius:16,style:.continuous))
+    }
+
+    private func componentCard(_ item:MenuBarComponent,index:Int,wide:Bool)->some View {
+        let source=item.sensor.map {sensor in
+            Self.gpuShortcuts.first{$0.sensor==sensor}.map{StatusCardSource.metric($0.kind)} ?? .sensor(sensor)
+        } ?? item.metric.historyKind.map(StatusCardSource.metric)
+        return Group {
+            if let source {
+                StatusMetricCard(model:model,source:source,wide:wide,onOpen:nil)
+            } else {
+                // Combined network rates and agent totals have no single MetricKind.
+                let tile=MenuBarAppearanceRenderer.tile(component:item,model:model)
+                VStack(alignment:.leading,spacing:6) {
+                    HStack(spacing:5) {
+                        AppGlyph(item.metric.symbol,tint:item.metric.isToken ? Palette.plum:Palette.jade,size:16)
+                        Text(item.title(in:model)).font(AppTypography.caption.weight(.medium)).foregroundColor(Palette.secondaryText)
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    if let rates=tile.networkRates,!wide {
+                        VStack(alignment:.leading,spacing:3) {
+                            Text("↑ "+rates.upload)
+                            Text("↓ "+rates.download)
+                        }.font(AppTypography.number(16,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    } else {
+                        Text(tile.value).font(AppTypography.number(item.metric.isNetwork ? 16:21,weight:.semibold))
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                    }
+                }.padding(.horizontal,12).frame(minWidth:0,maxWidth:.infinity,alignment:.leading)
+                    .frame(height:wide ? StatusCardLayout.wideHeight:StatusCardLayout.tileHeight)
+                    .modifier(NeutralPanelSurface(radius:12))
+            }
+        }.allowsHitTesting(false).accessibilityHidden(true)
+        .appOverlay {
+            hit(item,index:index,card:true)
+                .appOverlay {RoundedRectangle(cornerRadius:12).strokeBorder(transfer.drag?.landing == .item(item.id) ? Palette.accent:.clear,lineWidth:1.5).allowsHitTesting(false)}
+        }
+        .appOverlay(alignment:.topTrailing) {
+            Button {model.removeMenuComponent(id:item.id)} label:{
+                Image(systemName:"minus.circle.fill").font(.system(size:16)).foregroundColor(Palette.secondaryText)
+                    .background(Palette.surface.clipShape(Circle()))
+            }.buttonStyle(.plain).offset(x:4,y:-4).disabled(components.count<=1)
+                .opacity(transfer.drag == nil ? 1:0)
+                .accessibilityLabel(L("移除")+" · "+item.title(in:model))
+        }
+    }
+
+    private var instructions:some View {
+        HStack(spacing:6) {
+            Text(L("拖动添加或排序，点按编辑。")).foregroundColor(Palette.secondaryText)
+                .fixedSize(horizontal:false,vertical:true)
+            Spacer(minLength:0)
+            Label(L("拖到这里移除"),systemImage:"trash")
+                .foregroundColor(transfer.drag?.landing == .remove ? Palette.accent:Palette.secondaryText).padding(6)
+                .appBackground(Palette.accent.opacity(transfer.drag?.landing == .remove ? 0.11:0),in:Capsule())
+                .displayDrop(transfer,at:.remove,accepts:{token in
+                    if case .existing=MenuComponentDrag(token) {return components.count>1}
+                    return false
+                }) {commit($0,at:.remove)}
+        }.font(AppTypography.caption)
+    }
+
+    private var componentLibrary:some View {
+        let options=model.menuHardwareSensorOptions.map(\.reference)
+        return VStack(alignment:.leading,spacing:14) {
+            ToolSection(title:"常用读数",symbol:"waveform.path.ecg")
+            LazyVGrid(columns:[GridItem(.adaptive(minimum:154),spacing:9)],spacing:layout.compactDisplayLibrary ? 5:9) {
+                ForEach(MenuMetric.allCases) {metric in
+                    let kind=metric.historyKind
+                    libraryOption(.metric(metric),title:metric.title,symbol:kind.map(MonitorAppearance.symbol) ?? metric.symbol,
+                                  tint:kind.map(MonitorAppearance.color) ?? (metric.isToken ? Palette.plum:Palette.jade),
+                                  identifier:metric.rawValue)
+                }
+                ForEach(Self.gpuShortcuts,id:\.kind) {shortcut in
+                    if options.contains(shortcut.sensor) {
+                        let kind=shortcut.kind
+                        libraryOption(.sensor(shortcut.sensor),title:L(kind.title),symbol:MonitorAppearance.symbol(kind),
+                                      tint:MonitorAppearance.color(kind),identifier:kind.rawValue)
                     }
                 }
-                Divider().opacity(0.55)
-                HStack(spacing:10) {
-                    Text(L("显示样式")).font(AppTypography.body).foregroundColor(Palette.secondaryText)
-                    MenuSensorPicker(model:model,source:$source)
-                    ForEach(templateStyles) {style in template(style)}
-                }
-            }.subtlePanel(padding:18)
-        }
+            }
+        }.subtlePanel(padding:layout.compactDisplayLibrary ? 14:18)
+    }
+
+    private func libraryOption(_ option:MenuComponentSource,title:String,symbol:String,tint:Color,identifier:String)->some View {
+        let item=components.last{$0.source==option}
+        let style=option.metric.defaultTileStyle
+        let token=item.map{MenuComponentDrag.existing($0.id).token} ?? sourceDrag(option,style)
+        return DisplayOption(title:title,symbol:symbol,transfer:transfer,token:token,active:item != nil,
+                             compact:layout.compactDisplayLibrary,removesActive:true,add:{
+            if let item {model.removeMenuComponent(id:item.id)}
+            else {model.insertMenuComponent(source:option,style:style)}
+        }) {AppGlyph(symbol,tint:tint,size:17)}
+            .disabled(item == nil ? full:components.count<=1)
+            .accessibilityIdentifier("addMenu."+identifier)
+    }
+
+    private var appearanceSettings:some View {
+        AppDisclosureGroup(isExpanded:$showsAppearance,inset:16) {
+            VStack(spacing:14) {
+                MenuFontControls(model:model)
+                Divider().opacity(0.5)
+                MenuAppearanceControls(model:model)
+            }
+        } label:{
+            ToolSection(title:"字体与间距",symbol:"textformat")
+        }.subtlePanel(padding:0).accessibilityIdentifier("settingsMenuAppearance")
     }
 
     private func commit(_ token:String,at landing:DisplayLanding) {
@@ -124,41 +250,15 @@ struct MenuCompositionCanvas:View {
     }
 
     private func preview(_ plan:MenuPlacement?)->some View {
-        var regions=[CGRect]()
-        let image=MenuBarAppearanceRenderer.currentImage(model:model,appearance:appearance){regions=$0}
-        let items=components
-        return ScrollViewReader {proxy in
-            GeometryReader {geometry in
-                let gap=max(12,(geometry.size.width-image.size.width)/2)
-                ScrollView(.horizontal,showsIndicators:true) {
-                    HStack(spacing:0) {
-                        Color.clear.frame(width:gap,height:56)
-                            .displayDrop(transfer,at:.first){commit($0,at:.first)}
-                        Image(nsImage:image).fixedSize().frame(height:48)
-                            .opacity(transfer.drag==nil ? 1:0)
-                            .appOverlay {
-                                HStack(spacing:0) {
-                                    ForEach(Array(items.enumerated()),id:\.element.id) {index,item in
-                                        hit(item,index:index).frame(width:regions[index].width,height:48).id(item.id)
-                                    }
-                                }
-                            }
-                        Color.clear.frame(width:gap,height:56)
-                            .displayDrop(transfer){commit($0,at:.end)}
-                    }.frame(height:64)
-                    .appOverlay {
-                        if transfer.drag != nil {
-                            movingStrip(plan?.items ?? items,focus:plan?.focus)
-                                .allowsHitTesting(false).accessibilityHidden(true)
-                        }
-                    }
-                }
-            }.onAppear {priorIDs=items.map(\.id)}
-            .onChange(of:items.map(\.id)) {ids in
-                if let added=ids.first(where:{!priorIDs.contains($0)}) {proxy.scrollTo(added,anchor:.center)}
-                priorIDs=ids
+        // A proposed extra row must not move the drop targets under the pointer.
+        strip(components).appOverlay {
+            if transfer.drag != nil {
+                GeometryReader {bounds in
+                    strip(plan?.items ?? components,previewHeight:bounds.size.height,focus:plan?.focus)
+                        .frame(height:bounds.size.height)
+                }.allowsHitTesting(false).accessibilityHidden(true)
             }
-        }.padding(.horizontal,10).frame(height:64)
+        }.padding(.horizontal,10).padding(.vertical,8)
             .appBackground(Palette.inset,in:RoundedRectangle(cornerRadius:13,style:.continuous))
             .appOverlay {
                 RoundedRectangle(cornerRadius:13).strokeBorder(Palette.accent.opacity(transfer.drag==nil ? 0:0.38),
@@ -167,30 +267,54 @@ struct MenuCompositionCanvas:View {
             .accessibilityIdentifier("liveMenuPreview")
     }
 
-    // Clip one rendered strip into measured pieces, keeping the spacing,
-    // typography and all dividers identical to the final status item.
-    private func movingStrip(_ items:[MenuBarComponent],focus:String?)->some View {
+    // Break only at measured component boundaries, preserving the native bitmap at 1:1.
+    private func strip(_ items:[MenuBarComponent],previewHeight:CGFloat?=nil,focus:String?=nil)->some View {
         var regions=[CGRect]()
-        let strip=MenuBarAppearanceRenderer.currentImage(model:model,appearance:appearance,components:items){regions=$0}
-        return HStack(spacing:0) {
-            ForEach(Array(items.enumerated()),id:\.element.id) {index,item in
-                let area=regions[index]
-                let active=focus==item.id
-                Image(nsImage:strip).fixedSize().offset(x:-area.minX)
-                    .frame(width:area.width,height:38,alignment:.leading).clipped()
-                    .transaction {$0.animation=nil}
-                    .appBackground {
-                        RoundedRectangle(cornerRadius:9).fill(Palette.accent.opacity(active ? 0.11:0))
-                            .appOverlay {RoundedRectangle(cornerRadius:9).strokeBorder(active ? Palette.accent:.clear,lineWidth:1.5)}
-                            .padding(.leading,index==0 ? -7:0)
-                            .padding(.trailing,index==items.count-1 ? -7:0)
+        let image=MenuBarAppearanceRenderer.currentImage(model:model,appearance:appearance,components:items){regions=$0}
+        let limit=max(1,editorWidth-32-20-16)
+        var rows=[Range<Int>]()
+        var start=0
+        for index in regions.indices where index>start && regions[index].maxX-regions[start].minX>limit {
+            rows.append(start..<index)
+            start=index
+        }
+        if start<regions.count {rows.append(start..<regions.count)}
+        let interactive=previewHeight==nil
+        let rowHeight=min(48,(previewHeight ?? .infinity)/CGFloat(max(1,rows.count)))
+        return VStack(spacing:0) {
+            ForEach(rows,id:\.lowerBound) {row in
+                HStack(spacing:0) {
+                    if interactive {stripGap(row.lowerBound==0 ? .first:.item(items[row.lowerBound].id))}
+                    else {Spacer(minLength:8)}
+                    ForEach(row,id:\.self) {index in
+                        let item=items[index]
+                        let area=regions[index]
+                        let active=focus==item.id
+                        Image(nsImage:image).fixedSize().offset(x:-area.minX)
+                            .frame(width:area.width,height:min(rowHeight,38),alignment:.leading).clipped()
+                            .opacity(interactive && transfer.drag != nil ? 0:1)
+                            .appBackground {
+                                RoundedRectangle(cornerRadius:9).fill(Palette.accent.opacity(active ? 0.11:0))
+                                    .appOverlay {RoundedRectangle(cornerRadius:9).strokeBorder(active ? Palette.accent:.clear,lineWidth:1.5)}
+                                    .padding(.horizontal,-4)
+                            }
+                            .appOverlay {
+                                if interactive {hit(item,index:index).frame(width:area.width,height:48)}
+                            }
                     }
-                    .offset(y:active ? -3:0)
+                    if interactive {stripGap(row.upperBound==items.count ? .end:.item(items[row.upperBound].id))}
+                    else {Spacer(minLength:8)}
+                }.frame(height:rowHeight)
             }
-        }.fixedSize().displayMotion(transfer.drag)
+        }
     }
 
-    private func hit(_ component:MenuBarComponent,index:Int)->some View {
+    private func stripGap(_ landing:DisplayLanding)->some View {
+        Color.clear.frame(minWidth:8,maxWidth:.infinity,minHeight:48)
+            .displayDrop(transfer,at:landing){commit($0,at:landing)}
+    }
+
+    private func hit(_ component:MenuBarComponent,index:Int,card:Bool=false)->some View {
         Button {onEdit(component)} label:{
             RoundedRectangle(cornerRadius:8).fill(hovered==component.id ? Palette.accent.opacity(0.1):.clear)
                 .contentShape(Rectangle())
@@ -198,7 +322,7 @@ struct MenuCompositionCanvas:View {
             .displayDrag(transfer,token:MenuComponentDrag.existing(component.id).token,title:component.title(in:model),symbol:component.source.symbol,intent:.move) {onEdit(component)}
             .onHover {if $0 {hovered=component.id} else if hovered==component.id {hovered=nil}}
             .accessibilityLabel(component.title(in:model)+" · "+L(component.style.title)+" · "+L("编辑"))
-            .accessibilityIdentifier("menuComponent."+component.id)
+            .accessibilityIdentifier((card ? "menuCard.":"menuComponent.")+component.id)
             .help(component.title(in:model)+" · "+L("拖动排序，点按编辑；可重复添加同一指标。"))
             .contextMenu {
                 Button(L("编辑")){onEdit(component)}
@@ -223,17 +347,24 @@ struct MenuCompositionCanvas:View {
         let image=MenuBarAppearanceRenderer.image(tiles:[tile],ending:history.end,spacing:model.menuSpacing,
             graphWidth:model.menuGraphWidth,background:model.menuGraphBackground,appearance:appearance,
             warningsEnabled:model.menuCPUWarnings,typography:model.menuTypography)
-        let token=sourceDrag(style)
-        return Button {model.applyMenuDrop([token],before:nil)} label:{
-            Image(nsImage:image).fixedSize().frame(minWidth:28,minHeight:24).padding(6)
+        let token=sourceDrag(source,style)
+        let add:()->Void={
+            model.applyMenuDrop([token],before:nil)
+            showsTemplates=false
+        }
+        return Button(action:add) {
+            VStack(spacing:6) {
+                Image(nsImage:image).resizable().scaledToFit().frame(maxWidth:image.size.width,maxHeight:22).frame(height:24)
+                Text(L(style.title)).font(AppTypography.caption).lineLimit(1).minimumScaleFactor(0.8)
+            }.padding(8).frame(minWidth:0,maxWidth:.infinity)
                 .appBackground(Palette.inset,in:RoundedRectangle(cornerRadius:9))
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).disabled(full)
-            .displayDrag(transfer,token:token,title:source.title(in:model),symbol:source.symbol) {model.applyMenuDrop([token],before:nil)}
+            .displayDrag(transfer,token:token,title:source.title(in:model),symbol:source.symbol,click:add)
             .accessibilityLabel(source.title(in:model)+" · "+L(style.title)+" · "+L("添加组件"))
             .help(L(style.title)+" · "+L("拖到上方，或点按添加"))
     }
-    private func sourceDrag(_ style:MenuTileStyle)->String {
+    private func sourceDrag(_ source:MenuComponentSource,_ style:MenuTileStyle)->String {
         switch source {
         case .metric(let metric):return MenuComponentDrag.template(metric,style).token
         case .sensor(let sensor):return MenuComponentDrag.sensorTemplate(sensor,style).token

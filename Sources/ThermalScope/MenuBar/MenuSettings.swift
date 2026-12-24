@@ -6,7 +6,23 @@ enum MenuMetric:String,CaseIterable,Identifiable,Codable {
     case cpu,temperature,gpu,battery,fan,power,charging,discharging,network,download,upload,tokens,tokenQuota
     var id:String { rawValue }
     var title:String {switch self {case .power:return L(MetricKind.power.title);case .charging:return L(MetricKind.chargingPower.title);case .discharging:return L(MetricKind.dischargingPower.title);case .cpu:return L("CPU 使用率");case .temperature:return L("CPU 温度");case .gpu:return L("GPU 温度");case .battery:return L("电池电量");case .fan:return L("风扇转速");case .network:return L("上传 + 下载");case .download:return L(MetricKind.download.title);case .upload:return L(MetricKind.upload.title);case .tokens:return L("Token 用量");case .tokenQuota:return L("额度余量")}}
-    var symbol:String {switch self {case .power,.charging:return "bolt.fill";case .discharging:return "bolt";case .cpu:return "cpu";case .temperature:return "thermometer.medium";case .gpu:return "display";case .battery:return "battery.75percent";case .fan:return "fanblades";case .network:return "arrow.up.arrow.down";case .download:return MonitorAppearance.symbol(.download);case .upload:return MonitorAppearance.symbol(.upload);case .tokens:return ConsolePage.tokens.symbol;case .tokenQuota:return "chart.pie"}}
+    var symbol:String {
+        switch self {
+        case .power:return MonitorAppearance.symbol(.power)
+        case .charging:return MonitorAppearance.symbol(.chargingPower)
+        case .discharging:return MonitorAppearance.symbol(.dischargingPower)
+        case .cpu:return "cpu"
+        case .temperature:return "thermometer.medium"
+        case .gpu:return "display"
+        case .battery:return "battery.75percent"
+        case .fan:return "fanblades"
+        case .network:return "arrow.up.arrow.down"
+        case .download:return MonitorAppearance.symbol(.download)
+        case .upload:return MonitorAppearance.symbol(.upload)
+        case .tokens:return ConsolePage.tokens.symbol
+        case .tokenQuota:return "chart.pie"
+        }
+    }
     var shortTitle:String {switch self {case .power:return "W";case .charging:return L("充电");case .discharging:return L("放电");case .cpu:return "CPU";case .temperature:return L("温度");case .gpu:return "GPU";case .battery:return L("电池");case .fan:return L("风扇");case .network:return "↑↓";case .download:return "↓";case .upload:return "↑";case .tokens:return "Token";case .tokenQuota:return L("余量")}}
     @MainActor func value(_ readings:LiveReadings)->String {
         switch self {
@@ -30,7 +46,6 @@ struct DisplaySettingsPage:View {
     @ObservedObject private var navigation:DiagnosticNavigation
     @State private var editing:MenuBarComponent?
     @State private var source:MenuComponentSource = .metric(.cpu)
-    @State private var showsAppearance=false
 
     init(model:AppModel) {self.model=model;navigation=model.navigation}
 
@@ -71,23 +86,6 @@ struct DisplaySettingsPage:View {
         if model.menuStyle=="custom" {
             MenuCompositionCanvas(model:model,source:$source,onEdit:{editing=$0})
                 .accessibilityIdentifier("settingsMenuComponents")
-            VStack(alignment:.leading,spacing:18) {
-                Button {showsAppearance.toggle()} label:{
-                    HStack {
-                        Label(L("字体与间距"),systemImage:"textformat")
-                        Spacer()
-                        Image(systemName:showsAppearance ? "chevron.up":"chevron.down")
-                            .foregroundColor(Palette.secondaryText)
-                    }.contentShape(Rectangle()).font(AppTypography.body.weight(.medium))
-                }.buttonStyle(.plain)
-                if showsAppearance {
-                    HStack(alignment:.top,spacing:20) {
-                        MenuFontControls(model:model).frame(maxWidth:280)
-                        Divider().opacity(0.5)
-                        MenuAppearanceControls(model:model)
-                    }
-                }
-            }.subtlePanel(padding:18).accessibilityIdentifier("settingsMenuAppearance")
         } else {
             VStack(alignment:.leading,spacing:18) {
                 MenuLivePreview(readings:model.readings,items:model.menuItems,style:model.menuStyle)

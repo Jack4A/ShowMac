@@ -12,6 +12,7 @@ struct SensorTimestamp:View {
 }
 
 struct SensorInventoryPage:View {
+    @Environment(\.consoleLayout) private var layout
     let model:AppModel
     @ObservedObject var readings:LiveReadings
     @ObservedObject var history:SensorHistoryStore
@@ -28,7 +29,7 @@ struct SensorInventoryPage:View {
     private var filtered:[NamedSensor] {named.filter{(filter==nil || $0.reading.kind==filter) && $0.matches(query)}}
     private var common:[CommonSensorReading] {history.readings.filter{$0.value != nil || history.points(for:$0.id,minutes:range.minutes).firstReadingDate != nil}}
     var body:some View {
-        VStack(alignment:.leading,spacing:14) {
+        VStack(alignment:.leading,spacing:layout.sectionGap) {
             toolbar
             ScrollView(showsIndicators:false) {
                 VStack(alignment:.leading,spacing:20) {
@@ -59,7 +60,7 @@ struct SensorInventoryPage:View {
     var commonList:some View {
         let temperatures=common.filter{$0.kind == .temperature}
         let others=common.filter{$0.kind == .fan}+common.filter{$0.kind != .temperature && $0.kind != .fan}
-        return VStack(alignment:.leading,spacing:14) {
+        return VStack(alignment:.leading,spacing:layout.sectionGap) {
             if common.isEmpty {
                 empty("暂无可识别的常用读数","完整读数仍可在“全部传感器”查看。")
                 Button(L("查看完整读数")){showAll=true}.buttonStyle(AppChoiceButtonStyle())
@@ -74,7 +75,7 @@ struct SensorInventoryPage:View {
                 }
             }
             if !others.isEmpty {
-                let count=min(3,others.count)
+                let count=min(layout.width<760 ? 2:3,others.count)
                 LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:12),count:count),spacing:12) {
                     ForEach(others) {reading in
                         CommonSensorCell(model:model,reading:reading,points:history.points(for:reading.id,minutes:range.minutes),end:history.end,range:range,onTrend:{selected=reading})
@@ -111,9 +112,10 @@ struct SensorInventoryPage:View {
     private func section(_ component:SensorComponent,rows:[NamedSensor])->some View {
         VStack(alignment:.leading,spacing:6) {
             HStack(spacing:9) {
-                AppGlyph(component.symbol,size:30)
+                AppGlyph(component.symbol,tint:component.tint,size:23)
                 Text(L(component.title)).font(AppTypography.section)
-                Text(String(format:L("%d 项"),rows.count)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                Text(toolItemCount(rows.count)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                    .padding(.horizontal,7).padding(.vertical,2).appBackground(Palette.canvas,in:Capsule())
             }
             sensorRows(rows)
         }.padding(.horizontal,16).padding(.vertical,12).modifier(NeutralPanelSurface())
@@ -131,11 +133,7 @@ struct SensorInventoryPage:View {
         }
     }
     func empty(_ title:String,_ detail:String)->some View {
-        VStack(spacing:10) {
-            Image(systemName:AppSymbols.resolve("sensor")).font(.system(size:24)).foregroundColor(Palette.secondaryText)
-            Text(L(title)).font(AppTypography.section)
-            Text(L(detail)).font(.system(size:12)).foregroundColor(Palette.secondaryText)
-        }.frame(maxWidth:.infinity,minHeight:160)
+        EmptyPanelContent(symbol:"sensor",title:title,detail:detail).subtlePanel(padding:16)
     }
 }
 
@@ -173,7 +171,7 @@ private struct CommonSensorCell:View {
         let values=points.compactMap(\.value)
         VStack(alignment:.leading,spacing:9) {
             HStack(spacing:8) {
-                AppGlyph(reading.component.symbol,size:30)
+                AppGlyph(reading.component.symbol,tint:reading.component.tint,size:22)
                 Text(title).font(AppTypography.body).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.83)
                 Spacer(minLength:0)
                 SensorPin(model:model,sensor:.common(reading),name:title)
@@ -225,6 +223,8 @@ private struct SensorInventoryCell:View {
             }
             Spacer(minLength:4)
             Text(sensor.reading.key).font(.system(size:12,design:.monospaced)).foregroundColor(Palette.secondaryText)
+                .padding(.horizontal,6).padding(.vertical,3)
+                .appBackground(Palette.canvas,in:RoundedRectangle(cornerRadius:5,style:.continuous))
                 .frame(width:90,alignment:.leading)
             Text(L(sensor.reading.kind.title)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                 .lineLimit(1).minimumScaleFactor(0.8).frame(width:88,alignment:.leading)

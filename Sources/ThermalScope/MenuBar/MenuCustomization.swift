@@ -37,9 +37,9 @@ struct MenuIconOption:Identifiable {
         switch metric {
         case .power:return [.init(symbol:"bolt.fill",title:"实时功率"),.init(symbol:"bolt",title:"闪电")]
         case .charging:return [
-            .init(symbol:"bolt.fill",title:"充电功率"),
+            .init(symbol:metric.symbol,title:"电源插头"),
             .init(symbol:"bolt.batteryblock",title:"电池与闪电"),
-            .init(symbol:"powerplug",title:"电源插头")]
+            .init(symbol:"bolt.fill",title:"闪电")]
         case .discharging:return [
             .init(symbol:"bolt",title:"放电功率"),
             .init(symbol:"battery.25percent",title:"电池放电"),

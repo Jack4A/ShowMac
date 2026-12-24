@@ -39,12 +39,24 @@ enum MonitorAppearance {
         case .memory:return "memorychip"
         case .fan:return "fanblades"
         case .battery:return "battery.75percent"
-        case .chargingPower:return "bolt.fill"
+        case .chargingPower:return "powerplug"
         case .dischargingPower:return "bolt"
         case .gpuClock:return "speedometer"
         case .gpuMemory:return "memorychip"
         case .download:return "arrow.down.to.line"
         case .upload:return "arrow.up.to.line"
+        }
+    }
+}
+
+extension MetricKind {
+    /// The validation ceilings for GPU readings are much larger than
+    /// typical samples. Scale the plot using the sensor's physical units.
+    var gpuSensorKind:HardwareSensorKind? {
+        switch self {
+        case .gpuClock:return .frequency
+        case .gpuMemory:return .memory
+        default:return nil
         }
     }
 }
@@ -63,7 +75,7 @@ struct NeutralPanelSurface:ViewModifier {
     func body(content:Content)->some View {
         let shape=RoundedRectangle(cornerRadius:radius,style:.continuous)
         let strong=contrast == .increased
-        let edge=strong ? Palette.secondaryText:(hovered ? Palette.secondaryText.opacity(0.65):Palette.border.opacity(0.65))
+        let edge=strong ? Palette.secondaryText:(hovered ? Palette.accent.opacity(0.55):Palette.border.opacity(0.65))
         return content.background(shape.fill(Palette.surface))
             .appOverlay {
                 shape.strokeBorder(edge,lineWidth:strong || hovered ? 1:0.6)

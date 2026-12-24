@@ -38,6 +38,7 @@ struct DeviceTrace:View {
         let selected=inspected.flatMap{ElectricityPowerHistory.nearest(in:Dictionary(grouping:points.filter{$0.value != nil},by:\.segment),
                                                                         at:Date(timeIntervalSince1970:$0),pointTolerance:1)}
         let value=selected?.value ?? current
+        let accent=kind.map(MonitorAppearance.color) ?? Palette.graphite
         let tone=MetricWarningBands.current(value,points:points,at:selected?.date ?? end,kind:kind,enabled:warnings).readingColor()
         let displayRate=isRate ? (value>0 && value/factor<0.005 ? "<0.01":ElectricityFormat.number(value/factor,maximum:2)):""
         let label=isRate ? displayRate+" "+scale.unit:
@@ -47,20 +48,20 @@ struct DeviceTrace:View {
             HStack(spacing:6) {
                 if let action {
                     Button(action:action) {
-                        HStack(spacing:6) {ToolSection(title:title,symbol:symbol);OverviewChevron()}
+                        HStack(spacing:6) {ToolSection(title:title,symbol:symbol,tint:accent);OverviewChevron()}
                     }.buttonStyle(OverviewButtonStyle())
-                } else {ToolSection(title:title,symbol:symbol)}
+                } else {ToolSection(title:title,symbol:symbol,tint:accent)}
                 Spacer(minLength:2)
                 if let selected {Text(MetricPlotView.clock(selected.date)).font(AppTypography.number(10)).foregroundColor(Palette.secondaryText)}
                 Text(label).font(AppTypography.number(16,weight:.semibold)).foregroundColor(tone).lineLimit(1).minimumScaleFactor(0.76)
             }.frame(minHeight:22)
-            MetricPlotView(series:MetricPlotView.metricSeries(bands,normal:kind.map(MonitorAppearance.color) ?? Palette.graphite,filled:true,divisor:factor),
+            MetricPlotView(series:MetricPlotView.metricSeries(bands,normal:accent,filled:true,divisor:factor),
                            xRange:first...last,yRange:range,axes:true,xTicks:[first,(first+last)/2,last],
                            xLabel:MetricPlotView.timeLabel(span:seconds),
                            selection:selected.flatMap{p in p.value.map{.init(x:p.date.timeIntervalSince1970,y:$0/factor)}},
                            selectionColor:tone,onInspect:{inspected=$0})
                 .frame(height:height).accessibilityLabel(L(title)).accessibilityValue(label)
-        }.subtlePanel(padding:15).onDisappear{inspected=nil}
+        }.frame(minWidth:0,maxWidth:.infinity).subtlePanel(padding:16).onDisappear{inspected=nil}
     }
 }
 
