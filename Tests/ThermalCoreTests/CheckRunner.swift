@@ -182,6 +182,56 @@ func expectThrows(_ expression:@autoclosure () throws ->Any,file:StaticString=#f
                 expectNil(SystemTelemetry.watts(millivolts:12000,milliamps:Double.nan))
                 expectNil(SystemTelemetry.watts(millivolts:12000,milliamps:Double(UInt64.max)))
             }),
+            ("Hourly sensor aggregation keeps 30 days, mean/min/max and gaps",{
+                var h=HourlySensors()
+                let base=Date(timeIntervalSince1970:1750000000)
+                // Three samples in hour 0, one sample in hour 2 (hour 1 is empty).
+                h.record(value:50,at:base,id:"temperature:TC0Q")
+                h.record(value:60,at:base.addingTimeInterval(120),id:"temperature:TC0Q")
+                h.record(value:70,at:base.addingTimeInterval(240),id:"temperature:TC0Q")
+                h.record(value:90,at:base.addingTimeInterval(2*3600+60),id:"temperature:TC0Q")
+                // Query 6 hours. Expect hour buckets aligned to 3600s boundaries.
+                let points=h.points(for:"temperature:TC0Q",minutes:6*60)
+                expectTrue(points.contains{$0.value != nil})
+                // Mean of first bucket = 60 (Welford mean update).
+                let nonNil=points.compactMap{$0.value}
+                expectEqual(nonNil.count,2)
+                // Sanity: among points we have 60 and 90, and at least one nil (hour gap).
+                expectTrue(nonNil.contains{abs($0-60)<0.001})
+                expectTrue(nonNil.contains{abs($0-90)<0.001})
+                expectTrue(points.contains{$0.value==nil})
+            }),
+            ("Hourly sensor prunes buckets older than 30 days",{
+                var h=HourlySensors()
+                let now=Date()
+                let ancient=now.addingTimeInterval(-45*24*3600)
+                let recent=now.addingTimeInterval(-1*24*3600)
+                h.record(value:10,at:ancient,id:"temperature:TC0Q")
+                h.record(value:90,at:recent,id:"temperature:TC0Q")
+                expectTrue(h.extent(for:"temperature:TC0Q") != nil)
+                h.prune(now:now)
+                // Only the recent bucket survives.
+                if let ext=h.extent(for:"temperature:TC0Q") {
+                    let midpoint=Date(timeIntervalSince1970:(ext.first.timeIntervalSince1970+ext.last.timeIntervalSince1970)/2)
+                    expectTrue(abs(midpoint.timeIntervalSince(recent))<2*3600)
+                } else {
+                    failCheck("recent bucket was pruned incorrectly",file:#filePath,line:#line)
+                }
+            }),
+            ("Hourly sensor archive roundtrip preserves data",{
+                var h=HourlySensors()
+                let t=Date(timeIntervalSince1970:1750000000)
+                h.record(value:50,at:t,id:"power:PSTR")
+                h.record(value:60,at:t.addingTimeInterval(60),id:"power:PSTR")
+                h.record(value:75,at:t.addingTimeInterval(3600),id:"power:PSTR")
+                let archived=h.archive
+                let restored=try HourlySensors(archive:archived)
+                let pts=restored.points(for:"power:PSTR",minutes:120)
+                let values=pts.compactMap{$0.value}
+                expectTrue(values.count>=2)
+                expectTrue(values.contains{abs($0-55)<0.001})
+                expectTrue(values.contains{abs($0-75)<0.001})
+            }),
             ("Turbo changes create distinct chart segments",NativeControlTests().testTurboSegments),
             ("Per-process CPU units and PID reuse",NativeControlTests().testProcessCPUAccounting),
             ("Native process scanner reads live process counters",NativeControlTests().testNativeProcessSampler),

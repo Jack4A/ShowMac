@@ -19,6 +19,9 @@ enum MonitorAppearance {
         switch kind {
         case .temperature,.fan:return Palette.graphite
         case .power,.current,.voltage:return energy
+        case .frequency:return Palette.accent
+        case .illuminance:return energy
+        case .memory:return Palette.graphite
         }
     }
 

@@ -160,14 +160,15 @@ public enum IORegistrySensors {
     /// ("GPU RUN 832M b59 g10/b10 s460883 f0 h0 i1 85C" and
     ///  "DCVS 160-1100 t0/0/0/…") inside Adreno830Status. Parse the first
     /// current-clock (MHz) token and the DVFS upper bound (MHz).
-    private static func adrenoClocks(_ service: io_service_t) -> (current: Double?, dvfsMax: Double?) {
+    private static func adrenoTelemetry(_ service: io_service_t) -> (current: Double?, dvfsMax: Double?, memoryMB: Double?) {
         guard let value = IORegistryEntryCreateCFProperty(service, "Adreno830Status" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue(),
-              let data = value as? Data, !data.isEmpty else { return (nil, nil) }
+              let data = value as? Data, !data.isEmpty else { return (nil, nil, nil) }
         // Map non-printable bytes to NUL so each ASCII debug line is its own segment.
         let mapped = data.map { $0 >= 32 && $0 < 127 ? $0 : UInt8(0) }
         let text = String(decoding: mapped, as: UTF8.self)
         var current: Double?
         var ceiling: Double?
+        var memory: Double?
         for segment in text.split(separator: "\u{0}", omittingEmptySubsequences: true) {
             if current == nil, let range = segment.range(of: "GPU RUN ") {
                 let digits = segment[range.upperBound...].prefix(while: { $0.isNumber })
@@ -181,8 +182,24 @@ public enum IORegistrySensors {
                     if let mhz = Double(digits), mhz > 0 { ceiling = mhz }
                 }
             }
+            // GPU memory segment. Two known formats so far:
+            //   "MEM 493 of 11520 MiB"                                          (used of total)
+            //   "MEM pool 0 used 0 imp 3837 coh 2 vm 3217 fw10ms/7 sc2055..."    (vm-style)
+            // Prefer the explicit "vm <n>" form. Otherwise, if the segment is the
+            // "<used> of <total> MiB" form, use the first number (MiB in use).
+            if memory == nil && segment.hasPrefix("MEM ") {
+                if let range = segment.range(of: "vm ") {
+                    let digits = segment[range.upperBound...].prefix(while: { $0.isNumber })
+                    if let mb = Double(digits), mb >= 0 { memory = mb }
+                } else if segment.contains("MiB"), segment.contains(" of ") {
+                    // Drop the leading "MEM " token; the next number is the used MiB.
+                    let tail = segment.dropFirst(4)
+                    let digits = tail.prefix(while: { $0.isNumber })
+                    if let mb = Double(digits), mb >= 0 { memory = mb }
+                }
+            }
         }
-        return (current, ceiling)
+        return (current, ceiling, memory)
     }
 
     /// Returns clock-frequency sensors (MHz) for known IOService providers.
@@ -198,7 +215,13 @@ public enum IORegistrySensors {
                 ("cpu0-current-khz", "CC0Q", "CPU cluster 1 clock"),
                 ("cpu1-current-khz", "CC1Q", "CPU cluster 2 clock"),
                 ("cpu0-max-khz",     "CC0M", "CPU cluster 1 boost clock"),
-                ("cpu1-max-khz",     "CC1M", "CPU cluster 2 boost clock")
+                ("cpu1-max-khz",     "CC1M", "CPU cluster 2 boost clock"),
+                ("cpu0-target-khz",  "CC0T", "CPU cluster 1 target clock"),
+                ("cpu1-target-khz",  "CC1T", "CPU cluster 2 target clock"),
+                ("cpu0-demand-khz",  "CC0D", "CPU cluster 1 demand clock"),
+                ("cpu1-demand-khz",  "CC1D", "CPU cluster 2 demand clock"),
+                ("cpu0-ceiling-khz", "CC0C", "CPU cluster 1 ceiling clock"),
+                ("cpu1-ceiling-khz", "CC1C", "CPU cluster 2 ceiling clock")
             ]
             for (property, key, label) in probes {
                 guard let khz = number(service, property), khz > 0 else { continue }
@@ -208,15 +231,18 @@ public enum IORegistrySensors {
             }
         }
 
-        // GPU clocks via NativeAdrenoGpuPublished.Adreno830Status debug blob.
+        // GPU clocks and GPU memory via NativeAdrenoGpuPublished.Adreno830Status debug blob.
         if let service = firstService("NativeAdrenoGpuPublished") {
             defer { IOObjectRelease(service) }
-            let clocks = adrenoClocks(service)
-            if let mhz = clocks.current, let value = HardwareSensorKind.frequency.valid(mhz) {
+            let telemetry = adrenoTelemetry(service)
+            if let mhz = telemetry.current, let value = HardwareSensorKind.frequency.valid(mhz) {
                 out.append(HardwareSensorReading(key: "CG0Q", label: "GPU clock", kind: .frequency, value: value))
             }
-            if let mhz = clocks.dvfsMax, let value = HardwareSensorKind.frequency.valid(mhz) {
+            if let mhz = telemetry.dvfsMax, let value = HardwareSensorKind.frequency.valid(mhz) {
                 out.append(HardwareSensorReading(key: "CG0M", label: "GPU DVFS max clock", kind: .frequency, value: value))
+            }
+            if let mb = telemetry.memoryMB, let value = HardwareSensorKind.memory.valid(mb) {
+                out.append(HardwareSensorReading(key: "CG0V", label: "GPU mapped memory", kind: .memory, value: value))
             }
         }
         return out

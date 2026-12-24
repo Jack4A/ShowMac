@@ -250,6 +250,14 @@ func sensorValueText(_ value:Double?,kind:HardwareSensorKind)->String {
 func sensorNumber(_ value:Double?,kind:HardwareSensorKind)->String {
     guard let value else{return "—"}
     let format:String
-    switch kind {case .fan:format="%.0f";case .temperature:format="%.1f";case .power:format="%.2f";case .voltage,.current:format="%.3f"}
+    switch kind {
+    case .fan:format="%.0f"
+    case .temperature:format="%.1f"
+    case .power:format="%.2f"
+    case .voltage,.current:format="%.3f"
+    case .frequency:format="%.0f"           // MHz: 1234 rather than 1234.567
+    case .illuminance:format="%.0f"         // lux: integer precision is enough
+    case .memory:format="%.0f"              // MB: integers are enough
+    }
     return String(format:format,value)
 }
