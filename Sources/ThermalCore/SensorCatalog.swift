@@ -60,6 +60,9 @@ public enum SensorCatalog {
             SensorMeaning(component:component,title:title,explanation:explanation)
         }
         if reading.kind == .fan {return named(.fan,"风扇转速","风扇每分钟实际转动的次数，转速越高通常噪声也越大。")}
+        if reading.kind == .memory {
+            return named(.memory,"GPU 显存占用","GPU 驱动当前映射/占用的显存（MB）。不等同于系统 RAM 使用率。")
+        }
         if reading.kind == .illuminance {
             return named(.unknown,"环境光传感器","照度（lux）。由机身正面的环境光传感器实时测量。")
         }

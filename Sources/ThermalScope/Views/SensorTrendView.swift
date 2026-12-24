@@ -47,7 +47,15 @@ struct SensorTrendRangePicker:View {
 func sensorTrendScale(_ points:[MetricPoint],kind:HardwareSensorKind)->ClosedRange<Double> {
     let values=points.compactMap(\.value).filter(\.isFinite)
     let minimumSpan:Double
-    switch kind {case .fan:minimumSpan=200;case .temperature:minimumSpan=4;case .power:minimumSpan=2;case .voltage,.current:minimumSpan=0.2}
+    switch kind {
+    case .fan:minimumSpan=200
+    case .temperature:minimumSpan=4
+    case .power:minimumSpan=2
+    case .voltage,.current:minimumSpan=0.2
+    case .frequency:minimumSpan=200        // MHz swings are larger than 0.2-watt changes
+    case .illuminance:minimumSpan=50       // lux readings span several orders of magnitude
+    case .memory:minimumSpan=64            // MB
+    }
     guard let low=values.min(),let high=values.max() else{return 0...minimumSpan}
     let padding=max(minimumSpan,high-low)*0.15
     let center=(high+low)/2,half=max(minimumSpan/2,(high-low)/2+padding)
