@@ -33,12 +33,53 @@ struct OverviewTrends:View {
                     }
                 }
                 if showTemperature,let sensor {
-                    LiveTrend(title:sensor.title,kind:sensor,points:temperature,range:range,hoverOffset:$hoverOffset) {
-                        onOpen(sensor)
+                    // If a GPU temperature probe is also available, split the CPU
+                    // temperature card into two half-width columns inside the SAME
+                    // footprint. Home outline stays the same as the original
+                    // single-card layout; only the inside is a CPU / GPU pair.
+                    let gpu=readings.thermalMetrics.first{$0 == .gpuTemperature}
+                    let gpuPoints = gpu.map{history.points($0,minutes:2).filter{$0.value != nil}} ?? []
+                    if let gpu,!gpuPoints.isEmpty {
+                        LiveTemperatureSplit(cpu:sensor,cpuPoints:temperature,
+                                             gpu:gpu,gpuPoints:gpuPoints,
+                                             range:range,hoverOffset:$hoverOffset,
+                                             onOpen:onOpen)
+                    } else {
+                        LiveTrend(title:sensor.title,kind:sensor,points:temperature,range:range,hoverOffset:$hoverOffset) {
+                            onOpen(sensor)
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/// One card that holds two side-by-side temperature sparklines (CPU on the
+/// left, GPU on the right) inside the original single-card footprint. The
+/// outer border, padding, and height come from the parent `subtlePanel`, so
+/// layout outside this block is identical to the original CPU-only card.
+private struct LiveTemperatureSplit:View {
+    @Environment(\.consoleLayout) private var layout
+    let cpu:MetricKind
+    let cpuPoints:[MetricPoint]
+    let gpu:MetricKind
+    let gpuPoints:[MetricPoint]
+    let range:DateInterval
+    @Binding var hoverOffset:TimeInterval?
+    let onOpen:(MetricKind)->Void
+    var body:some View {
+        HStack(spacing:layout.width<920 ? 10:16) {
+            LiveTrend(title:cpu.title,kind:cpu,points:cpuPoints,range:range,
+                      hoverOffset:$hoverOffset,embedded:true) {
+                onOpen(cpu)
+            }
+            Divider()
+            LiveTrend(title:gpu.title,kind:gpu,points:gpuPoints,range:range,
+                      hoverOffset:$hoverOffset,embedded:true) {
+                onOpen(gpu)
+            }
+        }.subtlePanel(padding:layout.wide ? 18:(layout.short ? 11:14))
     }
 }
 
@@ -49,6 +90,7 @@ private struct LiveTrend:View {
     let points:[MetricPoint]
     let range:DateInterval
     @Binding var hoverOffset:TimeInterval?
+    var embedded:Bool = false
     let onOpen:()->Void
     @AppStorage("menuCPUWarnings") private var warningsEnabled=true
 
@@ -80,7 +122,8 @@ private struct LiveTrend:View {
             Button(action:onOpen) {
                 HStack(spacing:6) {
                     AppGlyph(kind.map(MonitorAppearance.symbol) ?? "bolt.fill",tint:tone,size:18)
-                    Text(L(title)).font(AppTypography.section).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(L(title)).font(embedded ? AppTypography.caption : AppTypography.section)
+                        .lineLimit(1).minimumScaleFactor(0.8)
                     OverviewChevron()
                     Spacer(minLength:2)
                     if let sample {
@@ -90,7 +133,8 @@ private struct LiveTrend:View {
                         Text(powerRange).font(AppTypography.number(14,weight:.semibold)).foregroundColor(tone)
                             .lineLimit(1).minimumScaleFactor(0.8)
                     } else if kind != nil,hoverOffset == nil,let average=temperatureAverage {
-                        Text(String(format:L("平均 %@"),average)).font(AppTypography.number(14,weight:.semibold))
+                        Text(String(format:L(embedded ? "%@" : "平均 %@"),average))
+                            .font(AppTypography.number(embedded ? 12 : 14,weight:.semibold))
                             .foregroundColor(tone).lineLimit(1).minimumScaleFactor(0.8)
                     } else if let value=sample?.value {
                         let level=warningsEnabled ? MetricWarningBands.level(value,kind:kind):.normal
@@ -109,7 +153,21 @@ private struct LiveTrend:View {
                        maxHeight:min(400,layout.size.height*0.39)).onDisappear{hoverOffset=nil}
                 .accessibilityElement(children:.ignore)
                 .accessibilityLabel(L(title)+" · "+L("最近 2 分钟"))
-        }.subtlePanel(padding:layout.wide ? 18:(layout.short ? 11:14))
+        }.modifier(LiveTrendSurface(embedded:embedded,padding:layout.wide ? 18:(layout.short ? 11:14)))
             .accessibilityIdentifier("overviewTrend."+(kind?.rawValue ?? "power"))
+    }
+}
+
+/// Wrapper that skips the outer card surface when embedded inside the
+/// CPU/GPU split card (which supplies its own border and padding).
+private struct LiveTrendSurface:ViewModifier {
+    let embedded:Bool
+    let padding:CGFloat
+    func body(content:Content)->some View {
+        if embedded {
+            content
+        } else {
+            content.subtlePanel(padding:padding)
+        }
     }
 }
