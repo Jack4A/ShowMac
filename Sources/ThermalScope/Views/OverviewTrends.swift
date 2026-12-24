@@ -33,8 +33,8 @@ struct OverviewTrends:View {
         if showPower || showTemperature || showGPU {
             HStack(spacing:layout.gap) {
                 if showPower {
-                    LiveTrend(title:"功率趋势",kind:nil,points:power,range:range,hoverOffset:$hoverOffset) {
-                        model.navigation.page = .electricity
+                    LiveTrend(title:"功率趋势",kind:.power,points:power,range:range,hoverOffset:$hoverOffset) {
+                        onOpen(.power)
                     }
                 }
                 if showTemperature,let sensor {
@@ -63,7 +63,13 @@ private struct LiveTrend:View {
     @AppStorage("menuCPUWarnings") private var warningsEnabled=true
 
     private var tone:Color {kind.map(MonitorAppearance.color) ?? MonitorAppearance.energy}
-    private var unit:String {kind == nil ? "W":"°C"}
+    private var unit:String {
+        guard let kind else { return "W" }
+        if kind.isPower { return "W" }
+        if kind == .gpuClock { return "MHz" }
+        if kind == .gpuMemory { return "MB" }
+        return "°C"
+    }
     // The summary above stays live. Reserve the chart header for the range or inspected sample.
     private var powerRange:String? {
         let values=points.compactMap(\.value)
@@ -96,10 +102,10 @@ private struct LiveTrend:View {
                     // Header only carries one right-aligned numeric. The chart
                     // x-axis already labels time; a hover-time label here would
                     // fight the reading for horizontal space on a 3-card row.
-                    if kind == nil,hoverOffset == nil,let powerRange {
+                    if (kind == nil || kind?.isPower == true),hoverOffset == nil,let powerRange {
                         Text(powerRange).font(AppTypography.number(14,weight:.semibold)).foregroundColor(tone)
                             .lineLimit(1).minimumScaleFactor(0.8)
-                    } else if kind != nil,hoverOffset == nil,let average=temperatureAverage {
+                    } else if kind != nil && kind?.isPower == false,hoverOffset == nil,let average=temperatureAverage {
                         // Drop the redundant 「平均」 prefix; the value alone reads
                         // identically to the systemwatts "18.7–38.7 W" formatted
                         // strip on the sibling card and avoids wrapping in
@@ -125,5 +131,9 @@ private struct LiveTrend:View {
                 .accessibilityLabel(L(title)+" · "+L("最近 2 分钟"))
         }.subtlePanel(padding:layout.wide ? 18:(layout.short ? 11:14))
             .accessibilityIdentifier("overviewTrend."+(kind?.rawValue ?? "power"))
+            // Power-range labels like "18.7–38.7 W" are wider than a
+            // temperature average, so give the power card a slightly larger
+            // share of the row instead of splitting into three equal columns.
+            .layoutPriority(kind == nil ? 1.3:1)
     }
 }

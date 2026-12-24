@@ -21,6 +21,10 @@ import ThermalCore
         case .dischargingPower:
             guard let telemetry,telemetry.charging != true,let w=telemetry.batteryWatts,w<0 else{return nil}
             return -w
+        case .gpuClock:
+            return snapshot?.additionalSensors?.first{$0.key=="CG0Q" && $0.kind == .frequency}?.value
+        case .gpuMemory:
+            return snapshot?.additionalSensors?.first{$0.key=="CG0V" && $0.kind == .memory}?.value
         case .cpuUsage:return snapshot?.cpuUsage.flatMap{$0<=100 ? $0:nil}
         case .download:return network?.download
         case .upload:return network?.upload

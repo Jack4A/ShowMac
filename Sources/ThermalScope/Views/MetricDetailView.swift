@@ -43,7 +43,7 @@ struct MetricDetailView:View {
     private var fans:[FanReading] {readings.snapshot?.fans.filter{$0.rpm != nil} ?? []}
     private var hasFacts:Bool {
         switch kind {
-        case .cpuUsage,.download,.upload,.power,.chargingPower,.dischargingPower:return false
+        case .cpuUsage,.download,.upload,.power,.chargingPower,.dischargingPower,.gpuClock,.gpuMemory:return false
         case .memory:return memoryText != nil || readings.snapshot?.memoryPressure != nil
         case .battery:return readings.snapshot?.acPower != nil || readings.snapshot?.temperature(.battery) != nil || readings.telemetry?.cycles != nil
         case .fan:return !fans.isEmpty
@@ -232,11 +232,24 @@ private struct MetricTrendChart<Directions:View>:View {
         // MetricHistoryStore, so long-range (1h / 24h / 7d / 30d) views use
         // those archived samples. Short ranges keep the high-resolution live
         // points from MetricHistoryStore.
-        if kind == .chargingPower || kind == .dischargingPower,timeRange.minutes > 30 {
+        if kind.isPower,timeRange.minutes > 30 {
             let interval = DateInterval(start:end.addingTimeInterval(-Double(timeRange.minutes)*60),end:end)
-            let source:ElectricitySource = (kind == .chargingPower) ? .charging : .battery
+            // Power metric long ranges reuse the persistent ElectricityPowerHistory
+            // envelopes (min+hourly). .power uses systemWatts; .chargingPower /
+            // .dischargingPower use the matching battery-side source.
+            let source:ElectricitySource = switch kind {
+            case .power:.system
+            case .chargingPower:.charging
+            case .dischargingPower:.battery
+            default:.system
+            }
             return electricity.powerHistory.records(source:source,in:interval)
         }
+        // GPU clock / GPU memory use the high-resolution in-memory buffer for
+        // short ranges. Their 30-day series additionally lives in HourlySensors
+        // (key "frequency:CG0Q" / "memory:CG0V") but SensorHistoryStore is not
+        // plumbed into every MetricDetail; keep these on the default buffer
+        // here so navigation stays lightweight and identical across cards.
         return history.points(kind,minutes:timeRange.minutes)
     }
     var values:[Double] {full.compactMap(\.value)}

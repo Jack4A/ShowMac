@@ -42,11 +42,18 @@ struct MetricsDashboard:View {
         HStack(spacing:layout.gap) {
             if hasPower {
                 HStack(spacing:12) {
-                    ElectricityOverviewCard(store:electricity,watts:watts,today:today,now:now,onOpen:{model.navigation.page = .electricity})
+                    ElectricityOverviewCard(store:electricity,watts:watts,today:today,now:now,
+                                        onOpen:{model.navigation.page = .electricity},
+                                        onOpenMetric:onOpen)
                 }.padding(.horizontal,layout.wide ? 20:14)
                     .frame(maxWidth:.infinity,minHeight:layout.short ? 98:116)
                     .modifier(NeutralPanelSurface())
+                    .layoutPriority(1.25)
             }
+            // Thermal card carries shorter numeric labels, so it takes a
+            // slightly smaller share of the row than the electricity card
+            // which has to fit device watts + today's kWh + live charge or
+            // discharge.
             ThermalOverview(model:model,readings:readings,onOpen:onOpen)
         }
     }
@@ -205,14 +212,14 @@ struct ThermalOverview:View {
                     if !visible.isEmpty {Divider().frame(height:48).opacity(0.5)}
                     AuxReading(title:"GPU 时钟",symbol:"speedometer",value:mhz,valueFormat:"%.0f",
                                unit:"MHz",color:Palette.accent) {
-                        model.navigation.page = .sensors
+                        onOpen(.gpuClock)
                     }
                 }
                 if let mb=gpuMemory {
                     if !visible.isEmpty || gpuClock != nil {Divider().frame(height:48).opacity(0.5)}
                     AuxReading(title:"GPU 显存",symbol:"memorychip",value:mb,valueFormat:"%.0f",
                                unit:"MB",color:Palette.graphite) {
-                        model.navigation.page = .sensors
+                        onOpen(.gpuMemory)
                     }
                 }
             }.padding(.horizontal,layout.wide ? 20:14)

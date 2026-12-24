@@ -76,9 +76,11 @@ private struct MonitorFocus:View {
                              caption:readings.snapshot?.memoryPressure?.title ?? "最近 2 分钟",level:memoryLevel,
                              points:history.points(.memory,minutes:2),end:history.end,action:{onOpen(.memory)})
                     .help(L("内存压力")+" · "+L("最近 2 分钟"))
+                    .layoutPriority(1.25)
             } else {
                 ResourceTile(kind:.memory,value:"—",unit:"",reading:nil,caption:readings.telemetry == nil ? "采样中":"暂无读数",
                              level:.unknown,points:[],end:history.end,action:{onOpen(.memory)})
+                    .layoutPriority(1.25)
             }
         }
     }

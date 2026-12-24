@@ -8,6 +8,11 @@ struct ElectricityOverviewCard:View {
     let today:ElectricityTotals
     let now:Date
     let onOpen:()->Void
+    // Optional: when provided, every column opens its corresponding
+    // MetricDetail page (systemwatts / chargingPower / dischargingPower),
+    // matching how CPU / temperature / memory tiles behave on the home page.
+    // Falls back to the legacy `onOpen` (Electricity page) otherwise.
+    var onOpenMetric:((MetricKind)->Void)? = nil
     var body:some View {
         if let watts {
             let average=today.averageWatts.map{L("今日平均")+" "+ElectricityFormat.number($0,maximum:1)+" W"}
@@ -61,9 +66,20 @@ struct ElectricityOverviewCard:View {
     }
 
     private func reading(title:String,symbol:String,value:String,unit:String,caption:String?,live:Bool,preferredSource:ElectricitySource? = nil)->some View {
+        // Which MetricKind corresponds to this column? Map .system (设备总功耗)
+        // to systemWatts and the charging/discharging columns to their
+        // dedicated metric kinds. .dcInput falls back to Electricity page.
+        let source=preferredSource ?? store.source
+        let metric:MetricKind?
+        switch source {
+        case .system:metric = .power
+        case .charging:metric = .chargingPower
+        case .battery:metric = .dischargingPower
+        case .dcInput:metric = nil
+        }
         return Button(action: {
-            if let source = preferredSource { store.selectSource(source) }
-            onOpen()
+            if let preferredSource { store.selectSource(preferredSource) }
+            if let onOpenMetric,let metric {onOpenMetric(metric)} else {onOpen()}
         }) {
             VStack(alignment:.leading,spacing:5) {
                 HStack {
