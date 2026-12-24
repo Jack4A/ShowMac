@@ -61,16 +61,24 @@ public enum SensorCatalog {
         }
         if reading.kind == .fan {return named(.fan,"风扇转速","风扇每分钟实际转动的次数，转速越高通常噪声也越大。")}
         if reading.kind == .memory {
-            return named(.memory,"GPU 显存占用","GPU 驱动当前映射/占用的显存（MB）。不等同于系统 RAM 使用率。")
+            // Virtual keys (CG0V, etc.) already carry the precise label set by
+            // IORegistrySensors.readFrequency(); surface it so menu bar sensor
+            // picker rows show "GPU mapped memory" rather than a generic name.
+            let title = reading.label.isEmpty ? "GPU 显存占用" : reading.label
+            return named(.memory,title,"GPU 驱动当前映射/占用的显存（MB）。不等同于系统 RAM 使用率。")
         }
         if reading.kind == .illuminance {
-            return named(.unknown,"环境光传感器","照度（lux）。由机身正面的环境光传感器实时测量。")
+            let title = reading.label.isEmpty ? "环境光传感器" : reading.label
+            return named(.unknown,title,"照度（lux）。由机身正面的环境光传感器实时测量。")
         }
         if reading.kind == .frequency {
             // Virtual keys emitted by IORegistrySensors.readFrequency().
-            let cpu = key.hasPrefix("CC")
-            return named(cpu ? .cpu : .gpu,
-                         cpu ? "处理器时钟频率" : "图形处理器时钟频率",
+            // Each key carries a specific label (e.g. "CPU cluster 1 boost clock").
+            // Use that label rather than one generic title for all clock rows.
+            let isGpu = key.hasPrefix("CG")
+            let fallbackTitle = isGpu ? "GPU 时钟频率" : "CPU 时钟频率"
+            let title = reading.label.isEmpty ? fallbackTitle : reading.label
+            return named(isGpu ? .gpu : .cpu, title,
                          "当前时钟频率（MHz）。在 DVFS 调节下会随负载变化，不是最大值或额定频率。")
         }
         if reading.kind == .temperature {
