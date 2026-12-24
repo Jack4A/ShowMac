@@ -2,13 +2,26 @@ import SwiftUI
 import ThermalCore
 
 enum MetricKind:String,Identifiable,CaseIterable,Codable {
-    case cpuTemperature,gpuTemperature,storageTemperature,cpuUsage,memory,fan,power,battery,download,upload
+    case cpuTemperature,gpuTemperature,storageTemperature,cpuUsage,memory,fan,power,chargingPower,battery,download,upload
     var id:String {rawValue}
-    var title:String {switch self {case .cpuTemperature:return "CPU 温度";case .gpuTemperature:return "GPU 温度";case .storageTemperature:return "存储温度";case .cpuUsage:return "CPU 使用率";case .power:return "实时功率";case .memory:return "内存";case .fan:return "风扇转速";case .battery:return "电池";case .download:return "下载速度";case .upload:return "上传速度"}}
+    var title:String {switch self {
+    case .cpuTemperature:return "CPU 温度"
+    case .gpuTemperature:return "GPU 温度"
+    case .storageTemperature:return "存储温度"
+    case .cpuUsage:return "CPU 使用率"
+    case .power:return "实时功率"
+    case .chargingPower:return "充电功率"
+    case .memory:return "内存"
+    case .fan:return "风扇转速"
+    case .battery:return "电池"
+    case .download:return "下载速度"
+    case .upload:return "上传速度"
+    }}
     var sensor:SensorCategory? {switch self {case .cpuTemperature:return .cpu;case .gpuTemperature:return .gpu;case .storageTemperature:return .storage;default:return nil}}
     var isNetwork:Bool {self == .download || self == .upload}
-    var unit:String {self == .power ? " W":isNetwork ? " B/s":(self == .fan ? " RPM":(sensor != nil ? "°C":"%"))}
-    var fixedUpper:Double {isNetwork || self == .power ? 1:(self == .fan ? 6000:(sensor != nil ? 130:100))}
+    var isPower:Bool {self == .power || self == .chargingPower}
+    var unit:String {isPower ? " W":isNetwork ? " B/s":(self == .fan ? " RPM":(sensor != nil ? "°C":"%"))}
+    var fixedUpper:Double {isNetwork || isPower ? 1:(self == .fan ? 6000:(sensor != nil ? 130:100))}
 }
 @MainActor final class MetricHistoryStore:ObservableObject {
     @Published private(set) var revision=0
@@ -31,6 +44,11 @@ enum MetricKind:String,Identifiable,CaseIterable,Codable {
         if let telemetry {
             append(.memory,value:telemetry.memoryPercent.flatMap{$0<=100 ? $0:nil},date:telemetry.date)
             append(.battery,value:telemetry.batteryPercent.flatMap{$0<=100 ? $0:nil},date:telemetry.date)
+            // Only accept a positive reading while the firmware says the battery
+            // is charging. A negative reading is discharging and must not flow
+            // into the charging chart (it would be inverted by the chart axis).
+            let charging = telemetry.charging == true ? telemetry.batteryWatts.flatMap {$0>0 ? $0:nil} : nil
+            append(.chargingPower,value:charging,date:telemetry.date)
         }
         if publish {resumeVisualUpdates()}
     }
