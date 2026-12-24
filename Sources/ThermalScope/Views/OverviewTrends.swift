@@ -4,7 +4,6 @@ import ThermalCore
 /// Charts share a time window and pointer. A third plot only fits in a wide pane.
 struct OverviewTrends:View {
     @Environment(\.consoleLayout) private var layout
-    let model:AppModel
     let expanded:Bool
     let onOpen:(MetricKind)->Void
     @ObservedObject private var readings:LiveReadings
@@ -13,25 +12,22 @@ struct OverviewTrends:View {
     @State private var hoverOffset:TimeInterval?
 
     init(model:AppModel,expanded:Bool,onOpen:@escaping (MetricKind)->Void) {
-        self.model=model;self.expanded=expanded;self.onOpen=onOpen
+        self.expanded=expanded;self.onOpen=onOpen
         readings=model.readings;history=model.metricHistory;electricity=model.electricity
     }
 
     var body:some View {
         let range=DateInterval(start:history.end.addingTimeInterval(-120),end:history.end)
-        let source=electricity.overviewPowerSource
-        let power=electricity.powerHistory.recentRecords(source:source,in:range)
-        let showPower=electricity.watts[source] != nil && !power.isEmpty
+        let power=electricity.overviewPowerTrend(in:range)
         let sensors=expanded ? []:readings.thermalMetrics.filter{$0.sensor != nil}
         let temperature=sensors.first.map{history.points($0,minutes:2).filter{$0.value != nil}} ?? []
         let showGPU=layout.wide && sensors.first == .cpuTemperature && sensors.contains(.gpuTemperature)
         let gpu=showGPU ? history.points(.gpuTemperature,minutes:2).filter{$0.value != nil}:[]
-        if showPower || !temperature.isEmpty || !gpu.isEmpty {
+        if !power.isEmpty || !temperature.isEmpty || !gpu.isEmpty {
             HStack(spacing:layout.gap) {
-                if showPower {
-                    LiveTrend(title:"功率趋势",kind:source.overviewMetric,points:power,range:range,hoverOffset:$hoverOffset) {
-                        if let metric=source.overviewMetric {onOpen(metric)}
-                        else {model.navigation.page = .electricity}
+                if !power.isEmpty {
+                    LiveTrend(title:"总功耗趋势",kind:.power,points:power,range:range,hoverOffset:$hoverOffset) {
+                        onOpen(.power)
                     }
                 }
                 if let sensor=sensors.first,!temperature.isEmpty {
@@ -52,18 +48,18 @@ struct OverviewTrends:View {
 private struct LiveTrend:View {
     @Environment(\.consoleLayout) private var layout
     let title:String
-    let kind:MetricKind?
+    let kind:MetricKind
     let points:[MetricPoint]
     let range:DateInterval
     @Binding var hoverOffset:TimeInterval?
     let onOpen:()->Void
     @AppStorage("menuCPUWarnings") private var warningsEnabled=true
 
-    private var tone:Color {kind.map(MonitorAppearance.color) ?? MonitorAppearance.energy}
+    private var tone:Color {MonitorAppearance.color(kind)}
     private var summary:String? {
         let values=points.compactMap(\.value)
         guard !values.isEmpty else{return nil}
-        if kind?.sensor != nil {
+        if kind.sensor != nil {
             let average=ElectricityFormat.number(values.reduce(0,+)/Double(values.count),maximum:1)+" °C"
             return String(format:L("平均 %@"),average)
         }
@@ -84,14 +80,14 @@ private struct LiveTrend:View {
         Button(action:onOpen) {
             VStack(spacing:6) {
                 HStack(spacing:6) {
-                    AppGlyph(kind.map(MonitorAppearance.symbol) ?? ElectricitySource.dcInput.powerSymbol,tint:tone,size:18)
+                    AppGlyph(MonitorAppearance.symbol(kind),tint:tone,size:18)
                     Text(L(title)).font(AppTypography.section)
                     OverviewChevron()
                     Spacer(minLength:2)
                     if let sample,let value=sample.value {
                         Text(MetricPlotView.clock(sample.date)).font(AppTypography.number(11)).foregroundColor(Palette.secondaryText)
                         let level=warningsEnabled ? MetricWarningBands.level(value,kind:kind):.normal
-                        Text(ElectricityFormat.number(value,maximum:1)+(kind?.sensor == nil ? " W":" °C"))
+                        Text(ElectricityFormat.number(value,maximum:1)+(kind.sensor == nil ? " W":" °C"))
                             .font(AppTypography.number(14,weight:.semibold)).foregroundColor(level.readingColor(normal:tone))
                     } else if let summary {
                         Text(summary).font(AppTypography.number(14,weight:.semibold)).foregroundColor(tone)
@@ -112,6 +108,6 @@ private struct LiveTrend:View {
                 .contentShape(RoundedRectangle(cornerRadius:14))
         }.buttonStyle(OverviewButtonStyle(panel:true))
             .help(L(title)+" · "+L("最近 2 分钟"))
-            .accessibilityIdentifier("overviewTrend."+(kind?.rawValue ?? "power"))
+            .accessibilityIdentifier("overviewTrend."+kind.rawValue)
     }
 }

@@ -600,20 +600,24 @@ import WidgetUI
         func electricitySummary()->ElectricityOverviewCard {
             let store=model.electricity
             let today=store.history.totals(source:store.source,in:ElectricityPeriod.day.interval(containing:end))
-            return ElectricityOverviewCard(store:store,watts:store.watts[store.overviewPowerSource],today:today,now:end,onOpen:{})
+            return ElectricityOverviewCard(store:store,today:today,now:end,onOpen:{})
         }
         // With power unavailable the compact temperature chart fills the row until expanded.
         var count=0
         model.electricity.selectSource(.dcInput)
+        guard occupied(electricitySummary()),occupied(trends(expanded:true)) else {
+            throw ScopeError.message("Selecting an unavailable input hid the system power reading or trend")
+        }
+        model.electricity.recordPower(nil,source:.system,at:end.addingTimeInterval(1))
         guard !occupied(electricitySummary()),occupied(trends()),!occupied(trends(expanded:true)) else {
-            throw ScopeError.message("Unavailable input power used the system source or duplicated the temperature trend")
+            throw ScopeError.message("Missing system power left a card or duplicated the temperature trend")
         }
         for theme in ["light","dark"] {
             model.theme=theme
             _=try render(ConsoleShell(model:model),name:theme+"-metrics-temperature-only",size:ConsoleShell.minimumWindowSize);count+=1
         }
         // A first reading is meaningful before a pair of samples can establish energy usage.
-        model.electricity.recordPower(0,source:.dcInput,at:end)
+        model.electricity.recordPower(0,source:.system,at:end.addingTimeInterval(2))
         guard occupied(electricitySummary()) else{throw ScopeError.message("Initial zero watts was hidden")}
         model.electricity.selectSource(.system)
         model.tokens.setPreview([])

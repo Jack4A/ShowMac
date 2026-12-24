@@ -41,13 +41,12 @@ struct MetricsDashboard:View {
 
     var body:some View {
         let now=Date()
-        let watts=electricity.watts[electricity.overviewPowerSource]
         let today=electricity.history.totals(source:electricity.source,in:ElectricityPeriod.day.interval(containing:now))
-        let hasPower=watts != nil || today.observedSeconds>0
+        let hasPower=electricity.overviewWatts != nil || today.observedSeconds>0
         HStack(spacing:layout.gap) {
             if hasPower {
                 HStack(spacing:12) {
-                    ElectricityOverviewCard(store:electricity,watts:watts,today:today,now:now,
+                    ElectricityOverviewCard(store:electricity,today:today,now:now,
                                         onOpen:{model.navigation.page = .electricity},
                                         onOpenMetric:onOpen)
                 }.padding(.horizontal,layout.wide ? 20:14)

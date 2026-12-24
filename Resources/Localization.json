@@ -7234,8 +7234,8 @@
   "今日平均": {
     "en": "Today’s avg."
   },
-  "功率趋势": {
-    "en": "Power trend"
+  "总功耗趋势": {
+    "en": "System power trend"
   },
   "估算电费": {
     "en": "Estimated cost"

@@ -117,6 +117,7 @@ struct ConsoleShell:View {
         if model.tab==1 {return navigation.preferencesSection.title}
         if navigation.page == .care {return care.screen.title}
         if navigation.metric?.isNetwork==true {return "网速"}
+        if navigation.metric == .power {return ElectricitySource.system.title}
         return navigation.metric?.title ?? navigation.page.title
     }
     private var pageHeader:some View {

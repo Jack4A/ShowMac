@@ -2,14 +2,13 @@ import SwiftUI
 import ThermalCore
 
 extension ElectricityHistoryStore {
-    /// Charging and discharging are intermittent. Keep the selected energy
-    /// report intact while the live plot and its reading switch together.
-    var overviewPowerSource:ElectricitySource {
-        let selected=source
-        if (selected == .charging || selected == .battery),watts[selected] == nil,watts[.system] != nil {
-            return .system
-        }
-        return selected
+    // The report picker filters energy statistics. Live monitoring always
+    // measures the whole device, even when the battery is charging.
+    var overviewWatts:Double? {watts[.system]}
+
+    func overviewPowerTrend(in range:DateInterval)->[MetricPoint] {
+        guard overviewWatts != nil else{return []}
+        return powerHistory.recentRecords(source:.system,in:range)
     }
 }
 
@@ -38,7 +37,7 @@ extension ElectricitySource {
 struct ElectricityOverviewCard:View {
     @Environment(\.consoleLayout) private var layout
     let store:ElectricityHistoryStore
-    let watts:Double?
+    private var watts:Double? {store.overviewWatts}
     let today:ElectricityTotals
     let now:Date
     let onOpen:()->Void
@@ -46,7 +45,7 @@ struct ElectricityOverviewCard:View {
 
     /// Use the caption for battery flow so plugging in never changes column widths.
     private var batteryFlow:(ElectricitySource,MetricKind,Double)? {
-        for source in [ElectricitySource.charging,.battery] where source != store.overviewPowerSource {
+        for source in [ElectricitySource.charging,.battery] {
             if let watts=store.watts[source],let metric=source.overviewMetric {return (source,metric,watts)}
         }
         return nil
@@ -54,12 +53,12 @@ struct ElectricityOverviewCard:View {
 
     var body:some View {
         if let watts {
-            let source=store.overviewPowerSource
-            let liveTotals=source == store.source ? today:store.history.totals(source:source,in:ElectricityPeriod.day.interval(containing:now))
+            let source=ElectricitySource.system
+            let liveTotals=store.source == .system ? today:store.history.totals(source:.system,in:ElectricityPeriod.day.interval(containing:now))
             let average=liveTotals.averageWatts.map{L("今日平均")+" "+ElectricityFormat.number($0,maximum:1)+" W"}
             let flow=batteryFlow
             VStack(alignment:.leading,spacing:5) {
-                Button {open(source.overviewMetric)} label:{
+                Button {open(.power)} label:{
                     VStack(alignment:.leading,spacing:5) {
                         heading(source.title,symbol:source.powerSymbol)
                         MetricValue(value:ElectricityFormat.number(watts,maximum:1),unit:"W",size:30,
@@ -106,8 +105,8 @@ struct ElectricityOverviewCard:View {
         }
     }
 
-    private func open(_ metric:MetricKind?) {
-        if let metric,let onOpenMetric {onOpenMetric(metric)} else {onOpen()}
+    private func open(_ metric:MetricKind) {
+        if let onOpenMetric {onOpenMetric(metric)} else {onOpen()}
     }
 
     private func heading(_ title:String,symbol:String)->some View {
