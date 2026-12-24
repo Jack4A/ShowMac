@@ -10,6 +10,48 @@ final class SensorInventoryTests {
         }
         return ts_decode(&value)
     }
+    func testSensorArchiveUsesPerSampleMaxima() throws {
+        let t=Date(timeIntervalSince1970:1_800_000_000)
+        var history=HourlySensors()
+        for (offset,a,b) in [(0,60,40),(5,50,80),(7200,40,55)] {
+            let snapshot=Snapshot(date:t.addingTimeInterval(Double(offset)),cpuUsage:nil,sensors:[
+                .init(key:"TC0Q",label:"A",celsius:Double(a)),.init(key:"TC1Q",label:"B",celsius:Double(b))],
+                fans:[.init(id:0,rpm:0,minimum:0,maximum:5000,manual:false,controllable:true)],
+                speedLimit:nil,schedulerLimit:nil,availableCPUs:nil,totalCPUs:8,thermalState:0,
+                thermalWarning:nil,turbo:.unsupported,acPower:true,lowPower:false,smcAvailable:true,
+                additionalSensors:[.init(key:"PSTR",label:"PSTR",kind:.power,value:0)])
+            history.record(snapshot)
+        }
+        let archive=try HourlySensors(archive:history.archive)
+        let end=t.addingTimeInterval(7300)
+        let cpu=archive.points(for:"common:temperature:cpu",minutes:1440,ending:end).filter{$0.value != nil}
+        expectEqual(cpu.compactMap{ $0.value },[70,55])
+        expectNotEqual(cpu.first?.segment,cpu.last?.segment)
+        expectEqual(archive.points(for:"fan:F0Ac",minutes:1440,ending:end).compactMap{ $0.value },[0,0])
+        expectEqual(archive.points(for:"power:PSTR",minutes:1440,ending:end).compactMap{ $0.value },[0,0])
+        expectEqual(archive.points(for:"temperature:TC0Q",minutes:1440,ending:end).compactMap{ $0.value },[55,40])
+        expectTrue(archive.points(for:"temperature:TC0Q",minutes:60,ending:end).allSatisfy{
+            $0.date>=end.addingTimeInterval(-3600) && $0.date<=end
+        })
+    }
+
+    func testIndependentPowerFallbacks() {
+        var power=BatteryPowerFallback()
+        power.systemWatts=23;power.inputWatts=27;power.inputVolts=9;power.inputAmps=3
+        var reads=0
+        var rows=[HardwareSensorReading(key:"PSTR",label:"System",kind:.power,value:0),
+                  HardwareSensorReading(key:"VD0R",label:"Voltage",kind:.voltage,value:nil)]
+        AppleSmartBatteryPower.fillMissingRails(&rows) {reads+=1;return power}
+        expectEqual(rows.count,4)
+        expectEqual(rows.map{$0.value},[0,9,27,3])
+        AppleSmartBatteryPower.fillMissingRails(&rows) {reads+=1;return power}
+        expectEqual(reads,1)
+        rows[0]=HardwareSensorReading(key:"PSTR",label:"System",kind:.power,value:nil)
+        AppleSmartBatteryPower.fillMissingRails(&rows) {power}
+        expectEqual(rows.count,4)
+        expectEqual(rows.first?.value,23)
+    }
+
     func testPlatformPowerAndHistory() throws {
         var sampler=PlatformSampler()
         var power:[String:Any]=["TelemetryValid":true,"PackVoltageUV":4_000_000,

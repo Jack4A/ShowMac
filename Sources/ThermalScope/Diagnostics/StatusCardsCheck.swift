@@ -75,7 +75,7 @@ import ThermalCore
             let speed=NetworkSpeed(download:6_200_000,upload:384_000)
             var widths=Set<CGFloat>(),pairedWidths=Set<CGFloat>()
             for (seconds,rate) in [(0.0,speed),(5,nil),(10,NetworkSpeed(download:0,upload:1_500_000_000))] {
-                let reading=sample(seconds)
+                let reading=sample(seconds-15)
                 model.readings.update(reading,network:rate,publish:false)
                 model.metricHistory.record(reading,telemetry:nil,network:rate,publish:false)
                 let down=MenuBarAppearanceRenderer.tile(component:.template(metric:.download,style:.iconValue),model:model)

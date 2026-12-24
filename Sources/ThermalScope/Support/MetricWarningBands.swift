@@ -26,9 +26,10 @@ enum MetricWarningBands {
         if kind == .cpuUsage {return CPULoadBands.samples(points)}
         return points.map {CPULoadSample(point:$0,level:$0.date.timeIntervalSince1970.isFinite ? level($0.value,kind:kind):.unknown)}
     }
-    static func runs(_ points:[MetricPoint],kind:MetricKind?,enabled:Bool=true,budget:Int=140)->[CPULoadRun] {
+    static func runs(_ points:[MetricPoint],kind:MetricKind?,enabled:Bool=true,budget:Int=140,hourly:Bool=false)->[CPULoadRun] {
         guard enabled,supports(kind) else{return [CPULoadRun(id:0,level:.normal,points:MetricPlot.decimated(points,budget:budget))]}
-        return CPULoadBands.runs(samples:samples(points,kind:kind),budget:budget)
+        let gap=hourly && kind != .cpuUsage ? HourlySensors.bucketSeconds:15
+        return CPULoadBands.runs(samples:samples(points,kind:kind),budget:budget,maximumGap:gap)
     }
     static func current(_ value:Double?,points:[MetricPoint],at date:Date,kind:MetricKind?,enabled:Bool=true)->CPULoadLevel {
         guard enabled else{return .normal}

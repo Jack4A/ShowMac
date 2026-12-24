@@ -15,7 +15,10 @@ import ThermalCore
     private(set) var average:Double?
     private(set) var latest:Double?
     private(set) var isPreview=false
-    init() {
+    private let history:SensorHistoryStore?
+    var allowsHourly:Bool {history != nil && !isPreview}
+    init(history:SensorHistoryStore?=nil) {
+        self.history=history
         if let seeded=TemperatureTimelinePreview.samples() {samples=seeded;isPreview=true;rebuild()}
     }
     func append(_ sample:Snapshot,mode:String?,publish:Bool=true) {
@@ -28,8 +31,21 @@ import ThermalCore
     }
     func resumeVisualUpdates(){rebuild()}
     private func rebuild() {
-        end=samples.last?.snapshot.date ?? Date();start=end.addingTimeInterval(-Double(range.minutes*60))
-        let full=SensorTimeline.records(samples,sensor:sensor,start:start)
+        end=samples.last?.snapshot.date ?? history?.end ?? Date();start=end.addingTimeInterval(-Double(range.minutes*60))
+        let full:[ModeRecord]
+        if range.isHourly,let history,!isPreview {
+            let id:String
+            switch sensor {
+            case .cpu:id="cpu"
+            case .gpu:id="gpu"
+            case .storage:id="storage"
+            case .battery:id="battery"
+            case .other:id="other"
+            }
+            full=SensorTimeline.hourlyRecords(history.points(for:id,minutes:range.minutes))
+        } else {
+            full=SensorTimeline.records(samples,sensor:sensor,start:start)
+        }
         average=full.isEmpty ? nil:full.map(\.temperature).reduce(0,+)/Double(full.count)
         latest=full.last?.temperature;modes=Array(Set(full.map(\.mode))).sorted()
         lastBuild=end;fullPoints=full;points=SensorTimeline.decimated(full)

@@ -11,6 +11,7 @@ import ThermalCore
     private(set) var powerHistory=ElectricityPowerHistory()
     private(set) var watts:[ElectricitySource:Double]=[:]
     private(set) var sampledAt:Date?
+    private var flow=BatteryPowerFlow()
     private var manualSource:ElectricitySource?
     private let defaults:UserDefaults
     private let destination:URL?
@@ -68,24 +69,9 @@ import ThermalCore
         recordPower(sample.systemWatts,source:.system,at:sample.date,publish:false)
         let input=sample.additionalSensors?.first{$0.key=="PDTR" && $0.kind == .power}?.value
         recordPower(input,source:.dcInput,at:sample.date,publish:false)
-        if let telemetry,abs(sample.date.timeIntervalSince(telemetry.date))<=35,let value=telemetry.batteryWatts {
-            // Charging telemetry: positive watts while plugged in, negative on battery.
-            // Keep charging and discharging as separate ElectricitySource buckets so
-            // the user can see the charging power as its own timeline.
-            if telemetry.charging == true,value>0 {
-                recordPower(value,source:.charging,at:telemetry.date,publish:false)
-                recordPower(nil,source:.battery,at:sample.date,publish:false)
-            } else if sample.acPower==false,telemetry.charging != true,value<=0 {
-                recordPower(-value,source:.battery,at:telemetry.date,publish:false)
-                recordPower(nil,source:.charging,at:sample.date,publish:false)
-            } else {
-                recordPower(nil,source:.charging,at:sample.date,publish:false)
-                recordPower(nil,source:.battery,at:sample.date,publish:false)
-            }
-        } else {
-            recordPower(nil,source:.charging,at:sample.date,publish:false)
-            recordPower(nil,source:.battery,at:sample.date,publish:false)
-        }
+        flow.update(sample,telemetry:telemetry)
+        recordPower(flow.charging,source:.charging,at:flow.date,publish:false)
+        recordPower(flow.discharging,source:.battery,at:flow.date,publish:false)
         let uptime=ProcessInfo.processInfo.systemUptime
         if publish,uptime-lastPublishedUptime>=10 {resumeVisualUpdates()}
         if uptime-lastSaveUptime>=60 {flush()}

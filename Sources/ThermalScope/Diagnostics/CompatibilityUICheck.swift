@@ -177,7 +177,6 @@ import WidgetUI
                 let telemetry=try JSONDecoder().decode(SystemTelemetry.self,from:JSONSerialization.data(withJSONObject:["date":sample.date.timeIntervalSinceReferenceDate,"memoryUsed":15.6*1_073_741_824.0,"memoryTotal":32*1_073_741_824.0,"compressedMemory":1_280_000_000.0,"swapUsed":536_870_912.0,"batteryPercent":65.0]))
                 model.readings.update(telemetry,publish:false)
                 model.metricHistory.record(sample,telemetry:telemetry,network:network,publish:false)
-                model.sensorHistory.record(sample,menuSensors:[],publish:false)
                 model.diagnostics.receive(sample,telemetry:telemetry,processes:model.processes,power:model.optimization)
                 model.timeline.append(sample,mode:index<12 ? "系统自动":"均衡",publish:false)
             }
@@ -555,7 +554,6 @@ import WidgetUI
                                 lowPower:false,smcAvailable:true,additionalSensors:sample.additionalSensors)
             model.readings.update(update,publish:false)
             model.metricHistory.record(update,telemetry:nil,publish:false)
-            model.sensorHistory.record(update,menuSensors:[],publish:false)
             for theme in ["light","dark"] {
                 model.theme=theme
                 model.navigation.page = .thermal

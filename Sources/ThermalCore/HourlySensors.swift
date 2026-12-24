@@ -10,7 +10,7 @@ import Foundation
 ///
 /// Live precision is never affected — short-range charts still use the live
 /// per-second samples.
-public struct HourlySensors {
+public struct HourlySensors: Sendable {
     public static let retentionSeconds: TimeInterval = 30 * 24 * 3600
     public static let bucketSeconds: TimeInterval = 3600
 
@@ -39,7 +39,8 @@ public struct HourlySensors {
         for (key, buckets) in archive.series {
             var byHour: [Int64: Bucket] = [:]
             for b in buckets {
-                guard b.mean.isFinite, b.min.isFinite, b.max.isFinite,
+                guard (-3_000_000...3_000_000).contains(b.hour),
+                      b.mean.isFinite, b.min.isFinite, b.max.isFinite,
                       b.min <= b.max, b.count > 0, b.count <= 36000 else { continue }
                 byHour[b.hour] = b
             }
@@ -55,7 +56,7 @@ public struct HourlySensors {
 
     // MARK: Recording
 
-    private static func hour(_ date: Date) -> Int64 {
+    public static func hour(_ date: Date) -> Int64 {
         Int64((date.timeIntervalSince1970 / bucketSeconds).rounded(.down))
     }
 
@@ -64,78 +65,89 @@ public struct HourlySensors {
               date.timeIntervalSince1970.isFinite,
               abs(date.timeIntervalSince1970) < 10_000_000_000 else { return }
         let h = Self.hour(date)
-        var byHour = series[id] ?? [:]
-        if var b = byHour[h] {
+        if var b = series[id]?[h] {
             // Online mean update (Welford-lite, numerically stable enough for us).
             let newCount = b.count + 1
             b.mean = b.mean + (value - b.mean) / Double(newCount)
             b.min = Swift.min(b.min, value)
             b.max = Swift.max(b.max, value)
             b.count = newCount
-            byHour[h] = b
+            series[id, default: [:]][h] = b
         } else {
-            byHour[h] = Bucket(hour: h, mean: value, min: value, max: value, count: 1)
+            series[id, default: [:]][h] = Bucket(hour: h, mean: value, min: value, max: value, count: 1)
         }
-        series[id] = byHour
     }
 
-    /// Convenience: record every temperature and additionalSensor of a Snapshot
-    /// using the SensorInventory identifier format (kind:key) so lookups are uniform.
+    public static func commonID(_ id: String) -> String {
+        // Fans and power already have physical kind:key identifiers.
+        id.contains(":") ? id : "common:temperature:" + id
+    }
+
+    public func archive(forHour hour: Int64) -> Archive {
+        Archive(series: series.compactMapValues { $0[hour].map { [$0] } })
+    }
+
+    /// The checkpoint contains complete buckets, not deltas. A crash after
+    /// writing the full file but before removing the checkpoint is harmless.
+    public mutating func restoreCheckpoint(_ checkpoint: HourlySensors) {
+        for (id, hours) in checkpoint.series {
+            for (hour, bucket) in hours where bucket.count > (series[id]?[hour]?.count ?? 0) {
+                series[id, default: [:]][hour] = bucket
+            }
+        }
+    }
+
     public mutating func record(_ snapshot: Snapshot) {
-        let date = snapshot.date
-        for t in snapshot.sensors {
-            let id = HardwareSensorKind.temperature.rawValue + ":" + t.key
-            record(value: t.celsius, at: date, id: id)
+        let readings = SensorInventory.readings(snapshot)
+        record(readings, common: SensorCatalog.common(readings, platform: .current), at: snapshot.date)
+    }
+
+    public mutating func record(_ readings: [HardwareSensorReading], common: [CommonSensorReading], at date: Date) {
+        for row in readings {
+            record(value: row.value, at: date, id: row.id)
         }
-        for a in snapshot.additionalSensors ?? [] {
-            record(value: a.value, at: date, id: a.id)
+        // Compute the hottest probe per sample, before averaging over the hour.
+        for row in common where row.kind == .temperature {
+            record(value: row.value, at: date, id: Self.commonID(row.id))
         }
+        let battery = readings.lazy.filter { $0.kind == .temperature && $0.key.hasPrefix("TB") }
+        record(value: battery.compactMap(\.value).max(), at: date, id: Self.commonID("battery"))
+        let fans = readings.lazy.filter { $0.kind == .fan }
+        record(value: fans.compactMap(\.value).max(), at: date, id: "common:fan")
     }
 
     // MARK: Maintenance
 
     public mutating func prune(now: Date = Date()) {
-        let cutoff = Int64(((now.timeIntervalSince1970 - Self.retentionSeconds) / Self.bucketSeconds).rounded(.down))
-        for (key, byHour) in series {
-            let kept = byHour.filter { $0.key >= cutoff }
-            if kept.count == byHour.count { continue }
-            series[key] = kept
+        let cutoff = Self.hour(now.addingTimeInterval(-Self.retentionSeconds))
+        let latest = Self.hour(now)
+        for id in series.keys {
+            guard let hours = series[id]?.keys else { continue }
+            for hour in hours where hour < cutoff || hour > latest {
+                series[id]?[hour] = nil
+            }
+            if series[id]?.isEmpty == true { series[id] = nil }
         }
-        // Drop empty keys entirely so the archive does not grow unbounded.
-        series = series.filter { !$0.value.isEmpty }
     }
 
     // MARK: Querying
 
-    /// One point per UTC hour in `(start, end]`. Hours with no sample yield
-    /// value=nil so the chart breaks the line — gaps are never drawn as 0.
+    /// Include both partial UTC hours intersecting the chart window. A gap
+    /// creates a new segment and never substitutes a zero reading.
     public func points(for id: String, minutes: Int, ending: Date? = nil) -> [MetricPoint] {
-        guard let end = ending ?? series[id]?.keys.max().map({ Date(timeIntervalSince1970: Double($0 + 1) * Self.bucketSeconds) }) else { return [] }
-        let minutes = max(1, minutes)
-        let start = end.addingTimeInterval(-Double(minutes) * 60)
-        var cursor = start
+        guard let byHour = series[id],
+              let end = ending ?? byHour.keys.max().map({ Date(timeIntervalSince1970: Double($0 + 1) * Self.bucketSeconds) }),
+              abs(end.timeIntervalSince1970) < 10_000_000_000 else { return [] }
+        let seconds = min(Self.retentionSeconds, Double(max(1, minutes)) * 60)
+        let start = end.addingTimeInterval(-seconds)
         var result: [MetricPoint] = []
-        // Advance to the start of the next full hour so buckets align with chart ticks.
-        let firstHour = Self.hour(cursor)
-        let lastHour = Self.hour(end)
-        let byHour = series[id] ?? [:]
         var segment = 0
-        var previousValue: Double? = nil
-        var h = firstHour
-        while h <= lastHour {
-            let date = Date(timeIntervalSince1970: Double(h) * Self.bucketSeconds)
-            if let b = byHour[h] {
-                if previousValue == nil { segment += 1 }
-                result.append(MetricPoint(date: date, value: b.mean, segment: segment))
-                previousValue = b.mean
-            } else {
-                segment += 1
-                result.append(MetricPoint(date: date, value: nil, segment: segment))
-                previousValue = nil
-            }
-            h += 1
+        for hour in Self.hour(start)...Self.hour(end) {
+            let date = max(start, Date(timeIntervalSince1970: Double(hour) * Self.bucketSeconds))
+            let value = byHour[hour]?.mean
+            if value == nil { segment += 1 }
+            result.append(MetricPoint(date: date, value: value, segment: segment))
         }
-        _ = cursor
         return result
     }
 

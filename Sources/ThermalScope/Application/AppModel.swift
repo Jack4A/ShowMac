@@ -37,8 +37,8 @@ struct TimelineEvent: Identifiable {
     let fanControl=FanControlReadings()
     var snapshot:Snapshot? {readings.snapshot}
     var telemetry:SystemTelemetry? {readings.telemetry}
-    let timeline=TemperatureTimelineStore()
-    let metricHistory=MetricHistoryStore()
+    let timeline:TemperatureTimelineStore
+    let metricHistory:MetricHistoryStore
     let sensorHistory=SensorHistoryStore()
     let electricity=ElectricityHistoryStore()
     let tokens=TokenUsageStore()
@@ -234,6 +234,12 @@ struct TimelineEvent: Identifiable {
     private var observers:[NSObjectProtocol]=[]
 
     init() {
+        metricHistory=MetricHistoryStore(sensorHistory:sensorHistory)
+        timeline=TemperatureTimelineStore(history:sensorHistory)
+        sensorHistory.onRestore={ [weak self] in
+            self?.metricHistory.resumeVisualUpdates()
+            self?.timeline.resumeVisualUpdates()
+        }
         tokens.onChange={ [weak self] in
             guard let self else{return}
             self.updateMenu()
@@ -288,11 +294,13 @@ struct TimelineEvent: Identifiable {
         let source=DispatchSource.makeTimerSource(queue:queue)
         let sampler=self.sampler,networkSampler=self.networkSampler
         source.schedule(deadline:.now(),repeating:interval,leeway:.milliseconds(200))
+        var previousAC:Bool?
         var telemetryTick=0
         source.setEventHandler { [weak self] in
             let sample=sampler.sample()
             let network=networkSampler.sample()
-            let telemetry=telemetryTick % 5 == 0 ? SystemTelemetry.read():nil
+            let telemetry=telemetryTick % 5 == 0 || sample.acPower != previousAC ? SystemTelemetry.read():nil
+            previousAC=sample.acPower
             telemetryTick+=1
             DispatchQueue.main.async {
                 if let telemetry {self?.receiveTelemetry(telemetry)}
@@ -318,8 +326,7 @@ struct TimelineEvent: Identifiable {
         let stateChanged=previous==nil || previous?.turbo != sample.turbo || previous?.fans.map(\.manual) != sample.fans.map(\.manual) || previous?.smcAvailable != sample.smcAvailable
         if stateChanged {objectWillChange.send()}
         readings.update(sample,network:network,publish:visualUpdatesEnabled)
-        metricHistory.record(sample,telemetry:telemetry,network:network,publish:visualUpdatesEnabled)
-        sensorHistory.record(sample,menuSensors:retainedSensorReferences,publish:visualUpdatesEnabled)
+        metricHistory.record(sample,telemetry:telemetry,network:network,menuSensors:retainedSensorReferences,publish:visualUpdatesEnabled)
         if !isFanControlPreview {electricity.record(sample,telemetry:telemetry,publish:visualUpdatesEnabled)}
         widgetPublisher.record(sample,mode:coolingStatus,language:AppLocalization.shared.resolvedLanguage,history:metricHistory,readings:readings,model:self)
         optimization.record(sample,telemetry:telemetry)
@@ -554,5 +561,5 @@ struct TimelineEvent: Identifiable {
         do { try Export.csv(history).write(to:url,atomically:true,encoding:.utf8); report(String(format:L("已导出 %d 条采样。"),history.count),error:false) }
         catch { report(error.localizedDescription,error:true) }
     }
-    func shutdown() { device.setActive(false);care.cancel();space.cancel();clamshell.shutdown();fanSuspending=true;fanRestorePending=false;fanStopWork?.cancel();fanAutomationWork?.cancel();electricity.shutdown();tokens.shutdown();updates.shutdown();widgetPublisher.shutdown();controller.shutdown(); processes.shutdown();optimization.shutdown();timer?.cancel() }
+    func shutdown() { device.setActive(false);care.cancel();space.cancel();clamshell.shutdown();fanSuspending=true;fanRestorePending=false;fanStopWork?.cancel();fanAutomationWork?.cancel();electricity.shutdown();sensorHistory.shutdown();tokens.shutdown();updates.shutdown();widgetPublisher.shutdown();controller.shutdown(); processes.shutdown();optimization.shutdown();timer?.cancel() }
 }

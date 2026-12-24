@@ -90,6 +90,8 @@ func expectThrows(_ expression:@autoclosure () throws ->Any,file:StaticString=#f
             ("Sensor names respect platform, case and measurement kind",SensorCatalogTests().testPlatformAndCaseSensitiveNames),
             ("Common readings preserve sources, missing values and real zero power",SensorCatalogTests().testCommonReadingsUseRecognizedSources),
             ("Temperature control uses known platform-specific CPU and GPU probes",SensorCatalogTests().testTemperatureSourcesMatchKnownPlatformProbes),
+            ("Hourly archive stores per-sample maxima, fan zeroes and gaps",SensorInventoryTests().testSensorArchiveUsesPerSampleMaxima),
+            ("Smart battery fills each missing rail without replacing SMC zero",SensorInventoryTests().testIndependentPowerFallbacks),
             ("Platform power validates signed battery current, contracts and history",SensorInventoryTests().testPlatformPowerAndHistory),
             ("Display counters and accessory sensors ignore inactive sessions",SensorInventoryTests().testPlatformDisplayAndAccessories),
             ("Adreno clock range and memory use explicit driver fields",SensorInventoryTests().testAdrenoClockRangeAndMemory),

@@ -308,6 +308,30 @@ public struct BatteryPowerFallback {
 }
 
 public enum AppleSmartBatteryPower {
+    // Each rail may disappear independently. Keep a valid SMC zero and replace
+    // unreadable placeholders in place so lookups still see just one reading.
+    static func fillMissingRails(_ readings: inout [HardwareSensorReading]) {
+        fillMissingRails(&readings, fallback: read)
+    }
+
+    package static func fillMissingRails(_ readings: inout [HardwareSensorReading],
+                                         fallback: () -> BatteryPowerFallback?) {
+        let rails: [(String, HardwareSensorKind, KeyPath<BatteryPowerFallback, Double?>)] = [
+            ("PSTR", .power, \.systemWatts), ("PDTR", .power, \.inputWatts),
+            ("VD0R", .voltage, \.inputVolts), ("ID0R", .current, \.inputAmps)
+        ]
+        var power: BatteryPowerFallback?
+        for (key, kind, field) in rails {
+            let index = readings.firstIndex { $0.key == key && $0.kind == kind }
+            if let index, let value = readings[index].value, kind != .power || value >= 0 { continue }
+            if power == nil { power = fallback() }
+            guard let power else { return }
+            guard let value = kind.valid(power[keyPath: field]) else { continue }
+            let reading = HardwareSensorReading(key: key, label: key, kind: kind, value: value)
+            if let index { readings[index] = reading } else { readings.append(reading) }
+        }
+    }
+
     private static func signedNumber(_ value: Any?) -> Double? {
         guard let number = value as? NSNumber else { return nil }
         let cf = number as CFNumber

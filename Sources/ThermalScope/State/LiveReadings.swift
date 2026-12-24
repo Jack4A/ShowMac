@@ -1,26 +1,54 @@
 import SwiftUI
 import ThermalCore
 
+/// Reject cached telemetry across a power-source switch. A plugged-in
+/// battery may still supply net current when the adapter cannot meet demand.
+struct BatteryPowerFlow {
+    private var previousAC:Bool?
+    private var changedAt:Date?
+    private(set) var charging:Double?
+    private(set) var discharging:Double?
+    private(set) var date:Date = .distantPast
+
+    mutating func update(_ sample:Snapshot,telemetry:SystemTelemetry?) {
+        if let ac=sample.acPower {
+            if let previousAC,previousAC != ac {changedAt=sample.date}
+            previousAC=ac
+        }
+        charging=nil
+        discharging=nil
+        date=sample.date
+        guard let telemetry,abs(sample.date.timeIntervalSince(telemetry.date))<=35,
+              telemetry.date >= (changedAt ?? .distantPast),
+              let watts=telemetry.batteryWatts,watts.isFinite,abs(watts)<=10000 else{return}
+        date=telemetry.date
+        if telemetry.charging == true, sample.acPower != false, watts>0 {
+            charging=watts
+        } else if telemetry.charging != true, watts<0 || (watts==0 && sample.acPower==false) {
+            discharging=abs(watts)
+        }
+    }
+}
+
 @MainActor final class LiveReadings:ObservableObject {
+    private var flow=BatteryPowerFlow()
     private(set) var snapshot:Snapshot?
     private(set) var telemetry:SystemTelemetry?
     private(set) var network:NetworkSpeed?
     func update(_ value:Snapshot,network:NetworkSpeed?=nil,publish:Bool) {
         if publish {objectWillChange.send()};snapshot=value;self.network=network
+        flow.update(value,telemetry:telemetry)
     }
     func update(_ value:SystemTelemetry,publish:Bool) {
         if publish {objectWillChange.send()};telemetry=value
+        if let snapshot {flow.update(snapshot,telemetry:value)}
     }
     func value(_ kind:MetricKind)->Double? {
         if let sensor=kind.sensor {return snapshot?.temperature(sensor)}
         switch kind {
         case .power:return snapshot?.systemWatts
-        case .chargingPower:
-            guard let telemetry,telemetry.charging == true,let w=telemetry.batteryWatts,w>0 else{return nil}
-            return w
-        case .dischargingPower:
-            guard let telemetry,telemetry.charging != true,let w=telemetry.batteryWatts,w<0 else{return nil}
-            return -w
+        case .chargingPower:return flow.charging
+        case .dischargingPower:return flow.discharging
         case .gpuClock:
             return snapshot?.additionalSensors?.first{$0.key=="CG0Q" && $0.kind == .frequency}?.value
         case .gpuMemory:

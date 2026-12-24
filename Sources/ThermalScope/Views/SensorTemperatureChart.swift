@@ -87,7 +87,7 @@ struct SensorTemperatureChart:View {
     private var focus:Date? {
         guard let inspected else{return nil}
         // One timestamp across all readings, including gaps in individual probes.
-        return traces.compactMap{MetricPlot.nearest($0.points,to:inspected,maximumDistance:7.5)}
+        return traces.compactMap{MetricPlot.nearest($0.points,to:inspected,maximumDistance:range.inspectionDistance(7.5))}
             .min{abs($0.date.timeIntervalSince(inspected))<abs($1.date.timeIntervalSince(inspected))}?.date
     }
 
@@ -101,6 +101,7 @@ struct SensorTemperatureChart:View {
                 Text("°C").font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                 Spacer(minLength:4)
                 if let date {
+                    if range.isHourly {Text(date,style:.date).font(AppTypography.caption)}
                     Text(MetricPlotView.clock(date))
                         .font(AppTypography.number(12)).foregroundColor(Palette.primaryText)
                 }
@@ -120,7 +121,7 @@ struct SensorTemperatureChart:View {
                                xRange:lower...upper,yRange:scale,
                                rules:date.map{[.init(id:"focus",x:$0.timeIntervalSince1970,color:Palette.violet)]} ?? [],
                                axes:true,xTicks:[lower,(lower+upper)/2,upper],
-                               xLabel:{MetricPlotView.clock(Date(timeIntervalSince1970:$0))},
+                               xLabel:MetricPlotView.timeLabel(span:upper-lower),
                                onInspect:{inspected=$0.map(Date.init(timeIntervalSince1970:))})
                     .frame(height:(traces.count>3 ? 224:194)+layout.extra*0.54)
                     .accessibilityLabel(L("温度趋势"))

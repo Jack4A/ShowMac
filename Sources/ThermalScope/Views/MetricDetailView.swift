@@ -17,7 +17,9 @@ struct MetricDetailView:View {
     }
     var body:some View {
         VStack(alignment:.leading,spacing:layout.short ? 10:14) {
-            let hasHistory=current == nil && history.points(kind,minutes:30).firstReadingDate != nil
+            let hasHistory=kind.sensor != nil && current == nil &&
+                (history.points(kind,minutes:30).firstReadingDate != nil ||
+                 history.points(kind,minutes:TrendRange.month.minutes).firstReadingDate != nil)
             if kind.sensor != nil,current == nil,!hasHistory {
                 SensorUnavailableNotice().subtlePanel()
             } else {
@@ -233,12 +235,7 @@ private struct MetricTrendChart<Directions:View>:View {
     var end:Date {frozenEnd ?? history.end}
     var full:[MetricPoint] {
         if let frozen {return frozen}
-        // .chargingPower history lives in the persistent ElectricityPowerHistory
-        // (hourly envelopes + recent 30-minute live buffer) rather than the
-        // MetricHistoryStore, so long-range (1h / 24h / 7d / 30d) views use
-        // those archived samples. Short ranges keep the high-resolution live
-        // points from MetricHistoryStore.
-        if kind.isPower,timeRange.minutes > 30 {
+        if kind.isPower,timeRange.isHourly {
             let interval = DateInterval(start:end.addingTimeInterval(-Double(timeRange.minutes)*60),end:end)
             // Power metric long ranges reuse the persistent ElectricityPowerHistory
             // envelopes (min+hourly). .power uses systemWatts; .chargingPower /
@@ -249,13 +246,8 @@ private struct MetricTrendChart<Directions:View>:View {
             case .dischargingPower:.battery
             default:.system
             }
-            return electricity.powerHistory.records(source:source,in:interval)
+            return electricity.powerRecords(in:interval,source:source)
         }
-        // GPU clock / GPU memory use the high-resolution in-memory buffer for
-        // short ranges. Their 30-day series additionally lives in HourlySensors
-        // (key "frequency:CG0Q" / "memory:CG0V") but SensorHistoryStore is not
-        // plumbed into every MetricDetail; keep these on the default buffer
-        // here so navigation stays lightweight and identical across cards.
         return history.points(kind,minutes:timeRange.minutes)
     }
     var values:[Double] {full.compactMap(\.value)}
@@ -281,7 +273,7 @@ private struct MetricTrendChart<Directions:View>:View {
                     HStack {
                         ToolSection(title:"趋势图",symbol:MonitorAppearance.symbol(kind),tint:MonitorAppearance.color(kind))
                         Spacer()
-                        SensorTrendRangePicker(range:$timeRange)
+                        SensorTrendRangePicker(range:$timeRange,allowsHourly:kind.allowsHourly)
                     }
                     if let value=reading.value {
                         Text(formatted(value)).font(AppTypography.number(28,weight:.semibold)).frame(minHeight:96)
@@ -293,7 +285,10 @@ private struct MetricTrendChart<Directions:View>:View {
                 if reading.value == nil && !kind.isNetwork {MissingCurrentReading()}
                 populatedChart
             }
-        }.onChange(of:timeRange){_ in resume()}.onChange(of:kind){_ in resume()}.onDisappear{resume()}
+        }.onChange(of:timeRange){_ in resume()}.onChange(of:kind){kind in
+            if !kind.allowsHourly && timeRange.isHourly {timeRange = .automatic}
+            resume()
+        }.onDisappear{resume()}
     }
     private var emptyTitle:String {
         switch kind {
@@ -316,10 +311,13 @@ private struct MetricTrendChart<Directions:View>:View {
             HStack(alignment:.firstTextBaseline,spacing:8) {
                 ToolSection(title:kind.isNetwork ? kind.title:"趋势图",symbol:MonitorAppearance.symbol(kind),tint:MonitorAppearance.color(kind))
                 Text(axis.unit).font(.system(size:11)).foregroundColor(Palette.secondaryText)
+                if timeRange.isHourly && !kind.isPower {
+                    Text(L("小时均值")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                }
                 Text(timeRange.periodText(first:full.firstReadingDate,last:full.lastReadingDate))
                     .font(AppTypography.caption).foregroundColor(Palette.secondaryText).appMonospacedDigit().lineLimit(1)
                 Spacer(minLength:8)
-                SensorTrendRangePicker(range:$timeRange)
+                SensorTrendRangePicker(range:$timeRange,allowsHourly:kind.allowsHourly)
                 ChartOptions(automatic:$automatic,filled:$filled,paused:frozen != nil,onPause:togglePause,baselineTitle:kind.isNetwork || kind.gpuSensorKind != nil ? "从零开始":"固定刻度")
             }
             StatisticsSplit {
@@ -329,7 +327,7 @@ private struct MetricTrendChart<Directions:View>:View {
             } chart:{
                 trendChart.help(L("悬停或点击查看读数"))
                     .appOverlay(alignment:(hovered?.date ?? end)<start.addingTimeInterval(end.timeIntervalSince(start)/2) ? .topTrailing:.topLeading) {
-                        if let hovered {ChartReadout(date:hovered.date,value:formatted(hovered.value),color:MonitorAppearance.color(kind))}
+                        if let hovered {ChartReadout(date:hovered.date,value:formatted(hovered.value),color:MonitorAppearance.color(kind),showDate:timeRange.isHourly)}
                     }
             }
             if kind == .cpuUsage {
@@ -379,7 +377,13 @@ private struct MetricTrendChart<Directions:View>:View {
                        yRange:(range.lowerBound/divisor)...(range.upperBound/divisor),axes:true,xLabel:MetricPlotView.timeLabel(span:end.timeIntervalSince(start)),
                        selection:hovered.flatMap{point in point.value.map{.init(x:point.date.timeIntervalSince1970,y:$0/divisor)}},
                        selectionColor:tone,onInspect:{value in
-            hovered=value.flatMap{MetricPlot.nearest(full,to:Date(timeIntervalSince1970:$0),maximumDistance:kind.usesSystemTelemetry ? 30:15)}
+            guard let value else{hovered=nil;return}
+            let date=Date(timeIntervalSince1970:value)
+            if kind.isPower,timeRange.isHourly {
+                hovered=ElectricityPowerHistory.nearest(in:Dictionary(grouping:full,by:\.segment),at:date,pointTolerance:30)
+            } else {
+                hovered=MetricPlot.nearest(full,to:date,maximumDistance:timeRange.inspectionDistance(kind.usesSystemTelemetry ? 30:15))
+            }
         }).frame(height:layout.short && kind == .memory ? 152:184+layout.extra*0.5).accessibilityElement(children:.ignore).accessibilityLabel(L(kind.title)+" · "+L("趋势图"))
 
     }

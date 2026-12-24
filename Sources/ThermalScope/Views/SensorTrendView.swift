@@ -19,6 +19,7 @@ enum TrendRange:Int,CaseIterable {
         }
     }
     var isHourly:Bool {minutes>30}
+    func inspectionDistance(_ live:Double)->Double {isHourly ? 1800:live}
     func start(first:Date?,end:Date)->Date {
         let cutoff=end.addingTimeInterval(-Double(minutes*60))
         guard self == .automatic else{return cutoff}
@@ -57,9 +58,10 @@ extension Array where Element==MetricPoint {
 
 struct SensorTrendRangePicker:View {
     @Binding var range:TrendRange
+    var allowsHourly=true
     var body:some View {
         AppChoicePicker(title:L("时间范围"),selection:$range,
-                        choices:TrendRange.allCases.map{AppChoice($0,L($0.title))})
+                        choices:TrendRange.allCases.filter{allowsHourly || !$0.isHourly}.map{AppChoice($0,L($0.title))})
             .accessibilityIdentifier("chartTimeRange")
     }
 }
@@ -97,7 +99,7 @@ struct SensorSparkline:View {
     var warningKind:MetricKind?
     private var color:Color {MonitorAppearance.sensorColor(kind)}
     @ViewBuilder var body:some View {
-        let runs=MetricWarningBands.runs(points,kind:warningKind,enabled:warningsEnabled,budget:80)
+        let runs=MetricWarningBands.runs(points,kind:warningKind,enabled:warningsEnabled,budget:80,hourly:range.isHourly)
         MetricPlotView(series:MetricPlotView.metricSeries(runs,normal:color,filled:true),xRange:range.start(first:points.firstReadingDate,end:end).timeIntervalSince1970...end.timeIntervalSince1970,yRange:sensorTrendScale(points,kind:kind)).accessibilityHidden(true)
 
     }
@@ -115,7 +117,7 @@ struct SensorTrendSheet:View {
     private var title:String {commonSensorTitle(initial)}
     private var full:[MetricPoint] {history.points(for:initial.id,minutes:range.minutes)}
     private var values:[Double] {full.compactMap(\.value)}
-    private var runs:[CPULoadRun] {MetricWarningBands.runs(full,kind:MetricWarningBands.kind(commonID:initial.id),enabled:warningsEnabled,budget:240)}
+    private var runs:[CPULoadRun] {MetricWarningBands.runs(full,kind:MetricWarningBands.kind(commonID:initial.id),enabled:warningsEnabled,budget:240,hourly:range.isHourly)}
     private var end:Date {history.end}
     private var start:Date {range.start(first:full.firstReadingDate,end:end)}
     private var scale:ClosedRange<Double> {sensorTrendScale(full,kind:initial.kind)}
@@ -153,6 +155,7 @@ struct SensorTrendSheet:View {
                     }
                     HStack {
                         if let hovered {
+                            if range.isHourly {Text(hovered.date,style:.date)}
                             Text(hovered.date,style:.time)
                             Text(sensorValueText(hovered.value,kind:initial.kind)).foregroundColor(.primary)
                         } else {Text(L("悬停或点击查看读数"))}
@@ -162,15 +165,15 @@ struct SensorTrendSheet:View {
                 }
             }.padding(16).modifier(NeutralPanelSurface())
             Text(L(range.isHourly
-                   ? "按小时聚合，本机最多保留 30 天。"
-                   : "仅保留本次运行最近 30 分钟；1 小时以上使用落盘的小时聚合。"))
+                   ? "图中显示小时均值，本机最多保留 30 天。"
+                   : "最近 30 分钟显示本次运行的采样，1 小时及以上显示本地保存的小时均值。"))
                 .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
         }.padding(24).frame(width:620).background(Palette.canvas)
             .onChange(of:range){_ in hovered=nil}
     }
     @ViewBuilder private var trendChart:some View {
         MetricPlotView(series:MetricPlotView.metricSeries(runs,normal:MonitorAppearance.sensorColor(initial.kind),filled:true),xRange:start.timeIntervalSince1970...end.timeIntervalSince1970,yRange:scale,axes:true,xLabel:MetricPlotView.timeLabel(span:end.timeIntervalSince(start)),selection:hovered.flatMap{point in point.value.map{.init(x:point.date.timeIntervalSince1970,y:$0)}},selectionColor:MonitorAppearance.sensorColor(initial.kind),onInspect:{value in
-            hovered=value.flatMap{MetricPlot.nearest(full,to:Date(timeIntervalSince1970:$0),maximumDistance:15)}
+            hovered=value.flatMap{MetricPlot.nearest(full,to:Date(timeIntervalSince1970:$0),maximumDistance:range.inspectionDistance(15))}
         }).frame(height:160).accessibilityElement(children:.ignore).accessibilityLabel(title+" · "+L("趋势图"))
 
     }

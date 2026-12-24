@@ -55,6 +55,7 @@ import ThermalCore
         defer {defaults.removePersistentDomain(forName:name);try? FileManager.default.removeItem(at:directory)}
         do {
             try checkStatistics()
+            try SensorHistoryCheck.run(in:directory)
             let start=Date(timeIntervalSince1970:1_800_000_000)
             let live=ElectricityHistoryStore(persistent:false,defaults:defaults)
             let window=DateInterval(start:start,duration:120)

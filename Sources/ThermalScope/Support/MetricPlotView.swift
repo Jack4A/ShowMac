@@ -152,9 +152,13 @@ struct MetricPlotView: View {
         return String(format:"%02d:%02d:%02d",time.hour ?? 0,time.minute ?? 0,time.second ?? 0)
     }
     static func timeLabel(span:TimeInterval) -> (Double)->String {
-        { value in
-            DateFormatter.localizedString(from:Date(timeIntervalSince1970:value),dateStyle:.none,timeStyle:span<180 ? .medium:.short)
+        let formatter=DateFormatter()
+        if span>=86400 {
+            formatter.setLocalizedDateFormatFromTemplate(span>86400 ? "Md":"MdHm")
+        } else {
+            formatter.timeStyle=span<180 ? .medium:.short
         }
+        return {formatter.string(from:Date(timeIntervalSince1970:$0))}
     }
 }
 

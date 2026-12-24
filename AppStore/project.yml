@@ -36,6 +36,10 @@ targets:
     type: library.static
     platform: macOS
     sources: [../Sources/ThermalCore]
+    settings:
+      base:
+        # Match SwiftPM's package access for shared sensor parsers.
+        OTHER_SWIFT_FLAGS: '$(inherited) -package-name ThermalScope'
     dependencies:
       - target: CSMC
   WidgetShared:

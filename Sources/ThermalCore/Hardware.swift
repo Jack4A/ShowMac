@@ -155,26 +155,7 @@ public final class HardwareSampler: @unchecked Sendable {
             #endif
         }
         ticks+=1
-        // Whole-device / DC-input power rails: real Macs publish PSTR/PDTR/VD0R/ID0R
-        // via AppleSMC. On machines where SMC is a stub (e.g. Sm8750 macOS port),
-        // the same numbers are published by the smart battery firmware through
-        // PowerTelemetryData → SystemLoad / SystemPowerIn / SystemVoltageIn /
-        // SystemCurrentIn. Fill them in only when SMC never produced these keys.
-        if additional.first(where:{$0.key == "PSTR" && $0.kind == .power}) == nil,
-           let power = AppleSmartBatteryPower.read() {
-            if let w = power.systemWatts {
-                additional.append(HardwareSensorReading(key:"PSTR",label:"PSTR",kind:.power,value:w))
-            }
-            if additional.first(where:{$0.key == "PDTR" && $0.kind == .power}) == nil, let w = power.inputWatts {
-                additional.append(HardwareSensorReading(key:"PDTR",label:"PDTR",kind:.power,value:w))
-            }
-            if additional.first(where:{$0.key == "VD0R" && $0.kind == .voltage}) == nil, let v = power.inputVolts {
-                additional.append(HardwareSensorReading(key:"VD0R",label:"VD0R",kind:.voltage,value:v))
-            }
-            if additional.first(where:{$0.key == "ID0R" && $0.kind == .current}) == nil, let a = power.inputAmps {
-                additional.append(HardwareSensorReading(key:"ID0R",label:"ID0R",kind:.current,value:a))
-            }
-        }
+        AppleSmartBatteryPower.fillMissingRails(&additional)
         // Clock frequencies: AppleSMC does not expose CPU/GPU clocks on this
         // platform either, but the Sm8750 / Adreno IOService drivers do. The
         // helper returns an empty array on hardware it does not recognize, so

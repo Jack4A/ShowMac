@@ -32,6 +32,18 @@ enum MetricKind:String,Identifiable,CaseIterable,Codable {
     var sensor:SensorCategory? {switch self {case .cpuTemperature:return .cpu;case .gpuTemperature:return .gpu;case .storageTemperature:return .storage;default:return nil}}
     var isNetwork:Bool {self == .download || self == .upload}
     var isPower:Bool {self == .power || self == .chargingPower || self == .dischargingPower}
+    var allowsHourly:Bool {isPower || hourlyID != nil}
+    var hourlyID:String? {
+        switch self {
+        case .cpuTemperature:return HourlySensors.commonID("cpu")
+        case .gpuTemperature:return HourlySensors.commonID("gpu")
+        case .storageTemperature:return HourlySensors.commonID("storage")
+        case .gpuClock:return "frequency:CG0Q"
+        case .gpuMemory:return "memory:CG0V"
+        case .fan:return "common:fan"
+        default:return nil
+        }
+    }
     var unit:String {
         if isPower {return " W"}
         if isNetwork {return " B/s"}
@@ -53,8 +65,16 @@ enum MetricKind:String,Identifiable,CaseIterable,Codable {
     private(set) var end=Date()
     private var histories:[MetricKind:MetricHistory]=[:]
     private var latestRecordDate:Date?
-    func record(_ sample:Snapshot,telemetry:SystemTelemetry?,network:NetworkSpeed?=nil,publish:Bool=true) {
+    private var flow=BatteryPowerFlow()
+    let sensorHistory:SensorHistoryStore
+    init(sensorHistory:SensorHistoryStore?=nil) {
+        self.sensorHistory=sensorHistory ?? SensorHistoryStore(persistent:false)
+    }
+
+    func record(_ sample:Snapshot,telemetry:SystemTelemetry?,network:NetworkSpeed?=nil,
+                menuSensors:[MenuSensorReference]=[],publish:Bool=true) {
         guard sample.date.timeIntervalSince1970.isFinite else{return}
+        sensorHistory.record(sample,menuSensors:menuSensors,publish:publish)
         let telemetryDate=telemetry?.date.timeIntervalSince1970.isFinite == true ? telemetry!.date:sample.date
         end=max(latestRecordDate ?? sample.date,max(sample.date,telemetryDate))
         latestRecordDate=end
@@ -76,15 +96,11 @@ enum MetricKind:String,Identifiable,CaseIterable,Codable {
         if let telemetry {
             append(.memory,value:telemetry.memoryPercent.flatMap{$0<=100 ? $0:nil},date:telemetry.date)
             append(.battery,value:telemetry.batteryPercent.flatMap{$0<=100 ? $0:nil},date:telemetry.date)
-            // Only accept a positive reading while the firmware says the battery
-            // is charging. A negative reading is discharging and must not flow
-            // into the charging chart (it would be inverted by the chart axis).
-            let charging = telemetry.charging == true ? telemetry.batteryWatts.flatMap {$0>0 ? $0:nil} : nil
-            append(.chargingPower,value:charging,date:telemetry.date)
-            // Discharging mirror: positive consumption is reported only when the
-            // battery is discharging (negative batteryWatts) and not charging.
-            let discharging = (telemetry.charging != true ? telemetry.batteryWatts.flatMap {$0<0 ? -$0:nil} : nil)
-            append(.dischargingPower,value:discharging,date:telemetry.date)
+        }
+        flow.update(sample,telemetry:telemetry)
+        if telemetry != nil || histories[.chargingPower] != nil || histories[.dischargingPower] != nil {
+            append(.chargingPower,value:flow.charging,date:flow.date)
+            append(.dischargingPower,value:flow.discharging,date:flow.date)
         }
         if publish {resumeVisualUpdates()}
     }
@@ -92,6 +108,9 @@ enum MetricKind:String,Identifiable,CaseIterable,Codable {
     private func append(_ kind:MetricKind,value:Double?,date:Date) {
         var history=histories[kind] ?? MetricHistory(maximumGap:kind.usesSystemTelemetry ? 35:15);history.append(value,at:date);histories[kind]=history
     }
-    func points(_ kind:MetricKind,minutes:Int)->[MetricPoint] {histories[kind]?.window(ending:end,seconds:Double(minutes)*60) ?? []}
+    func points(_ kind:MetricKind,minutes:Int)->[MetricPoint] {
+        if minutes>30,let id=kind.hourlyID {return sensorHistory.hourlyPoints(for:id,minutes:minutes)}
+        return histories[kind]?.window(ending:end,seconds:Double(minutes)*60) ?? []
+    }
     var menuCPU:[MetricPoint] {histories[.cpuUsage]?.window(ending:end,seconds:120) ?? []}
 }
