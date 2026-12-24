@@ -12,6 +12,7 @@ enum MonitorAppearance {
         case .cpuTemperature,.gpuTemperature,.storageTemperature,.fan,.upload,.memory:return Palette.graphite
         case .battery,.power:return energy
         case .chargingPower:return Palette.accent
+        case .dischargingPower:return Palette.ochre
         case .cpuUsage,.download:return Palette.jade
         }
     }
@@ -37,6 +38,7 @@ enum MonitorAppearance {
         case .fan:return "fanblades"
         case .battery:return "battery.75percent"
         case .chargingPower:return "bolt.fill"
+        case .dischargingPower:return "bolt"
         case .download:return "arrow.down.to.line"
         case .upload:return "arrow.up.to.line"
         }

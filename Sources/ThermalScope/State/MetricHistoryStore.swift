@@ -2,7 +2,7 @@ import SwiftUI
 import ThermalCore
 
 enum MetricKind:String,Identifiable,CaseIterable,Codable {
-    case cpuTemperature,gpuTemperature,storageTemperature,cpuUsage,memory,fan,power,chargingPower,battery,download,upload
+    case cpuTemperature,gpuTemperature,storageTemperature,cpuUsage,memory,fan,power,chargingPower,dischargingPower,battery,download,upload
     var id:String {rawValue}
     var title:String {switch self {
     case .cpuTemperature:return "CPU 温度"
@@ -11,6 +11,7 @@ enum MetricKind:String,Identifiable,CaseIterable,Codable {
     case .cpuUsage:return "CPU 使用率"
     case .power:return "实时功率"
     case .chargingPower:return "充电功率"
+    case .dischargingPower:return "放电功率"
     case .memory:return "内存"
     case .fan:return "风扇转速"
     case .battery:return "电池"
@@ -19,7 +20,7 @@ enum MetricKind:String,Identifiable,CaseIterable,Codable {
     }}
     var sensor:SensorCategory? {switch self {case .cpuTemperature:return .cpu;case .gpuTemperature:return .gpu;case .storageTemperature:return .storage;default:return nil}}
     var isNetwork:Bool {self == .download || self == .upload}
-    var isPower:Bool {self == .power || self == .chargingPower}
+    var isPower:Bool {self == .power || self == .chargingPower || self == .dischargingPower}
     var unit:String {isPower ? " W":isNetwork ? " B/s":(self == .fan ? " RPM":(sensor != nil ? "°C":"%"))}
     var fixedUpper:Double {isNetwork || isPower ? 1:(self == .fan ? 6000:(sensor != nil ? 130:100))}
 }
@@ -49,6 +50,10 @@ enum MetricKind:String,Identifiable,CaseIterable,Codable {
             // into the charging chart (it would be inverted by the chart axis).
             let charging = telemetry.charging == true ? telemetry.batteryWatts.flatMap {$0>0 ? $0:nil} : nil
             append(.chargingPower,value:charging,date:telemetry.date)
+            // Discharging mirror: positive consumption is reported only when the
+            // battery is discharging (negative batteryWatts) and not charging.
+            let discharging = (telemetry.charging != true ? telemetry.batteryWatts.flatMap {$0<0 ? -$0:nil} : nil)
+            append(.dischargingPower,value:discharging,date:telemetry.date)
         }
         if publish {resumeVisualUpdates()}
     }

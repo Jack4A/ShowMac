@@ -17,12 +17,12 @@ enum MenuBarPreset:Int,CaseIterable,Identifiable {
     var background:Bool {self == .graphs}
 }
 extension MenuMetric {
-    var historyKind:MetricKind? {switch self {case .power:return .power;case .charging:return .chargingPower;case .cpu:return .cpuUsage;case .temperature:return .cpuTemperature;case .gpu:return .gpuTemperature;case .fan:return .fan;case .battery:return .battery;case .download:return .download;case .upload:return .upload;case .network,.tokens,.tokenQuota:return nil}}
+    var historyKind:MetricKind? {switch self {case .power:return .power;case .charging:return .chargingPower;case .discharging:return .dischargingPower;case .cpu:return .cpuUsage;case .temperature:return .cpuTemperature;case .gpu:return .gpuTemperature;case .fan:return .fan;case .battery:return .battery;case .download:return .download;case .upload:return .upload;case .network,.tokens,.tokenQuota:return nil}}
     var isNetwork:Bool {self == .network || historyKind?.isNetwork == true}
-    var barLabel:String {switch self {case .power:return "W";case .charging:return L("充电");case .cpu:return "CPU";case .temperature:return ["zh","ja","ko"].contains(where:{AppLocalization.shared.resolvedLanguage.hasPrefix($0)}) ? L("温度"):"TEMP";case .gpu:return "GPU";case .fan:return "RPM";case .battery:return L("电池");case .network,.download,.upload:return shortTitle;case .tokens:return "Token";case .tokenQuota:return L("余量")}}
-    var reservedValue:String {switch self {case .power,.charging:return "999.9 W";case .cpu,.battery:return "100%";case .temperature,.gpu:return "130°";case .fan:return "30000";case .network,.download,.upload:return "9.99 MB/s";case .tokens:return "999.9M";case .tokenQuota:return "100%"}}
+    var barLabel:String {switch self {case .power:return "W";case .charging:return L("充电");case .discharging:return L("放电");case .cpu:return "CPU";case .temperature:return ["zh","ja","ko"].contains(where:{AppLocalization.shared.resolvedLanguage.hasPrefix($0)}) ? L("温度"):"TEMP";case .gpu:return "GPU";case .fan:return "RPM";case .battery:return L("电池");case .network,.download,.upload:return shortTitle;case .tokens:return "Token";case .tokenQuota:return L("余量")}}
+    var reservedValue:String {switch self {case .power,.charging,.discharging:return "999.9 W";case .cpu,.battery:return "100%";case .temperature,.gpu:return "130°";case .fan:return "30000";case .network,.download,.upload:return "9.99 MB/s";case .tokens:return "999.9M";case .tokenQuota:return "100%"}}
     func barValue(_ number:Double?,style:MenuTileStyle)->String {
-        if self == .power || self == .charging {return number.map{String(format:"%.1f W",$0)} ?? "—"}
+        if self == .power || self == .charging || self == .discharging {return number.map{String(format:"%.1f W",$0)} ?? "—"}
         if historyKind?.isNetwork == true {
             let prefix=style == .iconValue ? "":shortTitle
             return prefix+NetworkRateFormat(number).text
