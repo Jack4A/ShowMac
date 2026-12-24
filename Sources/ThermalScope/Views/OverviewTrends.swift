@@ -92,8 +92,11 @@ private struct LiveTrend:View {
         let runs=MetricWarningBands.runs(points,kind:kind,enabled:warningsEnabled)
         let start=range.start.timeIntervalSince1970
         let end=range.end.timeIntervalSince1970
-        VStack(spacing:6) {
-            Button(action:onOpen) {
+        // The whole tile is a single button, matching ResourceTile /
+        // ElectricityOverviewCard / ThermalReading. Hover state comes from
+        // OverviewButtonStyle so all Live tiles highlight the same way.
+        Button(action:onOpen) {
+            VStack(spacing:6) {
                 HStack(spacing:6) {
                     AppGlyph(kind.map(MonitorAppearance.symbol) ?? "bolt.fill",tint:tone,size:18)
                     Text(L(title)).font(AppTypography.section).lineLimit(1).minimumScaleFactor(0.8)
@@ -106,10 +109,6 @@ private struct LiveTrend:View {
                         Text(powerRange).font(AppTypography.number(14,weight:.semibold)).foregroundColor(tone)
                             .lineLimit(1).minimumScaleFactor(0.8)
                     } else if kind != nil && kind?.isPower == false,hoverOffset == nil,let average=temperatureAverage {
-                        // Drop the redundant 「平均」 prefix; the value alone reads
-                        // identically to the systemwatts "18.7–38.7 W" formatted
-                        // strip on the sibling card and avoids wrapping in
-                        // narrow tiles.
                         Text(average).font(AppTypography.number(14,weight:.semibold))
                             .foregroundColor(tone).lineLimit(1).minimumScaleFactor(0.8)
                     } else if let value=sample?.value {
@@ -117,8 +116,7 @@ private struct LiveTrend:View {
                         Text(ElectricityFormat.number(value,maximum:1)+" "+unit)
                             .font(AppTypography.number(16,weight:.semibold)).foregroundColor(level.readingColor(normal:tone))
                     }
-                }.frame(maxWidth:.infinity,minHeight:22).contentShape(Rectangle())
-            }.buttonStyle(.plain).help(L(title)+" · "+L("最近 2 分钟"))
+                }.frame(maxWidth:.infinity,minHeight:22)
             MetricPlotView(series:MetricPlotView.metricSeries(runs,normal:tone,filled:true),
                            xRange:start...end,yRange:MetricPlot.scale(points.compactMap(\.value),automatic:true),
                            axes:true,xTicks:[start,(start+end)/2,end],
@@ -129,8 +127,13 @@ private struct LiveTrend:View {
                        maxHeight:min(400,layout.size.height*0.39)).onDisappear{hoverOffset=nil}
                 .accessibilityElement(children:.ignore)
                 .accessibilityLabel(L(title)+" · "+L("最近 2 分钟"))
-        }.subtlePanel(padding:layout.wide ? 18:(layout.short ? 11:14))
-            .accessibilityIdentifier("overviewTrend."+(kind?.rawValue ?? "power"))
+            }
+            .contentShape(RoundedRectangle(cornerRadius:14))
+        }
+        .buttonStyle(OverviewButtonStyle())
+        .help(L(title)+" · "+L("最近 2 分钟"))
+        .subtlePanel(padding:layout.wide ? 18:(layout.short ? 11:14))
+        .accessibilityIdentifier("overviewTrend."+(kind?.rawValue ?? "power"))
             // Power-range labels like "18.7–38.7 W" are wider than a
             // temperature average, so give the power card a slightly larger
             // share of the row instead of splitting into three equal columns.

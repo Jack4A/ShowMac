@@ -145,7 +145,6 @@ private struct ResourceTile:View {
     let end:Date
     let action:()->Void
     @Environment(\.consoleLayout) private var layout
-    @State private var hovered=false
 
     var body:some View {
         let tint=MonitorAppearance.color(kind)
@@ -192,10 +191,13 @@ private struct ResourceTile:View {
                     }
                 }.frame(maxWidth:.infinity).frame(height:layout.short ? 26:min(62,30+layout.extra*0.08))
             }.padding(.horizontal,compact ? 14:20).padding(.vertical,layout.short ? 12:16)
-                .frame(maxWidth:.infinity).modifier(NeutralPanelSurface(hovered:hovered))
+                .frame(maxWidth:.infinity).modifier(NeutralPanelSurface())
                 .contentShape(RoundedRectangle(cornerRadius:14))
-        }.buttonStyle(.plain).onHover{hovered=$0}.accessibilityElement(children:.combine)
-            .accessibilityIdentifier("liveReading."+kind.rawValue)
+        }
+        // Shared hover treatment with every other tappable tile on the home page.
+        .buttonStyle(OverviewButtonStyle())
+        .accessibilityElement(children:.combine)
+        .accessibilityIdentifier("liveReading."+kind.rawValue)
     }
 }
 
