@@ -135,7 +135,7 @@ public enum IORegistrySensors {
 
     // MARK: Frequency
 
-    private static func firstService(_ className: String) -> io_service_t? {
+    static func firstService(_ className: String) -> io_service_t? {
         var iterator: io_iterator_t = 0
         guard IOServiceGetMatchingServices(kIOMasterPortDefault,
                                            IOServiceMatching(className),
@@ -160,13 +160,27 @@ public enum IORegistrySensors {
     /// ("GPU RUN 832M b59 g10/b10 s460883 f0 h0 i1 85C" and
     ///  "DCVS 160-1100 t0/0/0/…") inside Adreno830Status. Parse the first
     /// current-clock (MHz) token and the DVFS upper bound (MHz).
-    private static func adrenoTelemetry(_ service: io_service_t) -> (current: Double?, dvfsMax: Double?, memoryMB: Double?) {
+    private static func adrenoTelemetry(_ service: io_service_t) -> AdrenoTelemetry {
         guard let value = IORegistryEntryCreateCFProperty(service, "Adreno830Status" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue(),
-              let data = value as? Data, !data.isEmpty else { return (nil, nil, nil) }
+              let data = value as? Data, !data.isEmpty else { return AdrenoTelemetry() }
+        return parseAdreno(data)
+    }
+
+    package struct AdrenoTelemetry {
+        package var current: Double?
+        package var dvfsMin: Double?
+        package var dvfsMax: Double?
+        package var memoryMB: Double?
+        package var poolMB: Double?
+    }
+
+    package static func parseAdreno(_ data: Data) -> AdrenoTelemetry {
         // Map non-printable bytes to NUL so each ASCII debug line is its own segment.
         let mapped = data.map { $0 >= 32 && $0 < 127 ? $0 : UInt8(0) }
         let text = String(decoding: mapped, as: UTF8.self)
         var current: Double?
+        var minimum: Double?
+        var pool: Double?
         var ceiling: Double?
         var memory: Double?
         for segment in text.split(separator: "\u{0}", omittingEmptySubsequences: true) {
@@ -179,27 +193,28 @@ public enum IORegistrySensors {
                 let tail = segment[range.upperBound...]
                 if let dash = tail.firstIndex(of: "-") {
                     let digits = tail[tail.index(after: dash)...].prefix(while: { $0.isNumber })
-                    if let mhz = Double(digits), mhz > 0 { ceiling = mhz }
+                    if let mhz = Double(digits), mhz > 0 {
+                        ceiling = mhz
+                        if let low = Double(tail[..<dash]), low > 0, low <= mhz { minimum = low }
+                    }
                 }
             }
-            // GPU memory segment. Two known formats so far:
-            //   "MEM 493 of 11520 MiB"                                          (used of total)
-            //   "MEM pool 0 used 0 imp 3837 coh 2 vm 3217 fw10ms/7 sc2055..."    (vm-style)
-            // Prefer the explicit "vm <n>" form. Otherwise, if the segment is the
-            // "<used> of <total> MiB" form, use the first number (MiB in use).
-            if memory == nil && segment.hasPrefix("MEM ") {
-                if let range = segment.range(of: "vm ") {
-                    let digits = segment[range.upperBound...].prefix(while: { $0.isNumber })
-                    if let mb = Double(digits), mb >= 0 { memory = mb }
-                } else if segment.contains("MiB"), segment.contains(" of ") {
-                    // Drop the leading "MEM " token; the next number is the used MiB.
-                    let tail = segment.dropFirst(4)
-                    let digits = tail.prefix(while: { $0.isNumber })
-                    if let mb = Double(digits), mb >= 0 { memory = mb }
+            // Only the explicit "used of total MiB" format has a pool limit.
+            // Prefer a VM mapping count when both driver formats are present.
+            if segment.hasPrefix("MEM ") {
+                let fields = segment.split(separator: " ")
+                if let vm = fields.firstIndex(of: "vm"), vm + 1 < fields.count,
+                   let used = Double(fields[vm + 1]), used >= 0 {
+                    memory = used
+                } else if fields.count >= 5, fields[2] == "of", fields[4] == "MiB",
+                          let used = Double(fields[1]), let total = Double(fields[3]),
+                          used >= 0, total > 0, used <= total {
+                    pool = total
+                    if memory == nil { memory = used }
                 }
             }
         }
-        return (current, ceiling, memory)
+        return AdrenoTelemetry(current: current, dvfsMin: minimum, dvfsMax: ceiling, memoryMB: memory, poolMB: pool)
     }
 
     /// Returns clock-frequency sensors (MHz) for known IOService providers.
@@ -238,6 +253,12 @@ public enum IORegistrySensors {
             if let mhz = telemetry.current, let value = HardwareSensorKind.frequency.valid(mhz) {
                 out.append(HardwareSensorReading(key: "CG0Q", label: "GPU clock", kind: .frequency, value: value))
             }
+            if let value = HardwareSensorKind.frequency.valid(telemetry.dvfsMin) {
+                out.append(HardwareSensorReading(key: "CG0N", label: "GPU minimum clock", kind: .frequency, value: value))
+            }
+            if let value = HardwareSensorKind.memory.valid(telemetry.poolMB) {
+                out.append(HardwareSensorReading(key: "CG0S", label: "GPU memory pool", kind: .memory, value: value))
+            }
             if let mhz = telemetry.dvfsMax, let value = HardwareSensorKind.frequency.valid(mhz) {
                 out.append(HardwareSensorReading(key: "CG0M", label: "GPU DVFS max clock", kind: .frequency, value: value))
             }
@@ -257,7 +278,13 @@ public enum IORegistrySensors {
         var out: [HardwareSensorReading] = []
         if let service = firstService("Sm8750Sensors") {
             defer { IOObjectRelease(service) }
-            if let lux = number(service, "sm8750-sensors-lux"),
+            func flag(_ key: String) -> Bool? {
+                IORegistryEntryCreateCFProperty(service, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? Bool
+            }
+            if flag("sm8750-sensors-light-valid") != false,
+               flag("sm8750-sensors-light-sample-valid") != false,
+               flag("sm8750-sensors-light-fault") != true,
+               let lux = number(service, "sm8750-sensors-lux"),
                let value = HardwareSensorKind.illuminance.valid(lux) {
                 out.append(HardwareSensorReading(key: "TL0Q", label: "Ambient light", kind: .illuminance, value: value))
             }

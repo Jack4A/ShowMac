@@ -76,6 +76,10 @@ func sensorTrendScale(_ points:[MetricPoint],kind:HardwareSensorKind)->ClosedRan
     case .frequency:minimumSpan=200        // MHz swings are larger than 0.2-watt changes
     case .illuminance:minimumSpan=50       // lux readings span several orders of magnitude
     case .memory:minimumSpan=64            // MB
+    case .capacity:minimumSpan=100
+    case .duration,.percentage:minimumSpan=5
+    case .luminance,.refreshRate,.frameRate:minimumSpan=10
+    case .signal:return 0...1
     }
     guard let low=values.min(),let high=values.max() else{return 0...minimumSpan}
     let padding=max(minimumSpan,high-low)*0.15

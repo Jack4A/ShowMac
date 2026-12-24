@@ -31,6 +31,13 @@ struct MenuSensorReference:Codable,Hashable,Identifiable {
         case .frequency:return "speedometer"
         case .illuminance:return "sun.max"
         case .memory:return "memorychip"
+        case .percentage:return "percent"
+        case .capacity:return "battery.100"
+        case .duration:return "clock"
+        case .luminance:return "sun.max.fill"
+        case .refreshRate:return "arrow.triangle.2.circlepath"
+        case .frameRate:return "film"
+        case .signal:return "switch.2"
         }
     }
     var reservedValue:String {
@@ -43,6 +50,13 @@ struct MenuSensorReference:Codable,Hashable,Identifiable {
         case .frequency:return "5000.0 MHz"
         case .illuminance:return "100000 lx"
         case .memory:return "10000 MB"
+        case .percentage:return "100.00 %"
+        case .capacity:return "10000 mAh"
+        case .duration:return "10080 min"
+        case .luminance:return "1000.0 nit"
+        case .refreshRate:return "120.00 Hz"
+        case .frameRate:return "120.0 fps"
+        case .signal:return "1"
         }
     }
     var upper:Double {
@@ -55,6 +69,13 @@ struct MenuSensorReference:Codable,Hashable,Identifiable {
         case .frequency:return 100000
         case .illuminance:return 100000
         case .memory:return 100000
+        case .percentage:return 100
+        case .capacity:return 15000
+        case .duration:return 180
+        case .luminance:return 1000
+        case .refreshRate:return 120
+        case .frameRate:return 120
+        case .signal:return 1
         }
     }
     var fallbackTitle:String {

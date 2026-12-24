@@ -20,13 +20,14 @@ public enum SensorNamingPlatform:Equatable {
 }
 
 public enum SensorComponent:String,CaseIterable,Identifiable {
-    case cpu,gpu,memory,storage,battery,wireless,fan,power,unknown
+    case cpu,gpu,memory,storage,battery,wireless,fan,power,display,environment,accessory,unknown
     public var id:String {rawValue}
     public var title:String {
         switch self {
         case .cpu:return "处理器";case .gpu:return "图形处理器";case .memory:return "内存"
         case .storage:return "存储";case .battery:return "电池";case .wireless:return "无线网络"
         case .fan:return "风扇";case .power:return "供电";case .unknown:return "用途未识别"
+        case .display:return "显示屏";case .environment:return "机身与环境";case .accessory:return "配件"
         }
     }
 }
@@ -59,6 +60,7 @@ public enum SensorCatalog {
         func named(_ component:SensorComponent,_ title:String,_ explanation:String)->SensorMeaning {
             SensorMeaning(component:component,title:title,explanation:explanation)
         }
+        if let probe=PlatformSensor.catalog[key],probe.kind==reading.kind {return probe.meaning}
         if reading.kind == .fan {return named(.fan,"风扇转速","风扇每分钟实际转动的次数，转速越高通常噪声也越大。")}
         if reading.kind == .memory {
             // Virtual keys (CG0V, etc.) already carry the precise label set by

@@ -25,7 +25,10 @@ enum MonitorAppearance {
         case .power,.current,.voltage:return energy
         case .frequency:return Palette.accent
         case .illuminance:return energy
-        case .memory:return Palette.graphite
+        case .memory,.signal:return Palette.graphite
+        case .percentage,.capacity,.duration:return Palette.jade
+        case .luminance:return energy
+        case .frameRate,.refreshRate:return Palette.plum
         }
     }
 

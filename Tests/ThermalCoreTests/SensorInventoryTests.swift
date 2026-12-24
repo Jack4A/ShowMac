@@ -10,6 +10,89 @@ final class SensorInventoryTests {
         }
         return ts_decode(&value)
     }
+    func testPlatformPowerAndHistory() throws {
+        var sampler=PlatformSampler()
+        var power:[String:Any]=["TelemetryValid":true,"PackVoltageUV":4_000_000,
+            "NetChargeCurrentUA":NSNumber(value:UInt64(bitPattern:-1_500_000)),
+            "PackChargeCounterUAH":0,"PackCapacityHundredthPercent":6723,
+            "AdapterContractKnown":true,"ExternalOnline":1,"USBConnected":true,
+            "ContractMillivolts":9000,"ContractMilliamps":3000]
+        let battery:[String:Any]=["BatteryData":["FullChargeCapacity":12343],"IsCharging":false,
+            "ExternalConnected":false,"AvgTimeToEmpty":65535,"AvgTimeToFull":32]
+        let readings=sampler.decode(["ErhaiPower":power,"AppleSmartBattery":battery],uptime:10)
+        let values=Dictionary(uniqueKeysWithValues:readings.map{($0.key,$0.value!)})
+        expectEqual(values["IB0Q"],-1.5)
+        expectEqual(values["PB0Q"],-6)
+        expectEqual(values["QB0Q"],0)
+        expectEqual(values["QB0F"],12343)
+        expectEqual(values["SB0Q"],67.23)
+        expectEqual(values["PU0Q"],27)
+        expectNil(values["PSTR"])
+        expectNil(values["RB0E"])
+        expectNil(values["RB0F"])
+        var history=HourlySensors()
+        let date=Date()
+        for reading in readings {
+            expectTrue(SensorCatalog.meaning(reading,platform:.generic) != nil)
+            history.record(value:reading.value,at:date,id:reading.id)
+        }
+        let restored=try HourlySensors(archive:history.archive)
+        expectEqual(restored.archive.series["power:PB0Q"]?.first?.mean,-6)
+        expectEqual(restored.archive.series["percentage:SB0Q"]?.first?.mean,67.23)
+        power["USBConnected"]=false
+        power["PackCapacityHundredthPercent"]=10001
+        power["NetChargeCurrentUA"]=false
+        let unplugged=sampler.decode(["ErhaiPower":power],uptime:12)
+        expectTrue(unplugged.allSatisfy{!["SB0Q","IB0Q","PB0Q","PU0Q","IU0Q","VU0Q"].contains($0.key)})
+        power["TelemetryValid"]=false
+        expectTrue(sampler.decode(["ErhaiPower":power],uptime:15).isEmpty)
+    }
+
+    func testPlatformDisplayAndAccessories() {
+        var sampler=PlatformSampler()
+        func display(_ frames:Int,_ time:Double)->[String:Double] {
+            let readings=sampler.decode(["NativeGopDisplay":["frames-shown":frames],
+                "Sm8750Dpu":["sm8750-display-scanout":true,"sm8750-dpu-refresh-mhz":119872],
+                "ErhaiBacklight":["erhai-backlight-applied":true,
+                    "IODisplayParameters":["BrightnessMilliNits":["value":204980]]]],uptime:time)
+            return Dictionary(uniqueKeysWithValues:readings.map{($0.key,$0.value!)})
+        }
+        let first=display(5,10)
+        expectNil(first["FD0Q"])
+        expectEqual(first["RD0Q"],119.872)
+        expectEqual(first["LD0Q"],204.98)
+        expectEqual(display(95,12)["FD0Q"],45)
+        expectEqual(display(95,14)["FD0Q"],0)
+        expectNil(display(1,16)["FD0Q"])
+        expectNil(display(100,50)["FD0Q"])
+        func accessories(_ active:Bool)->[String:Double] {
+            let readings=sampler.decode(["ErhaiPenCharger":["PenCharger":["Ready":true,"Attached":active,
+                "Charging":true,"TxVoltageMV":5000,"TxCurrentMA":120]],
+                "ErhaiPump":["PumpSession":["Ready":true,"Faulted":!active,"Delivering":true,"VbusMV":9000]],
+                "ErhaiKeyboard":["erhai-keyboard-hall":active ? 1:0]],uptime:55)
+            return Dictionary(uniqueKeysWithValues:readings.map{($0.key,$0.value!)})
+        }
+        expectEqual(accessories(false),["HK0Q":0])
+        expectEqual(accessories(true),["HK0Q":1,"VP0Q":9,"IS0Q":0.12,"VS0Q":5,"PS0Q":0.6])
+    }
+
+    func testAdrenoClockRangeAndMemory() {
+        let text="GPU RUN 832M b17\nDCVS 160-1100 t0\u{0}MEM 804 of 11520 MiB"
+        let gpu=IORegistrySensors.parseAdreno(Data(text.utf8))
+        expectEqual(gpu.current,832)
+        expectEqual(gpu.dvfsMin,160)
+        expectEqual(gpu.dvfsMax,1100)
+        expectEqual(gpu.memoryMB,804)
+        expectEqual(gpu.poolMB,11520)
+        let legacy=IORegistrySensors.parseAdreno(Data("MEM pool 0 used 0 vm 3217 fw".utf8))
+        expectNil(legacy.poolMB)
+        expectEqual(legacy.memoryMB,3217)
+        let invalid=IORegistrySensors.parseAdreno(Data("MEM 1100 of 100 MiB\nDCVS 900-160".utf8))
+        expectNil(invalid.poolMB)
+        expectNil(invalid.memoryMB)
+        expectNil(invalid.dvfsMin)
+    }
+
     func testPhysicalFormatsAndMissingValues() {
         expectEqual(decode(0x66703838,[0x0c,0x80]),12.5) // fp88: voltage
         expectEqual(decode(0x73703561,[0xfa,0x00]),-1.5) // sp5a: signed current

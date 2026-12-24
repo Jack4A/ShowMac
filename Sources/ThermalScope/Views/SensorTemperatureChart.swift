@@ -13,6 +13,9 @@ extension SensorComponent {
         case .wireless:return "wifi"
         case .fan:return "fanblades"
         case .power:return "bolt.fill"
+        case .display:return "display"
+        case .environment:return "sun.max"
+        case .accessory:return "keyboard"
         case .unknown:return "sensor"
         }
     }
@@ -23,7 +26,9 @@ extension SensorComponent {
         case .power,.battery:return MonitorAppearance.energy
         case .storage,.wireless:return Palette.ochre
         case .fan:return MonitorAppearance.color(.fan)
-        case .memory:return Palette.jade
+        case .memory,.environment:return Palette.jade
+        case .display:return Palette.plum
+        case .accessory:return Palette.graphite
         }
     }
 }

@@ -102,10 +102,11 @@ public final class HardwareSampler: @unchecked Sendable {
     private var previous: CPUCounters?
     private var knownSensors: [(key:String,label:String,kind:HardwareSensorKind)]=[]
     private var needsDiscovery=true
+    private var platformSampler=PlatformSampler()
     private var ticks=0
     private var turbo: TurboState = .unknown
     public init() {}
-    public func reset() { lock.lock();defer { lock.unlock() };previous=nil; smc.reopen();knownSensors=[];needsDiscovery=true }
+    public func reset() { lock.lock();defer { lock.unlock() };previous=nil; platformSampler=PlatformSampler(); smc.reopen();knownSensors=[];needsDiscovery=true }
     public func sample() -> Snapshot {
         lock.lock();defer { lock.unlock() }
         var counters=TSTicks()
@@ -182,6 +183,7 @@ public final class HardwareSampler: @unchecked Sendable {
         // Ambient light sensor (lux) published by Sm8750Sensors. Same as above,
         // empty array on unsupported hardware.
         additional += IORegistrySensors.readIlluminance()
+        additional += platformSampler.sample()
         let p=ts_power_status(), ac=ts_ac_power()
         func percent(_ x:Int32)->Int? { (0...100).contains(x) ? Int(x):nil }
         // IOPM root domain usually supplies these. Use the IORegistry thermal

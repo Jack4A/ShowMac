@@ -46,6 +46,10 @@ struct SensorInventoryPage:View {
             SensorTrendSheet(history:history,initial:reading,range:$range)
         }
     }
+    private var availableKinds:[HardwareSensorKind] {
+        let present=Set(all.map(\.kind))
+        return HardwareSensorKind.allCases.filter{present.contains($0) || $0==filter}
+    }
     var toolbar:some View {
         HStack(spacing:12) {
             AppSegmentedPicker(title:L("显示范围"),selection:showAll,
@@ -54,7 +58,7 @@ struct SensorInventoryPage:View {
                 .fixedSize(horizontal:true,vertical:false)
             NativeSearchField(title:L("搜索传感器名称或编号"),text:$search,large:true).frame(height:30)
             AppChoicePicker(title:L("传感器类型"),selection:$filter,
-                            choices:[AppChoice(nil,L("全部"))]+HardwareSensorKind.allCases.map{AppChoice(Optional($0),L($0.title))})
+                            choices:[AppChoice(nil,L("全部"))]+availableKinds.map{AppChoice(Optional($0),L($0.title))})
         }
     }
     var commonList:some View {
@@ -245,7 +249,7 @@ func localizedFanTitle(_ key:String)->String {
 }
 func sensorValueText(_ value:Double?,kind:HardwareSensorKind)->String {
     guard value != nil else{return "—"}
-    return sensorNumber(value,kind:kind)+" "+kind.unit
+    return sensorNumber(value,kind:kind)+(kind.unit.isEmpty ? "":" "+kind.unit)
 }
 func sensorNumber(_ value:Double?,kind:HardwareSensorKind)->String {
     guard let value else{return "—"}
@@ -257,7 +261,9 @@ func sensorNumber(_ value:Double?,kind:HardwareSensorKind)->String {
     case .voltage,.current:format="%.3f"
     case .frequency:format="%.0f"           // MHz: 1234 rather than 1234.567
     case .illuminance:format="%.0f"         // lux: integer precision is enough
-    case .memory:format="%.0f"              // MB: integers are enough
+    case .memory,.capacity,.duration,.signal:format="%.0f"
+    case .percentage,.refreshRate:format="%.2f"
+    case .luminance,.frameRate:format="%.1f"
     }
     return String(format:format,value)
 }

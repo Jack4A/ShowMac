@@ -63,11 +63,7 @@ enum StatusCardSource:Codable,Hashable,Identifiable {
         guard let value else{return "—"}
         if case .metric(let kind)=self,kind.isPower {return String(format:"%.1f",value)}
         if case .sensor(let ref)=self {
-            switch ref.kind {
-            case .power:return String(format:"%.2f",value)
-            case .voltage,.current:return String(format:"%.3f",value)
-            default:break
-            }
+            return sensorNumber(value,kind:ref.kind)
         }
         return String(format:"%.0f",value)
     }
@@ -174,7 +170,7 @@ struct StatusMetricCard:View {
         if case .metric(let kind)=source,let sensor=kind.gpuSensorKind {
             return sensorTrendScale(full,kind:sensor)
         }
-        if let sensor=source.sensor?.kind,[HardwareSensorKind.frequency,.memory,.illuminance].contains(sensor) {
+        if let sensor=source.sensor?.kind {
             return sensorTrendScale(full,kind:sensor)
         }
         let values=full.compactMap(\.value)+[source.value(readings)].compactMap{$0}
