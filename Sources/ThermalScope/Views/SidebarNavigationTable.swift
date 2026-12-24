@@ -56,7 +56,10 @@ struct SidebarNavigationTable:NSViewRepresentable {
         scroll.setContentHuggingPriority(.defaultLow,for:.vertical)
         scroll.setContentCompressionResistancePriority(.defaultLow,for:.vertical)
         scroll.drawsBackground=false;scroll.borderType = .noBorder
-        scroll.hasVerticalScroller=false
+        scroll.contentView=SidebarClipView()
+        scroll.contentView.drawsBackground=false
+        scroll.automaticallyAdjustsContentInsets=false
+        scroll.hasVerticalScroller=false;scroll.hasHorizontalScroller=false
         scroll.horizontalScrollElasticity = .none;scroll.verticalScrollElasticity = .none
         let column=NSTableColumn(identifier:NSUserInterfaceItemIdentifier("destination"))
         column.resizingMask = []
@@ -187,7 +190,17 @@ struct SidebarNavigationTable:NSViewRepresentable {
     }
 }
 
-final class SidebarScrollView:NSScrollView {}
+// Keep NSTableView selection and keyboard navigation, but never pan the source list.
+final class SidebarScrollView:NSScrollView {
+    override func scrollWheel(with event:NSEvent) {}
+}
+
+private final class SidebarClipView:NSClipView {
+    override func constrainBoundsRect(_ proposedBounds:NSRect)->NSRect {
+        NSRect(origin:.zero,size:proposedBounds.size)
+    }
+    override func scroll(to newOrigin:NSPoint) {super.scroll(to:.zero)}
+}
 
 private final class SidebarTableView:NSTableView {
     private(set) var reselecting=false

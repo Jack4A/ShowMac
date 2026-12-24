@@ -12,7 +12,7 @@ struct MetricDetailView:View {
     var current:Double? {readings.value(kind)}
     private var reading:LiveMetricReading {
         let level=MetricWarningBands.current(current,points:kind == .cpuUsage ? history.menuCPU:[],at:history.end,kind:kind,enabled:model.menuCPUWarnings)
-        let date=kind == .memory || kind == .battery ? readings.telemetry?.date:readings.snapshot?.date
+        let date=kind.usesSystemTelemetry ? readings.telemetry?.date:readings.snapshot?.date
         return LiveMetricReading(kind:kind,value:current,date:date,level:level)
     }
     var body:some View {
@@ -374,12 +374,12 @@ private struct MetricTrendChart<Directions:View>:View {
         let range=scale
         let tone=MonitorAppearance.color(kind)
         let runs=MetricWarningBands.runs(full,kind:kind,enabled:warningsEnabled,budget:240)
-        let series=MetricPlotView.metricSeries(runs,normal:tone,filled:filled,divisor:divisor)
+        let series=MetricPlotView.metricSeries(runs,normal:tone,filled:filled,divisor:divisor,curved:kind.isPower)
         MetricPlotView(series:series,xRange:start.timeIntervalSince1970...end.timeIntervalSince1970,
                        yRange:(range.lowerBound/divisor)...(range.upperBound/divisor),axes:true,xLabel:MetricPlotView.timeLabel(span:end.timeIntervalSince(start)),
                        selection:hovered.flatMap{point in point.value.map{.init(x:point.date.timeIntervalSince1970,y:$0/divisor)}},
                        selectionColor:tone,onInspect:{value in
-            hovered=value.flatMap{MetricPlot.nearest(full,to:Date(timeIntervalSince1970:$0),maximumDistance:kind == .memory || kind == .battery ? 30:15)}
+            hovered=value.flatMap{MetricPlot.nearest(full,to:Date(timeIntervalSince1970:$0),maximumDistance:kind.usesSystemTelemetry ? 30:15)}
         }).frame(height:layout.short && kind == .memory ? 152:184+layout.extra*0.5).accessibilityElement(children:.ignore).accessibilityLabel(L(kind.title)+" · "+L("趋势图"))
 
     }

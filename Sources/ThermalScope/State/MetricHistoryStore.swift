@@ -4,6 +4,13 @@ import ThermalCore
 enum MetricKind:String,Identifiable,CaseIterable,Codable {
     case cpuTemperature,gpuTemperature,storageTemperature,cpuUsage,memory,fan,power,chargingPower,dischargingPower,battery,download,upload,gpuClock,gpuMemory
     var id:String {rawValue}
+    // All four values use the slower system telemetry clock (about 25 s).
+    var usesSystemTelemetry:Bool {
+        switch self {
+        case .memory,.battery,.chargingPower,.dischargingPower:return true
+        default:return false
+        }
+    }
     var title:String {
         switch self {
         case .cpuTemperature:return "CPU 温度"
@@ -83,7 +90,7 @@ enum MetricKind:String,Identifiable,CaseIterable,Codable {
     }
     func resumeVisualUpdates(){revision &+= 1}
     private func append(_ kind:MetricKind,value:Double?,date:Date) {
-        var history=histories[kind] ?? MetricHistory(maximumGap:kind == .memory || kind == .battery ? 35:15);history.append(value,at:date);histories[kind]=history
+        var history=histories[kind] ?? MetricHistory(maximumGap:kind.usesSystemTelemetry ? 35:15);history.append(value,at:date);histories[kind]=history
     }
     func points(_ kind:MetricKind,minutes:Int)->[MetricPoint] {histories[kind]?.window(ending:end,seconds:Double(minutes)*60) ?? []}
     var menuCPU:[MetricPoint] {histories[.cpuUsage]?.window(ending:end,seconds:120) ?? []}

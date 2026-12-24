@@ -18,6 +18,9 @@ import WidgetUI
               let table=scroll.documentView as? NSTableView else {
             throw ScopeError.message("Missing sidebar table")
         }
+        scroll.contentView.scroll(to:NSPoint(x:60,y:500))
+        table.scrollRowToVisible(table.numberOfRows-1)
+        guard scroll.contentView.bounds.origin == .zero else {throw ScopeError.message("Sidebar scrolled out of view")}
         func select(_ title:String)throws {
             guard let index=(0..<table.numberOfRows).first(where:{row in
                 (table.view(atColumn:0,row:row,makeIfNecessary:true) as? NSTableCellView)?.textField?.stringValue==L(title)
