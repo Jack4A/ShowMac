@@ -1,14 +1,14 @@
-showmac 1.18.37 — Apple Silicon arm64 实验版 / Experimental Build
-macOS 11+ · build 304 · ad-hoc signed · not notarized
+showmac 1.18.38 — Apple Silicon arm64 实验版 / Experimental Build
+macOS 11+ · build 305 · ad-hoc signed · not notarized
 
 兼容性：已检查主程序、辅助程序与小组件的实际 macOS 11.0 部署目标、弱链接及随包 Swift 运行库。macOS 11/12 真机运行验证仍待完成。
 Compatibility: Deployment stamps, weak frameworks and bundled Swift runtimes are checked; physical-device runtime validation on macOS 11/12 remains pending.
 
 简体中文
-1. 打开 https://show-mac.cc/zh/#download，下载 showmac-1.18.37-macOS-arm64.zip，也可从 GitHub Releases 下载。
+1. 打开 https://show-mac.cc/zh/#download，下载 showmac-1.18.38-macOS-arm64.zip，也可从 GitHub Releases 下载。
 2. 解压，将 showmac.app 拖到“应用程序”后打开。仅用于 Apple Silicon Mac。
-3. 点击顶部状态栏图标，从面板打开控制台；在“设置 → 语言”选择简体中文或 English。支持的 Mac 默认显示实时功率。首次进入“状态栏与小组件”时可练习拖放。可在预览中添加今日 Token 和剩余额度。符合条件的 MacBook 可在“电脑管理 → Mac mini 模式”设置接电合盖运行。
-4. 此版本支持实验性独立风扇档位与温度曲线；首次接管需要系统管理员授权，可从“风扇测试”执行 5 秒验证。选档立即生效，曲线修改需确认应用后生效，默认持续控制，退出时交回系统；可选定时结束，重启后可恢复所选场景。Intel 睿频和电源优化控制仍禁用。
+3. 点击顶部状态栏图标，从面板打开控制台；在“设置 → 语言”选择简体中文或 English。支持的 Mac 默认显示实时功率。在“传感器”中可查看本机保存的小时均值，最多保留 30 天。首次进入“状态栏与小组件”时可练习拖放。可在预览中添加今日 Token 和剩余额度。符合条件的 MacBook 可在“电脑管理 → Mac mini 模式”设置接电合盖运行。
+4. 此版本支持实验性独立风扇档位与温度曲线；首次接管需要系统管理员授权，可从“风扇测试”执行 5 秒验证。选档立即生效，温度控制页分别显示曲线目标、控制目标和实际转速。曲线修改需确认应用后生效，默认持续控制，退出时交回系统；可选定时结束，重启后可恢复所选场景。Intel 睿频和电源优化控制仍禁用。
 5. CPU/内存/进程/电池等可用读数依赖系统接口；温度和风扇传感器可能不可用，缺失值保持缺失。
 
 硬件验证范围见源码 docs/APPLE_SILICON_FANS.txt；构建清单中的静态检查不代表每台Apple Silicon机型都已验证。
@@ -18,10 +18,10 @@ Compatibility: Deployment stamps, weak frameworks and bundled Swift runtimes are
 完整下载本架构四个附件后运行：shasum -a 256 -c SHA256SUMS-arm64.txt。
 
 English
-1. Open https://show-mac.cc/en/#download and download showmac-1.18.37-macOS-arm64.zip, or use GitHub Releases.
+1. Open https://show-mac.cc/en/#download and download showmac-1.18.38-macOS-arm64.zip, or use GitHub Releases.
 2. Extract it and drag showmac.app into Applications. This package is for Apple Silicon Macs.
-3. Click the menu bar item and open the console from its panel. Select English or Simplified Chinese in Settings → Language. Supported Macs show power by default. Open Menu & Widgets to practice dragging and add today’s tokens or remaining quota. On supported MacBooks, open Mac Management → Mac mini mode to configure closed-lid operation on external power.
-4. This version supports experimental independent fan presets and temperature curves. Authorize through macOS on first use; a five-second verification is available under Fan test. Presets apply immediately, curve edits take effect after confirmation, and control continues until stopped or the app quits; timers and relaunch restoration are available. Intel Turbo and power-optimization controls remain disabled.
+3. Click the menu bar item and open the console from its panel. Select English or Simplified Chinese in Settings → Language. Supported Macs show power by default. Open Sensors to view up to 30 days of hourly averages stored on this Mac. Open Menu & Widgets to practice dragging and add today’s tokens or remaining quota. On supported MacBooks, open Mac Management → Mac mini mode to configure closed-lid operation on external power.
+4. This version supports experimental independent fan presets and temperature curves. Compare curve targets, control targets and measured fan speeds in Thermal control. Authorize through macOS on first use; a five-second verification is available under Fan test. Presets apply immediately, curve edits take effect after confirmation, and control continues until stopped or the app quits; timers and relaunch restoration are available. Intel Turbo and power-optimization controls remain disabled.
 5. Available CPU, memory, process and battery readings depend on system interfaces. Temperature and fan sensors may be unavailable; missing readings stay missing.
 
 See docs/APPLE_SILICON_FANS.txt in the source for hardware validation scope; static build checks do not validate every Apple Silicon model.
@@ -31,7 +31,7 @@ It shares the Intel build's application identifier; replace the existing app rat
 Download all four arm64 assets into one folder and run: shasum -a 256 -c SHA256SUMS-arm64.txt.
 
 Assets / 附件
-showmac-1.18.37-macOS-arm64.zip
+showmac-1.18.38-macOS-arm64.zip
 INSTALL-arm64.txt
 release-manifest-arm64.json
 SHA256SUMS-arm64.txt

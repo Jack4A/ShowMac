@@ -69,7 +69,7 @@ public struct Snapshot: Codable, Identifiable {
     public let date: Date
     public let cpuUsage: Double?
     public let sensors: [SensorReading]
-    public let fans: [FanReading]
+    public private(set) var fans: [FanReading]
     public let speedLimit: Int?
     public let schedulerLimit: Int?
     public let availableCPUs: Int?
@@ -90,6 +90,12 @@ public struct Snapshot: Codable, Identifiable {
         self.additionalSensors=additionalSensors
     }
     public var id: Date { date }
+    /// A fan readback does not advance the time of the full system sample.
+    public func replacingFans(_ fans:[FanReading])->Snapshot {
+        var copy=self
+        copy.fans=fans
+        return copy
+    }
     public var cpuTemperature: Double? { temperature(.cpu) }
     public func temperature(_ category:SensorCategory,platform:SensorNamingPlatform = .current)->Double? {
         sensors.filter { SensorCategory.category(for:$0.key,platform:platform)==category }

@@ -46,11 +46,13 @@ public struct FanTarget:Codable,Equatable,Identifiable {
 }
 public struct FanSessionStatus:Codable,Equatable {
     public let remainingSeconds:Double
+    public let input:FanControlInput?
     public let targets:[FanTarget]
     public let protectionActive:Bool
     public let continuous:Bool?
-    public init(remainingSeconds:Double,targets:[FanTarget],protectionActive:Bool,continuous:Bool=false) {
+    public init(remainingSeconds:Double,targets:[FanTarget],protectionActive:Bool,continuous:Bool=false,input:FanControlInput?=nil) {
         self.remainingSeconds=remainingSeconds;self.targets=targets;self.protectionActive=protectionActive;self.continuous=continuous ? true:nil
+        self.input=input
     }
 }
 public struct ControlReply:Codable {

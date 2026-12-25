@@ -569,6 +569,17 @@ import WidgetUI
                                               mode:.system,sceneName:nil,busy:false,onApply:{_ in})
                     _=try render(editor.padding(12).background(Palette.canvas).preferredColorScheme(model.colorScheme),
                                  name:theme+"-thermal-edit-popover",size:CGSize(width:680,height:392));count+=1
+                    // Deliberately use a different temperature than the dashboard.
+                    let decision=Snapshot(date:date,cpuUsage:nil,sensors:[.init(key:"TC0F",label:"CPU",celsius:55)],
+                                          fans:fans,speedLimit:nil,schedulerLimit:nil,availableCPUs:nil,totalCPUs:8,
+                                          thermalState:0,thermalWarning:nil,turbo:.unsupported,acPower:true,lowPower:false,smcAvailable:true)
+                    let status=FanSessionStatus(remainingSeconds:0,targets:[.init(id:first.id,rpm:3800),.init(id:1,rpm:4200)],
+                                                protectionActive:false,continuous:true,input:FanControlInput(decision))
+                    let active=FanCurveEditor(savedCurve:.balanced,draft:.constant(nil),sample:update,mode:.balanced,
+                                              sceneName:nil,busy:false,onApply:{_ in},status:status)
+                    guard active.controlTemperature==55 else{throw ScopeError.message("Curve used a stale dashboard temperature")}
+                    _=try render(active.padding(12).background(Palette.canvas).preferredColorScheme(model.colorScheme),
+                                 name:theme+"-thermal-live-popover",size:CGSize(width:680,height:368));count+=1
                 }
             }
         }

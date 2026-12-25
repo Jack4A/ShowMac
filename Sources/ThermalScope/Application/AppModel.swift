@@ -48,6 +48,7 @@ struct TimelineEvent: Identifiable {
     var isFanControlPreview:Bool {fanPreview != nil}
     @Published var authorizationReady=false
     private var lastHelperPoll=Date.distantPast
+    private var fanReadbackID=0
     @Published var menuItems:[MenuMetric]=(UserDefaults.standard.stringArray(forKey:"menuItems") ?? ["temperature","cpu","power"]).compactMap(MenuMetric.init(rawValue:)) {
         didSet { persistMenuSetting(menuItems.map(\.rawValue),forKey:"menuItems");updateMenu() }
     }
@@ -161,6 +162,7 @@ struct TimelineEvent: Identifiable {
         visualUpdatesEnabled=enabled
         if enabled {
             readings.resumeVisualUpdates();metricHistory.resumeVisualUpdates();sensorHistory.resumeVisualUpdates();timeline.resumeVisualUpdates();fanControl.resumeVisualUpdates();electricity.resumeVisualUpdates()
+            resumeFanReadback()
         }
     }
     private func receiveTelemetry(_ value:SystemTelemetry) {
@@ -278,7 +280,11 @@ struct TimelineEvent: Identifiable {
             })
         }
         observers.append(center.addObserver(forName:NSWorkspace.willSleepNotification,object:nil,queue:.main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.electricity.suspend();self?.fanSuspending=true;self?.stopCooling() }
+            MainActor.assumeIsolated {
+                self?.electricity.suspend();self?.fanSuspending=true
+                self?.fanReadbackID &+= 1
+                self?.stopCooling()
+            }
         })
         observers.append(center.addObserver(forName:NSWorkspace.didWakeNotification,object:nil,queue:.main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -342,13 +348,7 @@ struct TimelineEvent: Identifiable {
         else if !sample.fans.isEmpty && sample.fans.allSatisfy({$0.manual==true}) { observedMode="外部控制" }
         else { observedMode=nil }
         timeline.append(sample,mode:observedMode,publish:visualUpdatesEnabled)
-        if Date().timeIntervalSince(lastHelperPoll)>=3 {
-            lastHelperPoll=Date()
-            if let fanPreview {receiveControl(.success(fanPreview.status()),poll:true)}
-            else {controller.poll { [weak self] result in
-                DispatchQueue.main.async { self?.receiveControl(result,poll:true) }
-            }}
-        }
+        if Date().timeIntervalSince(lastHelperPoll)>=3 {pollControl()}
         history.append(sample)
         let cutoff=Date().addingTimeInterval(-1800)
         history.removeAll { $0.date<cutoff }
@@ -370,7 +370,47 @@ struct TimelineEvent: Identifiable {
     private func conflictingApp(_ names:[String]) -> String? {
         NSWorkspace.shared.runningApplications.compactMap(\.localizedName).first { name in names.contains { name.localizedCaseInsensitiveContains($0) } }
     }
-    private func receiveControl(_ result:Result<ControlReply,Error>,poll:Bool=false) {
+    private func pollControl() {
+        lastHelperPoll=Date()
+        if let fanPreview {receiveControl(.success(fanPreview.status()),poll:true)}
+        else {controller.poll { [weak self] result in
+            DispatchQueue.main.async { self?.receiveControl(result,poll:true) }
+        }}
+    }
+    func resumeFanReadback() {
+        guard coolingToken != nil,visualUpdatesEnabled,navigation.page == .thermal,tab==0,!busy else{return}
+        fanReadbackID &+= 1
+        readBackFans(fanReadbackID)
+    }
+    // Read actual RPM during spin-up, then follow the helper's control ticks
+    // while this page is visible. Keep history on the normal sample schedule.
+    private func readBackFans(_ id:Int,afterCommand:Bool=false,fastReads:Int=0) {
+        guard id==fanReadbackID,!fanSuspending else{return}
+        guard afterCommand || (visualUpdatesEnabled && navigation.page == .thermal && tab==0) else{return}
+        let sampler=self.sampler
+        queue.async { [weak self] in
+            let fans=sampler.readFans()
+            DispatchQueue.main.async {
+                guard let self,id==self.fanReadbackID,!self.fanSuspending,let current=self.snapshot else{return}
+                let updated=current.replacingFans(fans)
+                let sample=self.fanPreview?.decorate(updated) ?? updated
+                if current.fans.map(\.manual) != sample.fans.map(\.manual) {self.objectWillChange.send()}
+                self.readings.update(sample,network:self.readings.network,publish:self.visualUpdatesEnabled)
+                self.statusChanged?(sample)
+                if afterCommand {self.evaluateFanAutomation()}
+                guard self.visualUpdatesEnabled,self.navigation.page == .thermal,self.tab==0 else{return}
+                if self.coolingToken != nil,!self.busy,
+                   sample.fans.contains(where:{$0.manual != true}) || Date().timeIntervalSince(self.lastHelperPoll)>=0.9 {
+                    self.pollControl()
+                }
+                guard fastReads>0 || self.coolingToken != nil else{return}
+                DispatchQueue.main.asyncAfter(deadline:.now()+(fastReads>0 ? 0.5:1)) { [weak self] in
+                    self?.readBackFans(id,fastReads:max(0,fastReads-1))
+                }
+            }
+        }
+    }
+    private func receiveControl(_ result:Result<ControlReply,Error>,poll:Bool=false,fanOnly:Bool=false) {
         if !poll { busy=false }
         switch result {
         case .success(let reply):
@@ -403,23 +443,28 @@ struct TimelineEvent: Identifiable {
             authorizationReady=false;coolingToken=nil;requestedProfile=nil;sessionCurve=nil;activeFanSceneID=nil
             report(error.localizedDescription,error:true)
         }
-        if !poll {refresh()}
+        if !poll {
+            if fanOnly,snapshot != nil {readBackFans(fanReadbackID,afterCommand:true,fastReads:12)}
+            else {refresh()}
+        }
     }
     private func control(_ request:ControlRequest,completion:((Result<ControlReply,Error>)->Void)?=nil) {
         guard AppDistribution.hardwareControlAvailable else {let error=ScopeError.message(L(AppDistribution.monitoringOnlyMessage));report(error.localizedDescription,error:true);completion?(.failure(error));return}
         guard !busy else {completion?(.failure(ScopeError.message("另一项操作尚未完成")));return}
         busy=true
         report(authorizationReady ? "正在应用，等待硬件确认…":"首次控制需要系统授权；本次运行内复用原生连接…",error:false)
+        let fanOnly=request.command=="auto" || request.command=="test-fans" || (request.command=="profile" && request.profile=="custom")
+        if fanOnly || request.command=="profile" {fanReadbackID &+= 1}
         if let fanPreview {
             Task { @MainActor [weak self] in
                 try? await Task.sleep(nanoseconds:700_000_000)
                 let result=Result {try fanPreview.handle(request)}
-                self?.receiveControl(result);completion?(result)
+                self?.receiveControl(result,fanOnly:fanOnly);completion?(result)
             }
             return
         }
         controller.request(request) { [weak self] result in
-            DispatchQueue.main.async {self?.receiveControl(result);completion?(result)}
+            DispatchQueue.main.async {self?.receiveControl(result,fanOnly:fanOnly);completion?(result)}
         }
     }
     func updateDNS(_ change:DNSChange?,completion:@escaping(Bool)->Void) {

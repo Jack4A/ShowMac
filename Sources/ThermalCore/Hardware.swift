@@ -11,14 +11,14 @@ public final class SMC {
     public func temperatureKeys()->[String] {
         sensorKeys().filter{$0.kind == .temperature}.map(\.key)
     }
-    public func sensorKeys()->[(key:String,kind:HardwareSensorKind)] {
+    public func sensorKeys(including include:(String)->Bool = {_ in true})->[(key:String,kind:HardwareSensorKind)] {
         guard let count=number("#KEY"),count>0,count<=10000 else { return [] }
         var result:[(key:String,kind:HardwareSensorKind)]=[]
         for index in 0..<Int(count) {
             var bytes=[CChar](repeating:0,count:5)
             guard ts_smc_key_at_index(connection,UInt32(index),&bytes)==0,[84,80,86,73].contains(bytes[0]) else { continue }
             let key=String(cString:bytes)
-            guard var value=try? raw(key),let kind=HardwareSensorKind.smcKind(key:key,type:value.type,size:value.size),
+            guard include(key),var value=try? raw(key),let kind=HardwareSensorKind.smcKind(key:key,type:value.type,size:value.size),
                   kind.valid(ts_decode(&value)) != nil else {continue}
             result.append((key,kind))
         }
@@ -85,6 +85,47 @@ public final class SMC {
     }
 }
 
+private let temperatureCandidates=[("TC0F","CPU die"),("TC0D","CPU diode"),("TC0P","CPU proximity"),("TC0E","CPU PECI"),("TC0H","CPU heatsink"),("TG0D","GPU diode"),("TG0P","GPU proximity")]
+    + (0..<10).map { ("TC\($0)C","CPU core sensor \($0)") }
+
+/// Used on the fan worker only. Cache probe identities, never temperatures.
+/// Keep every source used by CurvePolicy, even for a single-sensor curve.
+public final class FanTemperatureSampler {
+    private let smc:SMC
+    private var keys=Set<String>()
+    private var discoverAt=0.0
+
+    public init(smc:SMC) {self.smc=smc}
+
+    public func sample()->Snapshot {
+        let now=ts_continuous_seconds()
+        if now>=discoverAt {
+            let probes=smc.sensorKeys {key in
+                guard key.first=="T" else {return false}
+                switch SensorCategory.category(for:key) {
+                case .cpu,.gpu,.storage:return true
+                default:return false
+                }
+            }
+            keys.formUnion(probes.map(\.key))
+            for (key,_) in temperatureCandidates where !keys.contains(key) && HardwareSensorKind.temperature.valid(smc.number(key)) != nil {
+                keys.insert(key)
+            }
+            discoverAt=now+120
+        }
+        let sensors=keys.compactMap {key -> SensorReading? in
+            guard let value=HardwareSensorKind.temperature.valid(smc.number(key)) else {return nil}
+            return SensorReading(key:key,label:key,celsius:value)
+        }
+        let process=ProcessInfo.processInfo
+        let reading=Snapshot(date:Date(),cpuUsage:nil,sensors:sensors,fans:[],speedLimit:nil,schedulerLimit:nil,
+                             availableCPUs:nil,totalCPUs:process.processorCount,thermalState:process.thermalState.rawValue,
+                             thermalWarning:nil,turbo:.unknown,acPower:nil,lowPower:false,smcAvailable:smc.available)
+        if reading.cpuTemperature==nil {discoverAt=0}
+        return reading
+    }
+}
+
 /// Used only on the sampler queue. No subprocesses or polling of `top`.
 public enum SystemCapabilities {
     public static var lowPowerMode:Bool {
@@ -107,6 +148,10 @@ public final class HardwareSampler: @unchecked Sendable {
     private var turbo: TurboState = .unknown
     public init() {}
     public func reset() { lock.lock();defer { lock.unlock() };previous=nil; platformSampler=PlatformSampler(); smc.reopen();knownSensors=[];needsDiscovery=true }
+    public func readFans()->[FanReading] {
+        lock.lock();defer {lock.unlock()}
+        return smc.fans()
+    }
     public func sample() -> Snapshot {
         lock.lock();defer { lock.unlock() }
         var counters=TSTicks()
@@ -117,8 +162,7 @@ public final class HardwareSampler: @unchecked Sendable {
             previous=now
         }
         if needsDiscovery || ticks % 60 == 0 {
-            var candidates=[("TC0F","CPU die"),("TC0D","CPU diode"),("TC0P","CPU proximity"),("TC0E","CPU PECI"),("TC0H","CPU heatsink"),("TG0D","GPU diode"),("TG0P","GPU proximity")]
-            candidates += (0..<10).map { ("TC\($0)C","CPU core sensor \($0)") }
+            let candidates=temperatureCandidates
             let names=Dictionary(uniqueKeysWithValues:candidates)
             var discovered=smc.sensorKeys().map {item in
                 (key:item.key,label:names[item.key] ?? (item.kind == .temperature ? SensorCategory.category(for:item.key).rawValue+" · "+item.key:item.key),kind:item.kind)

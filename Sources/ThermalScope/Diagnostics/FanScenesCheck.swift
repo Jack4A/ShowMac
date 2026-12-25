@@ -42,6 +42,10 @@ import ThermalCore
         var curve=scene.curve;curve.sensor = .gpu;curve.movePoint(1,temperature:54.125,percent:45.25)
         model.applyEditedFanCurve(curve);try await settled(model)
         try require(model.fanScenes.scenes.first{$0.id==scene.id}?.curve==curve && model.sessionCurve==curve,"Editing a named curve lost its scene or sensor")
+        let response=model.fanControl.status
+        try require(response?.input?.temperature(.gpu)==60 && response?.input?.temperature(.hottest)==65,"Lost the selected GPU input or the independent CPU input")
+        let expected=CurvePolicy.rpm(percent:response?.protectionActive==true ? 100:curve.percent(at:60),minimum:1000,maximum:4900)
+        try require(response?.targets.first?.rpm==expected,"GPU-only curve used the hotter CPU instead")
         try require(model.renameFanScene(scene.id,name:"Fixture renamed") && model.activeFanScene?.name=="Fixture renamed","Scene rename lost stable identity")
         let saved=FanSceneConfiguration.decode(try JSONEncoder().encode(model.fanScenes))
         try require(saved.resumeSelection == .scene(scene.id) && saved.curve(custom:.balanced)==curve,"Restart intent or curve did not round trip")

@@ -14,10 +14,11 @@ struct FanControlPage:View {
     init(model:AppModel) {self.model=model;self.readings=model.readings;self.control=model.fanControl;self.navigation=model.navigation}
     private var available:Bool {ControlAvailability.fansAvailable(readings.snapshot)}
     private var hasControl:Bool {model.coolingToken != nil || draft != nil || available}
+    private var input:FanControlInput? {control.status?.input ?? readings.snapshot.map(FanControlInput.init)}
     var body:some View {
         ScrollView(showsIndicators:false) {
             VStack(alignment:.leading,spacing:layout.sectionGap) {
-                FanLiveReadings(model:model,readings:readings,history:model.metricHistory,sensors:model.sensorHistory)
+                FanLiveReadings(model:model,readings:readings,history:model.metricHistory,sensors:model.sensorHistory,input:input)
                 if hasControl {
                     modePanel
                     if model.systemFanHeatWarning {
@@ -25,7 +26,8 @@ struct FanControlPage:View {
                             .font(AppTypography.caption).foregroundColor(Palette.warmReading).fixedSize(horizontal:false,vertical:true)
                     }
                     FanCurveEditor(savedCurve:curve,draft:$draft,sample:readings.snapshot,mode:model.activeFanStrategy,
-                                   sceneName:model.activeFanScene?.name,busy:model.busy,onApply:model.applyEditedFanCurve)
+                                   sceneName:model.activeFanScene?.name,busy:model.busy,onApply:model.applyEditedFanCurve,
+                                   status:control.status)
                     HStack(spacing:12) {
                         if model.systemFansAutomatic || model.coolingToken != nil {
                             Text(L(model.fanControlSummary)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
@@ -54,6 +56,7 @@ struct FanControlPage:View {
                 }
             }.consolePageContent().padding(.bottom,20)
         }.onAppear {
+                model.resumeFanReadback()
                 if navigation.showFanTroubleshooting {confirmTest=true;navigation.showFanTroubleshooting=false}
                 if navigation.showFanSceneManager {manageScenes=true;navigation.showFanSceneManager=false}
             }
@@ -94,9 +97,19 @@ struct FanControlPage:View {
             FanSceneControls(model:model,onManage:{manageScenes=true}).disabled(draft != nil)
         }.subtlePanel(padding:16)
     }
+    private var protectionTitle:String {
+        let title=L("高温保护中")
+        switch control.status?.input?.protection {
+        case .cpu(let t):return title+" · CPU "+valueText(t,"%.1f")+"°C"
+        case .gpu(let t):return title+" · GPU "+valueText(t,"%.1f")+"°C"
+        case .storage(let t):return title+" · "+L("存储")+" "+valueText(t,"%.1f")+"°C"
+        case .system:return title+" · "+L("热压力")
+        case nil:return title
+        }
+    }
     @ViewBuilder private var statusLine:some View {
         if model.busy {ProgressView().appControlSize(.small);Text(L("正在应用…"))}
-        else if control.status?.protectionActive==true {Label(L("高温保护中"),systemImage:AppSymbols.resolve("shield.lefthalf.filled")).foregroundColor(.orange)}
+        else if control.status?.protectionActive==true {Label(protectionTitle,systemImage:AppSymbols.resolve("shield.lefthalf.filled")).foregroundColor(.orange)}
         else if model.coolingToken != nil {
             AppTimelineView(interval:1) {_ in
                 if control.status?.continuous==true {Text(L("持续控制"))}
@@ -116,15 +129,20 @@ private struct FanLiveReadings:View {
     @ObservedObject var readings:LiveReadings
     @ObservedObject var history:MetricHistoryStore
     @ObservedObject var sensors:SensorHistoryStore
+    let input:FanControlInput?
+
+    private func temperature(_ kind:MetricKind)->Double? {
+        kind == .cpuTemperature ? input?.cpu:input?.gpu
+    }
 
     var body:some View {
-        let temperatures=[MetricKind.cpuTemperature,.gpuTemperature].filter{readings.value($0) != nil}
+        let temperatures=[MetricKind.cpuTemperature,.gpuTemperature].filter{temperature($0) != nil}
         let fans=(readings.snapshot?.fans ?? []).filter{$0.rpm != nil}
         let count=temperatures.count+fans.count
         if count>0 {
             LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:12),count:min(count,4)),spacing:12) {
                 ForEach(temperatures) {kind in
-                    if let value=readings.value(kind) {
+                    if let value=temperature(kind) {
                         let component:SensorComponent=kind == .cpuTemperature ? .cpu:.gpu
                         tile(component,title:L(kind.title),value:value,points:history.points(kind,minutes:2),kind:kind,stacked:count>=4)
                     }

@@ -10,8 +10,34 @@ public enum CurveSensor:String,Codable,CaseIterable,Identifiable {
     case cpu="CPU",gpu="GPU",hottest="CPU / GPU 较高温"
     public var id:String { rawValue }
     public func temperature(in sample:Snapshot)->Double? {
-        switch self { case .cpu:return sample.cpuTemperature;case .gpu:return sample.temperature(.gpu);case .hottest:return [sample.cpuTemperature,sample.temperature(.gpu)].compactMap{$0}.max() }
+        temperature(cpu:sample.cpuTemperature,gpu:sample.temperature(.gpu))
     }
+    fileprivate func temperature(cpu:Double?,gpu:Double?)->Double? {
+        switch self {case .cpu:return cpu;case .gpu:return gpu;case .hottest:return [cpu,gpu].compactMap{$0}.max()}
+    }
+}
+
+/// The temperatures and system state used for a single control decision.
+public struct FanControlInput:Codable,Equatable {
+    public let cpu:Double?
+    public let gpu:Double?
+    public let storage:Double?
+    public let thermalState:Int
+    public init(_ sample:Snapshot) {
+        cpu=sample.cpuTemperature;gpu=sample.temperature(.gpu)
+        storage=sample.temperature(.storage);thermalState=sample.thermalState
+    }
+    public func temperature(_ source:CurveSensor)->Double? {
+        source.temperature(cpu:cpu,gpu:gpu)
+    }
+    public enum Protection:Equatable {case cpu(Double),gpu(Double),storage(Double),system}
+    public var protection:Protection? {
+        if let cpu,cpu>=92 {return .cpu(cpu)}
+        if let gpu,gpu>=88 {return .gpu(gpu)}
+        if let storage,storage>=75 {return .storage(storage)}
+        return (2...3).contains(thermalState) ? .system:nil
+    }
+    public var requiresMaximum:Bool {protection != nil}
 }
 public struct FanCurve:Codable,Equatable {
     public var points:[CurvePoint]
@@ -106,28 +132,51 @@ public enum CurvePolicy {
         return min(100,max(0,(rpm-minimum)/(maximum-minimum)*100))
     }
     public static func requiresMaximum(_ sample:Snapshot)->Bool {
-        (sample.cpuTemperature ?? 0)>=92 || (sample.temperature(.gpu) ?? 0)>=88 ||
-        (sample.temperature(.storage) ?? 0)>=75 || (2...3).contains(sample.thermalState)
+        FanControlInput(sample).requiresMaximum
     }
     public static func rpm(percent:Double,minimum:Double,maximum:Double)->Double {
         minimum+(maximum-minimum)*min(100,max(0,percent))/100
     }
-    public static func smooth(desired:Double,previous:Double?)->Double {
-        // Raise promptly, lower by at most 4 percentage points per 2-second sample.
-        guard let previous else { return desired }
-        return desired>=previous ? desired:max(desired,previous-4)
+    public static func smooth(desired:Double,previous:Double?,elapsed:Double=2,previousDemand:Double?=nil)->Double {
+        guard let previous,desired<previous else {return desired}
+        // Keep a single cool reading from causing a large drop. Once two
+        // readings agree on a drop, halve the confirmed gap each second.
+        let seconds=min(2,max(0,elapsed))
+        let confirmedGap=max(0,previous-max(desired,previousDemand ?? previous))
+        let drop=max(2*seconds,confirmedGap*(1-pow(0.5,seconds)))
+        return max(desired,previous-min(20*seconds,drop))
     }
 }
 public struct FanControlProgress {
     public let deadline:Double
+    public let input:FanControlInput
     public let targets:[FanTarget]
     public let protectionActive:Bool
 }
 public enum CurveLease {
+    struct Plan {
+        let curve:FanCurve
+        let deadline:Double
+        init(curve:FanCurve,duration:Double,continuous:Bool,now:Double) throws {
+            try curve.validate()
+            guard duration.isFinite,duration>0,duration<=86400 else {throw ScopeError.message("无效控制时长")}
+            self.curve=curve
+            deadline=continuous ? .infinity:now+duration
+        }
+    }
+
     public static func run(hardware:CoolingHardware,curve:FanCurve,duration:Double=1800,continuous:Bool=false,
                            sample:()->Snapshot,now:()->Double,isCancelled:()->Bool,wait:()->Void,onUpdate:(FanControlProgress)->Void = {_ in},onApplied:()->Void = {}) throws {
-        try curve.validate()
-        guard duration.isFinite,duration>0,duration<=86400 else { throw ScopeError.message("无效控制时长") }
+        let plan=try Plan(curve:curve,duration:duration,continuous:continuous,now:now())
+        try run(hardware:hardware,plan:plan,sample:sample,now:now,isCancelled:isCancelled,
+                waitUntil:{_ in wait();return nil},onUpdate:{progress,applied in
+                    onUpdate(progress)
+                    if applied {onApplied()}
+                })
+    }
+
+    static func run(hardware:CoolingHardware,plan initial:Plan,sample:()->Snapshot,now:()->Double,
+                    isCancelled:()->Bool,waitUntil:(Double)->Plan?,onUpdate:(FanControlProgress,Bool)->Void) throws {
         if isCancelled() { return }
         let fans=hardware.fans()
         guard !fans.isEmpty,fans.allSatisfy({$0.controllable && $0.manual==false && $0.minimum != nil && $0.maximum != nil}) else {
@@ -137,37 +186,57 @@ public enum CurveLease {
             guard let low=fan.minimum,let high=fan.maximum,low.isFinite,high.isFinite,low>0,high>=low,high<=12000 else { throw ScopeError.message("无法验证风扇额定范围") }
         }
         for fan in fans { try CoolingLease.validateInheritedTarget(hardware,fan:fan) }
-        let deadline=continuous ? Double.infinity:now()+duration
-        var active=false,previous:Double?
+        var plan=initial
+        var active=false,applying=true,previous:Double?,previousDemand:Double?
+        var sampledAt=now()
         var lastTargets:[Int:Double]=[:]
         do {
-            while now()<deadline && !isCancelled() {
-                let reading=sample()
-                guard reading.cpuTemperature != nil,let temperature=curve.sensor.temperature(in:reading),temperature.isFinite else {
+            while now()<plan.deadline && !isCancelled() {
+                let curve=plan.curve
+                let input=FanControlInput(sample())
+                guard input.cpu != nil,let temperature=input.temperature(curve.sensor),temperature.isFinite else {
                     throw ScopeError.message("控制温度传感器不可用，已停止曲线并恢复系统自动")
                 }
                 if active {
                     let current=hardware.fans()
                     for fan in fans {
-                        guard current.first(where:{$0.id==fan.id})?.manual==true,
+                        guard current.count==fans.count,let observed=current.first(where:{$0.id==fan.id}),
+                              observed.manual==true,observed.minimum==fan.minimum,observed.maximum==fan.maximum,
                               let target=hardware.target(fan.id),let expected=lastTargets[fan.id],abs(target-expected)<3 else {
                             throw ScopeError.message("风扇控制被改变或无法读取，已停止曲线")
                         }
                     }
                 }
-                let protection=CurvePolicy.requiresMaximum(reading)
+                let protection=input.requiresMaximum
                 let wanted=protection ? 100:curve.percent(at:temperature)
-                let percent=CurvePolicy.smooth(desired:wanted,previous:previous)
+                let time=now()
+                let percent=CurvePolicy.smooth(desired:wanted,previous:previous,elapsed:time-sampledAt,previousDemand:previousDemand)
+                let settled=percent==wanted && wanted==previousDemand
+                sampledAt=time
+                guard now()<plan.deadline,!isCancelled() else {break}
                 for fan in fans {
                     if !active { try hardware.setManual(fan.id,true) }
                     let rpm=CurvePolicy.rpm(percent:percent,minimum:fan.minimum!,maximum:fan.maximum!)
-                    if !active || abs((lastTargets[fan.id] ?? 0)-rpm)>=30 {
+                    // Keep the noise deadband for regular samples only. A deliberate
+                    // edit or thermal override must reach its exact target.
+                    let delta=abs((lastTargets[fan.id] ?? 0)-rpm)
+                    if !active || delta>=30 || ((applying || protection) && delta>0) || (settled && delta>=1) {
                         try hardware.setTarget(fan.id,rpm:rpm);lastTargets[fan.id]=rpm
                     }
                 }
-                onUpdate(FanControlProgress(deadline:deadline,targets:fanTargets(lastTargets),protectionActive:protection))
-                if !active { onApplied() }
-                active=true;previous=percent;wait()
+                active=true
+                guard now()<plan.deadline,!isCancelled() else {break}
+                onUpdate(FanControlProgress(deadline:plan.deadline,input:input,targets:fanTargets(lastTargets),protectionActive:protection),applying)
+                previous=percent;previousDemand=wanted
+                applying=false
+                if let next=waitUntil(min(plan.deadline,now()+1)) {
+                    guard now()<plan.deadline else {break}
+                    // A new curve starts at its own setpoint. Timer-only updates
+                    // keep the existing gradual cooldown.
+                    if next.curve != curve {previous=nil;previousDemand=nil}
+                    plan=next
+                    applying=true
+                }
             }
         } catch {
             let original=error

@@ -10,6 +10,7 @@ struct FanCurveEditor:View {
     let sceneName:String?
     let busy:Bool
     let onApply:(FanCurve)->Void
+    var status:FanSessionStatus?=nil
     private var curve:FanCurve {draft ?? savedCurve}
     private var editing:Bool {draft != nil}
     private var editable:Bool {editing && !busy && available}
@@ -32,7 +33,8 @@ struct FanCurveEditor:View {
     var available:Bool {ControlAvailability.fansAvailable(sample)}
     var cpuSelected:Bool {curve.sensor != .gpu}
     var gpuSelected:Bool {curve.sensor != .cpu}
-    var controlTemperature:Double? {sample.flatMap{curve.sensor.temperature(in:$0)}}
+    private var input:FanControlInput? {status?.input ?? sample.map(FanControlInput.init)}
+    var controlTemperature:Double? {input?.temperature(curve.sensor)}
     func rpm(_ percent:Double)->Double {CurvePolicy.rpm(percent:percent,minimum:minimum,maximum:maximum)}
     var body:some View {
         VStack(alignment:.leading,spacing:12) {
@@ -69,6 +71,9 @@ struct FanCurveEditor:View {
                 Divider().opacity(0.45)
                 curveChart
             }.frame(height:max(198+layout.extra*0.74,CGFloat(curve.points.count+1)*25))
+            if !editing,!preview,let status,let temperature=status.input?.temperature(curve.sensor) {
+                targetReadings(status,temperature:temperature)
+            }
             if editing {
                 HStack {
                     Text(L("连续拖动调节，末端点设置最高转速")).foregroundColor(Palette.secondaryText)
@@ -85,7 +90,7 @@ struct FanCurveEditor:View {
                 editorActions
             }
             if !available && !AppDistribution.isAppStore {Text(L("风扇或温度读数不可用，暂不能调速。")).font(.system(size:12)).foregroundColor(.orange)}
-            else if gpuSelected,sample?.temperature(.gpu)==nil {
+            else if gpuSelected,input?.gpu==nil {
                 Text(L(curve.sensor == .hottest ? "GPU 温度暂不可读，当前参考 CPU。":"GPU 温度暂不可读，无法按 GPU 调速。"))
                     .font(.system(size:12)).foregroundColor(.orange)
             }
@@ -94,6 +99,29 @@ struct FanCurveEditor:View {
                 if active {selectedPoint=min(selectedPoint,max(0,curve.points.count-1))}
             }
             .onChange(of:editable){_ in dragging=nil;original=nil}
+    }
+    private func targetReadings(_ status:FanSessionStatus,temperature:Double)->some View {
+        let percent=curve.percent(at:temperature)
+        return VStack(spacing:6) {
+            ForEach(status.targets) {target in
+                if let fan=sample?.fans.first(where:{$0.id==target.id}),let low=fan.minimum,let high=fan.maximum {
+                    let expected=CurvePolicy.rpm(percent:percent,minimum:low,maximum:high)
+                    HStack(spacing:8) {
+                        if status.targets.count>1 {Text(String(format:L("风扇 %d"),fan.id+1))}
+                        Text(L("曲线目标")+" "+valueText(expected)+" RPM")
+                        Spacer(minLength:2)
+                        Text(L("控制目标")+" "+valueText(target.rpm)+" RPM")
+                            .foregroundColor(status.protectionActive ? Palette.warmReading:Palette.primaryText)
+                        if !status.protectionActive,target.rpm-expected>=30 {
+                            Text(L("平滑降速中"))
+                        }
+                        Spacer(minLength:2)
+                        Text(L("实际转速")+" "+valueText(fan.rpm)+" RPM")
+                    }
+                }
+            }
+        }.font(AppTypography.caption).appMonospacedDigit().foregroundColor(Palette.secondaryText)
+            .lineLimit(1).minimumScaleFactor(0.8)
     }
     private var editorActions:some View {
         HStack(spacing:12) {
@@ -145,9 +173,9 @@ struct FanCurveEditor:View {
     }
     private func sourceToggle(_ source:CurveSensor)->some View {
         let selected=source == .cpu ? cpuSelected:gpuSelected
-        let temperature=sample.flatMap{source.temperature(in:$0)}
+        let temperature=input?.temperature(source)
         let isOnlySource=curve.sensor==source
-        let otherTemperature=sample.flatMap{(source == .cpu ? CurveSensor.gpu:.cpu).temperature(in:$0)}
+        let otherTemperature=input?.temperature(source == .cpu ? .gpu:.cpu)
         return Toggle(source.rawValue+" "+valueText(temperature,"%.1f")+"°C",isOn:Binding(get:{selected},set:{enabled in
             guard editable,var updated=draft else{return}
             updated.sensor=enabled ? .hottest:(source == .cpu ? .gpu:.cpu)
@@ -158,13 +186,32 @@ struct FanCurveEditor:View {
             .accessibilityIdentifier(source == .cpu ? "curveSourceCPU":"curveSourceGPU")
     }
     private var selectedMarker:MetricPlotView.Point? {
+        if !editing,!preview,let temperature=controlTemperature,(30...100).contains(temperature) {
+            return .init(x:temperature,y:rpm(curve.percent(at:temperature)))
+        }
         let index=dragging ?? selectedPoint
         guard editing,curve.points.indices.contains(index) else{return nil}
         let point=curve.points[index]
         return .init(x:point.temperature,y:rpm(point.percent))
     }
+    private var chartSeries:[MetricPlotView.Series] {
+        let color=MonitorAppearance.color(.fan)
+        let points=curve.points.map{MetricPlotView.Point(x:$0.temperature,y:rpm($0.percent))}
+        var series=[MetricPlotView.Series(id:"fan",points:points,color:color,filled:true,markers:true)]
+        // The controller holds the first and last setpoints outside the editable span.
+        if let first=points.first,first.x>30 {
+            series.append(.init(id:"low",points:[.init(x:30,y:first.y),first],color:color,dash:[4,4]))
+        }
+        if let last=points.last,last.x<100 {
+            series.append(.init(id:"high",points:[last,.init(x:100,y:last.y)],color:color,dash:[4,4]))
+        }
+        return series
+    }
     @ViewBuilder var curveChart:some View {
-        MetricPlotView(series:[.init(id:"fan",points:curve.points.map{.init(x:$0.temperature,y:rpm($0.percent))},color:MonitorAppearance.color(.fan),filled:true,markers:true)],xRange:30...100,yRange:minimum...(maximum+(maximum-minimum)*0.12),rules:sample.flatMap{curve.sensor.temperature(in:$0)}.map{[.init(id:"current",x:$0)]} ?? [],axes:true,xTicks:[30,40,50,60,70,80,90,100],xLabel:{String(format:"%.0f°C",$0)},selection:selectedMarker,selectionColor:Palette.violet,onDrag:{location,coordinates in
+        MetricPlotView(series:chartSeries,xRange:30...100,yRange:minimum...(maximum+(maximum-minimum)*0.12),
+                       rules:editing || preview ? controlTemperature.map{[.init(id:"current",x:$0)]} ?? []:[],
+                       axes:true,xTicks:[30,40,50,60,70,80,90,100],xLabel:{String(format:"%.0f°C",$0)},
+                       selection:selectedMarker,selectionColor:Palette.violet,onDrag:{location,coordinates in
             guard editable else{return}
             if dragging==nil {
                 let distances=curve.points.enumerated().map {index,point in

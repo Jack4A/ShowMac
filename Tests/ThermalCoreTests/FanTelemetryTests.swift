@@ -30,6 +30,7 @@ final class FanTelemetryTests {
         })
         expectEqual(updates.count,2)
         expectEqual(updates.map(\.deadline),[4,4])
+        expectEqual(updates.map(\.input.cpu),[60,95])
         expectEqual(updates.map(\.protectionActive),[false,true])
         expectEqual(updates.last?.targets.map(\.rpm),[5500,5500])
         expectEqual(fans.modes,[false,false])
@@ -41,10 +42,16 @@ final class FanTelemetryTests {
     func testReplyMetadataCompatibility() throws {
         let old=Data("{\"ok\":true,\"message\":\"automatic\"}".utf8)
         expectNil(try JSONDecoder().decode(ControlReply.self,from:old).fanStatus)
-        let status=FanSessionStatus(remainingSeconds:1200,targets:[FanTarget(id:0,rpm:2500),FanTarget(id:1,rpm:3200)],protectionActive:true)
+        let input=FanControlInput(CurveTests().snapshot(55,gpu:68,storage:76))
+        let status=FanSessionStatus(remainingSeconds:1200,targets:[FanTarget(id:0,rpm:2500),FanTarget(id:1,rpm:3200)],protectionActive:true,input:input)
         let reply=ControlReply(ok:true,message:"confirmed",session:"session",profile:"custom",fanStatus:status)
         let decoded=try JSONDecoder().decode(ControlReply.self,from:JSONEncoder().encode(reply))
         expectEqual(decoded.fanStatus,status)
+        expectEqual(decoded.fanStatus?.input?.temperature(.hottest),68)
+        expectEqual(decoded.fanStatus?.input?.temperature(.cpu),55)
+        expectEqual(decoded.fanStatus?.input?.requiresMaximum,true)
+        let legacy=Data(#"{"remainingSeconds":120,"targets":[],"protectionActive":false}"#.utf8)
+        expectNil(try JSONDecoder().decode(FanSessionStatus.self,from:legacy).input)
     }
     func testRPMInputUsesRatedRangeAndThermalRamp() {
         expectEqual(CurvePolicy.percent(rpm:2950,minimum:1000,maximum:4900),50)

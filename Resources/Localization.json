@@ -3657,6 +3657,22 @@
     "ja": "グラフのデータ",
     "ko": "그래프 데이터"
   },
+  "曲线目标": {
+    "en": "Curve target",
+    "ja": "曲線の目標",
+    "ko": "곡선 목표",
+    "de": "Kurvenziel",
+    "fr": "Cible de courbe",
+    "es": "Objetivo de curva"
+  },
+  "平滑降速中": {
+    "en": "Slowing gradually",
+    "ja": "徐々に減速中",
+    "ko": "서서히 감속 중",
+    "de": "Wird langsamer",
+    "fr": "Baisse progressive",
+    "es": "Bajada gradual"
+  },
   "曲线目标 %.1f°C → %.0f%%": {
     "de": "Kurvenziel %.1f°C → %.0f%%",
     "en": "Curve target %.1f°C → %.0f%%",

@@ -111,6 +111,32 @@ final class CurveTests {
         try CurveLease.run(hardware:fans,curve:.balanced,duration:4,sample:{self.snapshot(clock<2 ? 60:95)},now:{clock},isCancelled:{false},wait:{clock+=2})
         expectEqual(fans.targets,[5500,5500]);expectEqual(fans.modes,[false,false])
     }
+    func testThermalSpikeReturnsToCurve() throws {
+        for curve in [FanCurve.quiet,.balanced,.performance] {
+            let fans=FakeFans()
+            var clock=0.0,targets=[Double]()
+            try CurveLease.run(hardware:fans,curve:curve,duration:13,
+                sample:{self.snapshot(clock==1 || clock==12 ? 95:55)},now:{clock},
+                isCancelled:{false},wait:{clock+=1},onUpdate:{targets.append($0.targets[0].rpm)})
+            let target=CurvePolicy.rpm(percent:curve.percent(at:55),minimum:1800,maximum:5500)
+            expectEqual(targets.first,target)
+            expectEqual(targets[1],5500)
+            expectEqual(targets[2],5426)
+            expectTrue(zip(targets[1...10],targets[2...11]).allSatisfy{$0 >= $1 && $1 >= target})
+            expectEqual(targets[10],target)
+            expectEqual(targets.last,5500)
+        }
+    }
+    func testStableSmallChangesConvergeWithoutChasingNoise() throws {
+        let fans=FakeFans()
+        var clock=0.0,targets=[Double]()
+        let temperatures=[60.0,60.25,60,60.25,60.25,60.25]
+        try CurveLease.run(hardware:fans,curve:.balanced,duration:Double(temperatures.count),
+            sample:{self.snapshot(temperatures[Int(clock)])},now:{clock},isCancelled:{false},wait:{clock+=1},
+            onUpdate:{targets.append($0.targets[0].rpm)})
+        expectEqual(targets,[3095,3095,3095,3095,3113.5,3113.5])
+        expectEqual(fans.writes.filter{$0=="target0"}.count,2)
+    }
     func testMissingSensorRestoresAutomatic() {
         let fans=FakeFans();var clock=0.0
         expectThrows(try CurveLease.run(hardware:fans,curve:.balanced,duration:10,sample:{self.snapshot(clock<2 ? 60:nil)},now:{clock},isCancelled:{false},wait:{clock+=2}))
