@@ -634,6 +634,12 @@
     "ja": "GPU温度",
     "ko": "GPU 온도"
   },
+  "GPU 时钟": {
+    "en": "GPU clock"
+  },
+  "GPU 显存": {
+    "en": "GPU memory"
+  },
   "Intel 睿频": {
     "de": "Intel Turbo Boost",
     "en": "Intel Turbo Boost",
@@ -3384,7 +3390,7 @@
   },
   "显示内容": {
     "de": "Inhalte",
-    "en": "Display content",
+    "en": "Content",
     "es": "Contenido",
     "fr": "Contenu affiché",
     "ja": "表示内容",
@@ -4806,6 +4812,9 @@
   },
   "电池与闪电": {
     "en": "Battery and bolt"
+  },
+  "电源插头": {
+    "en": "Power plug"
   },
   "电池供电": {
     "de": "Batteriebetrieb",
@@ -7062,6 +7071,18 @@
   "设备总功耗": {
     "en": "Device power"
   },
+  "充电功率": {
+    "en": "Charging"
+  },
+  "放电功率": {
+    "en": "Discharging"
+  },
+  "今日累计": {
+    "en": "Today"
+  },
+  "仅统计充电时输入电池的功率，不包含适配器损耗。": {
+    "en": "Only power going into the battery while charging is counted. Adapter losses are excluded."
+  },
   "设备内部报告的总功耗，不包含所有插座侧损耗。": {
     "en": "Total power reported inside the device; excludes some wall-outlet losses."
   },
@@ -7213,8 +7234,8 @@
   "今日平均": {
     "en": "Today’s avg."
   },
-  "功率趋势": {
-    "en": "Power trend"
+  "总功耗趋势": {
+    "en": "System power trend"
   },
   "估算电费": {
     "en": "Estimated cost"
@@ -7291,6 +7312,27 @@
   "今日用电": {
     "en": "Today’s electricity"
   },
+  "今日输入": {
+    "en": "Input today"
+  },
+  "今日放电": {
+    "en": "Discharged today"
+  },
+  "今日充电": {
+    "en": "Charged today"
+  },
+  "所选时段没有功率记录": {
+    "en": "No power readings for this period"
+  },
+  "电池充电时会记录功率。可切换时间范围查看之前的记录。": {
+    "en": "Power is recorded while the battery charges. Select a longer range to see earlier readings."
+  },
+  "电池放电时会记录功率。可切换时间范围查看之前的记录。": {
+    "en": "Power is recorded while the battery discharges. Select a longer range to see earlier readings."
+  },
+  "此设备可能没有风扇，或系统没有提供转速读数。": {
+    "en": "This device may be fanless, or the system may not report fan speed."
+  },
   "设置电价，查看费用估算": {
     "en": "Set your rate to estimate cost"
   },
@@ -7356,6 +7398,15 @@
   },
   "Token 统计已暂停": {
     "en": "Token scanning is paused"
+  },
+  "缺少用量统计引擎，请重新安装完整的 ShowMac。": {
+    "en": "The usage engine is missing. Reinstall the full ShowMac app."
+  },
+  "用量刷新失败，请稍后重试。": {
+    "en": "Couldn’t refresh usage. Try again later."
+  },
+  "当前显示上次成功读取的用量。": {
+    "en": "Showing usage from the last successful scan."
   },
   "支持 Codex 与 Claude Code 的本机 JSONL 会话日志；没有日志的工具无法统计。": {
     "en": "Supports local Codex and Claude Code JSONL session logs. Tools without usage logs cannot be counted."
@@ -9115,5 +9166,305 @@
   },
   "跳过已变更的项目。清空废纸篓前，可在访达中放回原处。": {
     "en": "Changed items will be skipped. You can put items back in Finder until you empty the Trash."
+  },
+  "显示屏": {
+    "en": "Display"
+  },
+  "机身与环境": {
+    "en": "Body and environment"
+  },
+  "配件": {
+    "en": "Accessories"
+  },
+  "百分比": {
+    "en": "Percentage"
+  },
+  "电荷量": {
+    "en": "Charge"
+  },
+  "预计时长": {
+    "en": "Estimated time"
+  },
+  "屏幕亮度": {
+    "en": "Brightness"
+  },
+  "刷新率": {
+    "en": "Refresh rate"
+  },
+  "画面更新率": {
+    "en": "Frame rate"
+  },
+  "开关信号": {
+    "en": "Switch state"
+  },
+  "处理器温度，由芯片热管理驱动提供。": {
+    "en": "CPU temperature reported by the thermal driver."
+  },
+  "CPU 最高温度": {
+    "en": "Peak CPU temperature"
+  },
+  "CPU 簇 1 温度": {
+    "en": "CPU cluster 1 temperature"
+  },
+  "CPU 簇 2 温度": {
+    "en": "CPU cluster 2 temperature"
+  },
+  "图形处理器芯片温度。": {
+    "en": "GPU die temperature."
+  },
+  "GPU 芯片温度": {
+    "en": "GPU die temperature"
+  },
+  "电池连接器处的温度。": {
+    "en": "Temperature at the battery connector."
+  },
+  "电池接口温度": {
+    "en": "Battery connector temperature"
+  },
+  "电池管理系统报告的电芯温度。": {
+    "en": "Cell temperature reported by the battery controller."
+  },
+  "电芯温度": {
+    "en": "Battery cell temperature"
+  },
+  "USB 接口附近的温度。": {
+    "en": "Temperature near the USB connector."
+  },
+  "USB 接口温度": {
+    "en": "USB connector temperature"
+  },
+  "机身表面的温度。": {
+    "en": "Temperature of the enclosure."
+  },
+  "机身表面温度": {
+    "en": "Surface temperature"
+  },
+  "晶体振荡器附近的温度。": {
+    "en": "Temperature near the crystal oscillator."
+  },
+  "晶振温度": {
+    "en": "Crystal temperature"
+  },
+  "环境光传感器测得的照度。": {
+    "en": "Illuminance measured by the ambient light sensor."
+  },
+  "环境照度": {
+    "en": "Ambient light"
+  },
+  "处理器频率由热管理驱动报告，单位为 MHz。": {
+    "en": "CPU frequency reported by the thermal driver in MHz."
+  },
+  "CPU 簇 1 当前频率": {
+    "en": "CPU cluster 1 current clock"
+  },
+  "CPU 簇 1 最高频率": {
+    "en": "CPU cluster 1 maximum clock"
+  },
+  "CPU 簇 1 目标频率": {
+    "en": "CPU cluster 1 target clock"
+  },
+  "CPU 簇 1 需求频率": {
+    "en": "CPU cluster 1 requested clock"
+  },
+  "CPU 簇 1 频率上限": {
+    "en": "CPU cluster 1 clock ceiling"
+  },
+  "CPU 簇 1 温控频率上限": {
+    "en": "CPU cluster 1 thermal clock limit"
+  },
+  "CPU 簇 2 当前频率": {
+    "en": "CPU cluster 2 current clock"
+  },
+  "CPU 簇 2 最高频率": {
+    "en": "CPU cluster 2 maximum clock"
+  },
+  "CPU 簇 2 目标频率": {
+    "en": "CPU cluster 2 target clock"
+  },
+  "CPU 簇 2 需求频率": {
+    "en": "CPU cluster 2 requested clock"
+  },
+  "CPU 簇 2 频率上限": {
+    "en": "CPU cluster 2 clock ceiling"
+  },
+  "CPU 簇 2 温控频率上限": {
+    "en": "CPU cluster 2 thermal clock limit"
+  },
+  "固件允许的处理器速度上限，100% 表示未限速。": {
+    "en": "Firmware CPU speed limit. 100% means unrestricted."
+  },
+  "CPU 速度上限": {
+    "en": "CPU speed limit"
+  },
+  "图形驱动报告的当前时钟及动态调频范围。": {
+    "en": "GPU clock and dynamic frequency range reported by the driver."
+  },
+  "GPU 当前频率": {
+    "en": "GPU current clock"
+  },
+  "GPU 最高频率": {
+    "en": "GPU maximum clock"
+  },
+  "GPU 最低频率": {
+    "en": "GPU minimum clock"
+  },
+  "热管理驱动报告的 GPU 频率限制。": {
+    "en": "GPU clock limit reported by the thermal driver."
+  },
+  "GPU 温控频率上限": {
+    "en": "GPU thermal clock limit"
+  },
+  "驱动报告的 GPU 映射内存。": {
+    "en": "GPU memory mapped by the driver."
+  },
+  "GPU 映射内存": {
+    "en": "GPU mapped memory"
+  },
+  "图形驱动报告的内存池总量，可能与系统共享。": {
+    "en": "Total GPU memory pool reported by the driver. May be shared with the system."
+  },
+  "GPU 内存池总量": {
+    "en": "GPU memory pool size"
+  },
+  "电池组端电压。": {
+    "en": "Voltage across the battery pack."
+  },
+  "电池电压": {
+    "en": "Battery voltage"
+  },
+  "电流为正时充电，为负时放电。": {
+    "en": "Positive current charges the pack. Negative current discharges it."
+  },
+  "电池净电流": {
+    "en": "Net battery current"
+  },
+  "电池电压乘以净电流。充电为正，放电为负。": {
+    "en": "Pack voltage times net current. Positive when charging and negative when discharging."
+  },
+  "电池净功率": {
+    "en": "Net battery power"
+  },
+  "电池管理系统报告的电荷量。": {
+    "en": "Charge reported by the battery controller."
+  },
+  "电池剩余容量": {
+    "en": "Remaining capacity"
+  },
+  "电池满充容量": {
+    "en": "Full charge capacity"
+  },
+  "电量计报告的精确剩余百分比。": {
+    "en": "Remaining percentage reported by the fuel gauge."
+  },
+  "电池剩余电量": {
+    "en": "Battery level"
+  },
+  "按当前负载估算，充放电速度变化会影响结果。": {
+    "en": "Estimated with the current load. Varies with charge and discharge rates."
+  },
+  "预计充满时间": {
+    "en": "Time to full"
+  },
+  "预计可用时间": {
+    "en": "Time to empty"
+  },
+  "固件设置的充电电流上限，实际电流会随温度和电量变化。": {
+    "en": "Firmware charge current limit. Actual current depends on temperature and charge level."
+  },
+  "充电电流上限": {
+    "en": "Charge current limit"
+  },
+  "充电控制器的浮充目标电压。": {
+    "en": "Float voltage target of the charge controller."
+  },
+  "浮充目标电压": {
+    "en": "Float voltage target"
+  },
+  "由充电器与设备协商确定。实时输入请看直流输入读数。": {
+    "en": "Negotiated USB contract. See DC input for live measurements."
+  },
+  "USB 协商电压": {
+    "en": "USB negotiated voltage"
+  },
+  "USB 协商电流上限": {
+    "en": "USB negotiated current limit"
+  },
+  "USB 协商功率上限": {
+    "en": "USB negotiated power limit"
+  },
+  "仅在充电泵正常供电时显示。": {
+    "en": "Available while the charge pump is delivering power."
+  },
+  "主充电泵输入电流": {
+    "en": "Main pump input current"
+  },
+  "副充电泵输入电流": {
+    "en": "Secondary pump input current"
+  },
+  "充电泵总线电压": {
+    "en": "Charge pump bus voltage"
+  },
+  "充电泵电池端电压": {
+    "en": "Charge pump battery voltage"
+  },
+  "背光控制器当前设定的屏幕亮度。": {
+    "en": "Current panel brightness setting from the backlight controller."
+  },
+  "面板亮度": {
+    "en": "Panel brightness"
+  },
+  "面板每秒扫描次数。": {
+    "en": "Number of panel scans per second."
+  },
+  "屏幕刷新率": {
+    "en": "Display refresh rate"
+  },
+  "按显示驱动提交的不同画面数计算，静止画面可为零。": {
+    "en": "Rate of distinct frames shown by the display driver. Can be zero for static content."
+  },
+  "键盘霍尔开关的原始信号，取值为 0 或 1。": {
+    "en": "Raw keyboard Hall switch signal, 0 or 1."
+  },
+  "键盘霍尔信号": {
+    "en": "Keyboard Hall signal"
+  },
+  "仅在手写笔吸附充电时显示发射端读数。": {
+    "en": "Transmitter measurement while the pen is attached and charging."
+  },
+  "手写笔发射端电压": {
+    "en": "Pen transmitter voltage"
+  },
+  "手写笔发射端电流": {
+    "en": "Pen transmitter current"
+  },
+  "手写笔发射端功率": {
+    "en": "Pen transmitter power"
+  },
+  "小时均值": {
+    "en": "Hourly average"
+  },
+  "图中显示小时均值，本机最多保留 30 天。": {
+    "en": "The chart shows hourly averages stored on this Mac for up to 30 days."
+  },
+  "最近 30 分钟显示本次运行的采样，1 小时及以上显示本地保存的小时均值。": {
+    "en": "Short ranges show samples from the last 30 minutes of this session. Ranges of one hour or more show saved hourly averages."
+  },
+  "24 小时": {
+    "en": "24 hours"
+  },
+  "7 天": {
+    "en": "7 days"
+  },
+  "30 天": {
+    "en": "30 days"
+  },
+  "近 %d 天": {
+    "en": "Last %d days"
+  },
+  "近 %d 小时": {
+    "en": "Last %d h"
+  },
+  "已记录 %d 小时": {
+    "en": "%d h recorded"
   }
 }

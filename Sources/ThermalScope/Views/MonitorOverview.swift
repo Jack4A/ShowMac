@@ -24,8 +24,6 @@ struct MonitorOverview:View {
             OverviewTrends(model:model,expanded:navigation.showTemperatureTrend,onOpen:onOpen)
             MetricsDashboard(model:model,onOpen:onOpen)
             NetworkOverview(readings:model.readings,history:model.metricHistory,onOpen:onOpen)
-            OverviewRecommendations(store:model.diagnostics,readings:model.readings,onAction:model.follow,onReview:{navigation.go(.findings)})
-            LiveThermalDetails(readings:model.readings)
         }
         // Give spare viewport height to the plots when some optional rows are absent.
         .frame(minHeight:max(0,layout.size.height-88),alignment:.top)
@@ -142,7 +140,6 @@ private struct ResourceTile:View {
     let end:Date
     let action:()->Void
     @Environment(\.consoleLayout) private var layout
-    @State private var hovered=false
 
     var body:some View {
         let tint=MonitorAppearance.color(kind)
@@ -153,7 +150,7 @@ private struct ResourceTile:View {
         Button(action:action) {
             VStack(spacing:layout.short ? 8:12) {
                 HStack(spacing:6) {
-                    Text(L(kind.title)).font(AppTypography.section)
+                    Text(L(kind.title)).font(AppTypography.section).lineLimit(1).minimumScaleFactor(0.8)
                     Spacer(minLength:1)
                     OverviewChevron()
                 }
@@ -189,10 +186,12 @@ private struct ResourceTile:View {
                     }
                 }.frame(maxWidth:.infinity).frame(height:layout.short ? 26:min(62,30+layout.extra*0.08))
             }.padding(.horizontal,compact ? 14:20).padding(.vertical,layout.short ? 12:16)
-                .frame(maxWidth:.infinity).modifier(NeutralPanelSurface(hovered:hovered))
+                .frame(minWidth:0,maxWidth:.infinity)
                 .contentShape(RoundedRectangle(cornerRadius:14))
-        }.buttonStyle(.plain).onHover{hovered=$0}.accessibilityElement(children:.combine)
-            .accessibilityIdentifier("liveReading."+kind.rawValue)
+        }
+        .buttonStyle(OverviewButtonStyle(panel:true))
+        .accessibilityElement(children:.combine)
+        .accessibilityIdentifier("liveReading."+kind.rawValue)
     }
 }
 

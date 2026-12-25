@@ -33,7 +33,7 @@ struct PerformanceDiagnosisPage:View {
         return names
     }
     var body:some View {
-        VStack(alignment:.leading,spacing:16) {
+        VStack(alignment:.leading,spacing:layout.sectionGap) {
             summary.id(ConsoleSection.findings)
             if let metrics {currentReadings(metrics)}
             details
@@ -72,7 +72,7 @@ struct PerformanceDiagnosisPage:View {
         let showThermal=data.thermalTitle != "未知"
         if data.cpuUsage != nil || !temperatures.isEmpty || data.memoryPressure != nil || showThermal || data.performanceLimited != nil {
             if data.cpuUsage != nil || !temperatures.isEmpty || data.memoryPressure != nil {
-                HStack(spacing:12) {
+                HStack(spacing:layout.sectionGap) {
                     if let cpu=data.cpuUsage {
                         diagnosticMetric("CPU 使用率","cpu",valueText(cpu,unit:"%"),"查看进程",showProcesses)
                     }
@@ -103,18 +103,19 @@ struct PerformanceDiagnosisPage:View {
         Button(action:action) {
             VStack(alignment:.leading,spacing:12) {
                 HStack(spacing:7) {
-                    AppGlyph(symbol,size:21)
+                    AppGlyph(symbol,tint:symbol=="cpu" ? MonitorAppearance.color(.cpuUsage):Palette.secondaryText,size:20)
                     Text(L(title)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                     Spacer(minLength:1)
                     OverviewChevron()
                 }
                 Text(value).font(AppTypography.number(21,weight:.semibold))
             }.lineLimit(1).minimumScaleFactor(0.76)
-                .frame(maxWidth:.infinity,alignment:.leading).padding(16).modifier(NeutralPanelSurface())
-        }.buttonStyle(.plain).help(L(hint)).accessibilityHint(L(hint))
+                .frame(minWidth:0,maxWidth:.infinity,alignment:.leading).padding(16)
+                .contentShape(RoundedRectangle(cornerRadius:14))
+        }.buttonStyle(OverviewButtonStyle(panel:true)).help(L(hint)).accessibilityHint(L(hint))
     }
     private var details:some View {
-        AppDisclosureGroup(L("诊断详情"),isExpanded:expanded,inset:22) {
+        AppDisclosureGroup(L("诊断详情"),isExpanded:expanded,inset:16) {
             VStack(alignment:.leading,spacing:16) {
                 if !missing.isEmpty {
                     Text(L("暂不可用：")+missing.joined(separator:AppLocalization.shared.resolvedLanguage.hasPrefix("zh") ? "、":", "))

@@ -1,13 +1,19 @@
 import Foundation
 
 public enum ElectricitySource:String,Codable,CaseIterable,Identifiable,Sendable {
-    case system,dcInput,battery
+    case system,dcInput,battery,charging
     public var id:String {rawValue}
-    public var title:String {switch self {case .system:return "设备总功耗";case .dcInput:return "直流输入功耗";case .battery:return "电池放电功率"}}
+    public var title:String {switch self {
+    case .system:return "设备总功耗"
+    case .dcInput:return "直流输入功耗"
+    case .battery:return "电池放电功率"
+    case .charging:return "充电功率"
+    }}
     public var detail:String {switch self {
     case .system:return "设备内部报告的总功耗，不包含所有插座侧损耗。"
     case .dcInput:return "直流输入侧功耗，可能包含充电，不包含电源适配器损耗。"
     case .battery:return "仅统计电池放电；费用为等效估算，不包含充电损耗。"
+    case .charging:return "仅统计充电时输入电池的功率，不包含适配器损耗。"
     }}
 }
 

@@ -19,6 +19,18 @@ import ThermalCore
                     fans:[FanReading(id:0,rpm:0,minimum:0,maximum:6000,manual:false,controllable:true)],speedLimit:100,schedulerLimit:100,availableCPUs:4,totalCPUs:4,thermalState:0,thermalWarning:nil,turbo:.unsupported,acPower:true,lowPower:false,smcAvailable:true,
                     additionalSensors:missing ? []:[HardwareSensorReading(key:powerKey,label:powerKey,kind:.power,value:watts),HardwareSensorReading(key:"ID0R",label:"ID0R",kind:.current,value:-1.25),HardwareSensorReading(key:"VD0R",label:"VD0R",kind:.voltage,value:12.125)])
             }
+            let batteryHistory=MetricHistoryStore()
+            for (seconds,watts) in [(0,12),(25,8),(50,14),(75,-4),(100,-7),(125,5),(175,11)] {
+                let snapshot=sample(Double(seconds))
+                let data=try JSONSerialization.data(withJSONObject:["date":snapshot.date.timeIntervalSinceReferenceDate,
+                    "batteryWatts":watts,"charging":watts>0,"memoryTotal":16] as [String:Any])
+                batteryHistory.record(snapshot,telemetry:try JSONDecoder().decode(SystemTelemetry.self,from:data),publish:false)
+            }
+            let charge=batteryHistory.points(.chargingPower,minutes:5).filter{$0.value != nil}
+            let discharge=batteryHistory.points(.dischargingPower,minutes:5).filter{$0.value != nil}
+            try require(charge.count==5 && charge[0].segment==charge[2].segment && charge[2].segment != charge[3].segment &&
+                        charge[3].segment != charge[4].segment,"Charging curve lost continuity or bridged a gap")
+            try require(discharge.count==2 && discharge[0].segment==discharge[1].segment,"Discharging curve broke into dots")
             let initial=sample(0)
             model.readings.update(initial,publish:false)
             for reading in SensorInventory.readings(initial) {
@@ -63,7 +75,7 @@ import ThermalCore
             let speed=NetworkSpeed(download:6_200_000,upload:384_000)
             var widths=Set<CGFloat>(),pairedWidths=Set<CGFloat>()
             for (seconds,rate) in [(0.0,speed),(5,nil),(10,NetworkSpeed(download:0,upload:1_500_000_000))] {
-                let reading=sample(seconds)
+                let reading=sample(seconds-15)
                 model.readings.update(reading,network:rate,publish:false)
                 model.metricHistory.record(reading,telemetry:nil,network:rate,publish:false)
                 let down=MenuBarAppearanceRenderer.tile(component:.template(metric:.download,style:.iconValue),model:model)

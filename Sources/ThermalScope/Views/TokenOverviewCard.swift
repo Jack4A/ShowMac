@@ -92,7 +92,8 @@ struct TokenHeadline:View {
                 Text(L("今日 Token")).font(AppTypography.section).lineLimit(1).minimumScaleFactor(0.8)
                 OverviewChevron()
             }
-            MetricValue(value:total.value,unit:total.unit,size:size,unitSize:size*0.46,weight:.semibold)
+            // Leave room for four digits and two decimals before the Chinese unit.
+            MetricValue(value:total.value,unit:total.unit,size:size,unitSize:size*0.46,weight:.semibold,minimumScale:0.6)
         }.accessibilityElement(children:.ignore)
             .accessibilityLabel(L("今日 Token")+" · "+TokenFormat.number(counts.total))
     }

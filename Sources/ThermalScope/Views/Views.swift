@@ -30,9 +30,11 @@ struct ChartReadout:View {
     let value:String
     var mode:String?=nil
     var color:Color=Palette.graphite
+    var showDate=false
     var body:some View {
         HStack(spacing:8) {
             Text(value).font(AppTypography.number(14,weight:.semibold)).foregroundColor(color)
+            if showDate {Text(date,style:.date).foregroundColor(Palette.secondaryText)}
             Text(date,style:.time).appMonospacedDigit().foregroundColor(Palette.secondaryText)
             if let mode {Text(L(mode)).lineLimit(1)}
         }.font(AppTypography.caption).padding(.vertical,6).padding(.horizontal,10)
@@ -63,7 +65,7 @@ struct TemperaturePanel:View,Equatable {
     var average:Double? {full.isEmpty ? nil:full.map(\.temperature).reduce(0,+)/Double(full.count)}
     private var warningKind:MetricKind? {timeline.sensor == .cpu ? .cpuTemperature:(timeline.sensor == .gpu ? .gpuTemperature:nil)}
     private var warningRuns:[CPULoadRun] {
-        MetricWarningBands.runs(full.map{MetricPoint(date:$0.date,value:$0.temperature,segment:$0.segment)},kind:warningKind,enabled:warningsEnabled,budget:300).filter{$0.level > .normal}
+        MetricWarningBands.runs(full.map{MetricPoint(date:$0.date,value:$0.temperature,segment:$0.segment)},kind:warningKind,enabled:warningsEnabled,budget:300,hourly:timeline.range.isHourly).filter{$0.level > .normal}
     }
     private var accent:Color {MonitorAppearance.color(.cpuTemperature)}
     func color(_ mode:String)->Color {Palette.mode(mode)}
@@ -75,7 +77,9 @@ struct TemperaturePanel:View,Equatable {
             HStack(alignment:.firstTextBaseline,spacing:8) {
                 Text(L("温度趋势")).font(.system(size:14,weight:.semibold))
                 Text("°C").font(.system(size:11)).foregroundColor(Palette.secondaryText)
-                if detail != nil || !transitions.isEmpty {
+                if timeline.range.isHourly {
+                    Text(L("小时均值")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                } else if detail != nil || !transitions.isEmpty {
                     let hint=L(ControlAvailability.isAppleSilicon ? "竖线：检测到运行模式切换。":"虚线：睿频关闭；竖线：检测到切换。")
                     Image(systemName:"info.circle").foregroundColor(Palette.secondaryText).help(hint).accessibilityLabel(hint)
                 }
@@ -89,7 +93,7 @@ struct TemperaturePanel:View,Equatable {
                     if detail == nil {
                         temperatureSourceMenu
                     }
-                    SensorTrendRangePicker(range:$timeline.range)
+                    SensorTrendRangePicker(range:$timeline.range,allowsHourly:timeline.allowsHourly)
                     if !points.isEmpty {ChartOptions(automatic:$automatic,filled:$filled,paused:frozen != nil,onPause:togglePause)}
                 }.fixedSize(horizontal:true,vertical:false)
             }
@@ -118,7 +122,7 @@ struct TemperaturePanel:View,Equatable {
         temperatureChart.help(L("悬停或点击查看读数"))
             .appOverlay(alignment:(hovered?.date ?? end)<start.addingTimeInterval(end.timeIntervalSince(start)/2) ? .topTrailing:.topLeading) {
                 if let hovered {
-                    ChartReadout(date:hovered.date,value:String(format:"%.1f°C",hovered.temperature),mode:hovered.mode,color:color(hovered.mode))
+                    ChartReadout(date:hovered.date,value:String(format:"%.1f°C",hovered.temperature),mode:timeline.range.isHourly ? nil:hovered.mode,color:color(hovered.mode),showDate:timeline.range.isHourly)
                 }
             }
     }
@@ -135,7 +139,7 @@ struct TemperaturePanel:View,Equatable {
         }
         let warnings=MetricPlotView.metricSeries(warningRuns)
         MetricPlotView(series:base+warnings,xRange:start.timeIntervalSince1970...end.timeIntervalSince1970,yRange:scale,rules:transitions.map{.init(id:String(describing:$0.id),x:$0.date.timeIntervalSince1970,color:color($0.mode))},axes:true,xLabel:MetricPlotView.timeLabel(span:end.timeIntervalSince(start)),selection:hovered.map{.init(x:$0.date.timeIntervalSince1970,y:$0.temperature)},selectionColor:hovered.map{color($0.mode)} ?? accent,onInspect:{value in
-            guard let value,let nearest=full.min(by:{abs($0.date.timeIntervalSince1970-value)<abs($1.date.timeIntervalSince1970-value)}),abs(nearest.date.timeIntervalSince1970-value)<=15 else {hovered=nil;return}
+            guard let value,let nearest=full.min(by:{abs($0.date.timeIntervalSince1970-value)<abs($1.date.timeIntervalSince1970-value)}),abs(nearest.date.timeIntervalSince1970-value)<=timeline.range.inspectionDistance(15) else {hovered=nil;return}
             hovered=nearest
         }).frame(height:detail == nil ? 136:172).accessibilityElement(children:.ignore).accessibilityLabel(L("按运行模式分色的温度时间线"))
 

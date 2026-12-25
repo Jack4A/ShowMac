@@ -8,6 +8,12 @@ struct ConsoleShell:View {
     @ObservedObject var care:CareStore
     @ObservedObject var navigation:DiagnosticNavigation
     init(model:AppModel) {self.model=model;self.care=model.care;self.navigation=model.navigation}
+    // Text-heavy pages keep their controls close to the content on wide displays.
+    private var pageLimit:CGFloat {
+        if model.tab==1 || navigation.page.group == .diagnostics {return 1080}
+        if navigation.page == .macMini {return 820}
+        return .infinity
+    }
     private var monitorSample:Bool {model.tab==0 && navigation.page == .metrics && navigation.metric==nil}
     private var monitoring:Bool {model.tab==0 && navigation.page == .device}
     var body:some View {
@@ -23,7 +29,7 @@ struct ConsoleShell:View {
             ConsoleSidebar(model:model)
         } detail: {
             VStack(spacing:0) {
-                pageHeader.modifier(GlassControls()).consolePageContent().padding(.top,14).padding(.bottom,14)
+                pageHeader.modifier(GlassControls()).consolePageContent(limit:pageLimit).padding(.top,14).padding(.bottom,14)
                 if monitoring {
                     DeviceTabs(monitor:model.device).consolePageContent().padding(.bottom,14)
                 }
@@ -72,29 +78,10 @@ struct ConsoleShell:View {
                             case .processes:
                                 ProcessObserverPanel(observer:model.processes,onInspect:{navigation.applicationID=$0}).id(ConsoleSection.processes)
                                 LoadEvidencePanel(observer:model.processes)
-                            case .history:
-                                VStack(alignment:.leading,spacing:14) {
-                                    HStack {
-                                        if model.events.isEmpty {Text(L("暂无操作记录")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)}
-                                        else {Text(L("最近的操作")).font(AppTypography.section)}
-                                        Spacer()
-                                        Button(L("导出采样")) {model.exportCSV()}.buttonStyle(.borderless)
-                                    }
-                                    ForEach(model.events.prefix(20)) {event in
-                                        HStack(alignment:.top,spacing:12) {
-                                            Image(systemName:AppSymbols.resolve(event.warning ? "exclamationmark.circle":"checkmark.circle")).foregroundColor(event.warning ? Color.orange:Palette.jade)
-                                            VStack(alignment:.leading,spacing:5) {
-                                                Text(L(event.title)).font(.callout)
-                                                if !event.detail.isEmpty {Text(L(event.detail)).font(AppTypography.caption).foregroundColor(Palette.secondaryText).appTextSelection()}
-                                            }
-                                            Spacer()
-                                            Text(DateFormatter.localizedString(from:event.date,dateStyle:.short,timeStyle:.medium)).font(.system(size:12)).foregroundColor(Palette.secondaryText).appMonospacedDigit()
-                                        }.padding(.vertical,6)
-                                    }
-                                }.subtlePanel()
+                            case .history:OperationHistory(model:model)
                             }
                         } else { ProgressView(L("正在读取这台 Mac 的状态…")).frame(maxWidth:.infinity,minHeight:400) }
-                    }.consolePageContent().padding(.bottom,24)
+                    }.consolePageContent(limit:pageLimit).padding(.bottom,24)
                 }.id(scrollID).onReceive(navigation.$section) {section in
                     guard model.tab==0,let section else{return}
                     DispatchQueue.main.async {proxy.scrollTo(section,anchor:.top)}
@@ -130,6 +117,7 @@ struct ConsoleShell:View {
         if model.tab==1 {return navigation.preferencesSection.title}
         if navigation.page == .care {return care.screen.title}
         if navigation.metric?.isNetwork==true {return "网速"}
+        if navigation.metric == .power {return ElectricitySource.system.title}
         return navigation.metric?.title ?? navigation.page.title
     }
     private var pageHeader:some View {
@@ -215,21 +203,60 @@ private struct ConsoleNavigation<Sidebar:View,Detail:View>:View {
     }
 }
 
+private struct OperationHistory:View {
+    @ObservedObject var model:AppModel
+    var body:some View {
+        VStack(alignment:.leading,spacing:14) {
+            HStack {
+                ToolSection(title:"最近的操作",symbol:ConsolePage.history.symbol)
+                Spacer()
+                Button {model.exportCSV()} label:{
+                    Label(L("导出采样"),systemImage:AppSymbols.resolve("square.and.arrow.up"))
+                }.buttonStyle(AppChoiceButtonStyle())
+            }
+            Divider().opacity(0.5)
+            if model.events.isEmpty {
+                EmptyPanelContent(symbol:"clock",title:"暂无操作记录")
+            } else {
+                ForEach(model.events.prefix(20)) {event in
+                    if event.id != model.events.first?.id {Divider().opacity(0.45)}
+                    HStack(alignment:.top,spacing:10) {
+                        AppGlyph(event.warning ? "exclamationmark.circle.fill":"checkmark.circle.fill",
+                                 tint:event.warning ? Palette.warmReading:Palette.jade,size:18)
+                        VStack(alignment:.leading,spacing:4) {
+                            Text(L(event.title)).font(AppTypography.body.weight(.medium))
+                            if !event.detail.isEmpty {
+                                Text(L(event.detail)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                                    .fixedSize(horizontal:false,vertical:true).appTextSelection()
+                            }
+                        }
+                        Spacer(minLength:6)
+                        Text(DateFormatter.localizedString(from:event.date,dateStyle:.short,timeStyle:.medium))
+                            .font(AppTypography.caption).foregroundColor(Palette.secondaryText).appMonospacedDigit().fixedSize()
+                    }
+                }
+            }
+        }.subtlePanel(padding:18)
+    }
+}
+
 /// Keep primary navigation in the title row. Device filters remain a separate control.
 private struct ConsolePageTabs:View {
     let group:ConsoleGroup
     @ObservedObject var navigation:DiagnosticNavigation
     @State private var hovered:ConsolePage?
+    @Environment(\.consoleLayout) private var layout
 
     var body:some View {
         HStack(spacing:2) {
             ForEach(group.pages) {page in
                 let selected=navigation.page==page
                 Button {navigation.selectPage(page)} label:{
-                    Text(L(page.title))
-                        .font(.system(size:13,weight:selected ? .semibold:.medium))
-                        .lineLimit(1).minimumScaleFactor(0.8)
-                        .padding(.horizontal,13).frame(minHeight:28)
+                    HStack(spacing:6) {
+                        AppGlyph(page.symbol,tint:selected ? Palette.accent:Palette.secondaryText,size:18)
+                        Text(L(page.title)).font(.system(size:layout.wide ? 14:13,weight:selected ? .semibold:.medium))
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                    }.padding(.horizontal,layout.width<760 ? 10:14).frame(minHeight:30)
                         .modifier(SegmentSurface(selected:selected,hovered:hovered==page))
                 }.buttonStyle(.plain)
                     .onHover {inside in hovered=inside ? page:nil}

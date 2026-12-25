@@ -55,7 +55,32 @@ import ThermalCore
         defer {defaults.removePersistentDomain(forName:name);try? FileManager.default.removeItem(at:directory)}
         do {
             try checkStatistics()
+            try SensorHistoryCheck.run(in:directory)
             let start=Date(timeIntervalSince1970:1_800_000_000)
+            let live=ElectricityHistoryStore(persistent:false,defaults:defaults)
+            let window=DateInterval(start:start,duration:120)
+            live.recordPower(18,source:.system,at:start)
+            live.recordPower(20,source:.system,at:start.addingTimeInterval(2))
+            for (source,value) in [(ElectricitySource.charging,6.0),(.battery,12.0),(.dcInput,26.0)] {
+                live.selectSource(source)
+                live.recordPower(value,source:source,at:start)
+                guard live.source==source,live.watts[source]==value,live.overviewWatts==20,
+                      live.overviewPowerTrend(in:window).compactMap(\.value)==[18,20] else {
+                    throw ScopeError.message("The report filter changed the home power reading or trend")
+                }
+                live.recordPower(nil,source:source,at:start.addingTimeInterval(1))
+                guard live.overviewWatts==20 else{throw ScopeError.message("Inactive report hid system power")}
+            }
+            live.selectSource(.charging)
+            live.recordPower(9,source:.charging,at:start.addingTimeInterval(4))
+            live.recordPower(nil,source:.system,at:start.addingTimeInterval(4))
+            guard live.overviewWatts==nil,live.overviewPowerTrend(in:window).isEmpty else {
+                throw ScopeError.message("Charging or stale history replaced a missing system sample")
+            }
+            live.recordPower(0,source:.system,at:start.addingTimeInterval(6))
+            guard live.overviewWatts==0,live.overviewPowerTrend(in:window).last?.value==0 else {
+                throw ScopeError.message("A measured zero must remain visible on the overview")
+            }
             let store=ElectricityHistoryStore(fileURL:file,defaults:defaults)
             store.rate=0.6;store.currency="USD";store.selectSource(.dcInput)
             var notifications=0

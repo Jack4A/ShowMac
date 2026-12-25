@@ -25,6 +25,7 @@ enum AppSymbols {
         case "bolt.badge.clock":fallback="bolt"
         case "chart.bar.fill":fallback="chart.bar"
         case "powerplug":fallback="bolt.fill"
+        case "cable.connector":fallback="arrow.down.circle"
         case "square.3.layers.3d":fallback="display"
         case "arrow.down.to.line":fallback="arrow.down"
         case "arrow.up.to.line":fallback="arrow.up"

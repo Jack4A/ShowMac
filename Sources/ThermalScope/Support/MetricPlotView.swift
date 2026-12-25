@@ -21,6 +21,7 @@ struct MetricPlotView: View {
         var filled = false
         var dash: [CGFloat] = []
         var markers = false
+        var curved = false
     }
     struct Rule: Identifiable {
         let id: String
@@ -119,7 +120,13 @@ struct MetricPlotView: View {
         for (index,sample) in series.points.enumerated() {
             guard sample.x.isFinite, sample.y.isFinite else { close(); previous = nil; first = nil; continue }
             let point = coordinates.position(x: sample.x, y: sample.y)
-            if previous == sample.segment { line.addLine(to: point); area.addLine(to: point) }
+            if previous == sample.segment, let last, series.curved {
+                // Horizontal handles keep both curves inside the sampled extrema.
+                let dx = (point.x - last.x) / 3
+                let a = CGPoint(x:last.x + dx, y:last.y), b = CGPoint(x:point.x - dx, y:point.y)
+                line.addCurve(to:point, control1:a, control2:b)
+                area.addCurve(to:point, control1:a, control2:b)
+            } else if previous == sample.segment { line.addLine(to: point); area.addLine(to: point) }
             else { close(); line.move(to: point); area.move(to: point); first = point }
             // A break on both sides leaves a real sample with no line to draw.
             let isolated=previous != sample.segment && (index+1==series.points.count || series.points[index+1].segment != sample.segment)
@@ -133,11 +140,11 @@ struct MetricPlotView: View {
         return (line, area, markers)
     }
 
-    static func metricSeries(_ runs: [CPULoadRun], normal: Color = MonitorAppearance.color(.cpuUsage), filled: Bool = false, divisor: Double = 1) -> [Series] {
+    static func metricSeries(_ runs: [CPULoadRun], normal: Color = MonitorAppearance.color(.cpuUsage), filled: Bool = false, divisor: Double = 1, curved: Bool = false) -> [Series] {
         runs.map { run in
             Series(id: String(run.id), points: run.points.compactMap { point in
                 point.value.map { Point(x: point.date.timeIntervalSince1970, y: $0 / divisor, segment: point.segment) }
-            }, color: run.level.plotColor(normal: normal), filled: filled)
+            }, color: run.level.plotColor(normal: normal), filled: filled, curved: curved)
         }
     }
     static func clock(_ date:Date)->String {
@@ -145,9 +152,13 @@ struct MetricPlotView: View {
         return String(format:"%02d:%02d:%02d",time.hour ?? 0,time.minute ?? 0,time.second ?? 0)
     }
     static func timeLabel(span:TimeInterval) -> (Double)->String {
-        { value in
-            DateFormatter.localizedString(from:Date(timeIntervalSince1970:value),dateStyle:.none,timeStyle:span<180 ? .medium:.short)
+        let formatter=DateFormatter()
+        if span>=86400 {
+            formatter.setLocalizedDateFormatFromTemplate(span>86400 ? "Md":"MdHm")
+        } else {
+            formatter.timeStyle=span<180 ? .medium:.short
         }
+        return {formatter.string(from:Date(timeIntervalSince1970:$0))}
     }
 }
 

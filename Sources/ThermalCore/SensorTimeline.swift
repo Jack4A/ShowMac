@@ -24,6 +24,14 @@ public enum SensorTimeline {
         }
         return result
     }
+    /// Hourly temperatures have no single fan mode or turbo state.
+    public static func hourlyRecords(_ points:[MetricPoint])->[ModeRecord] {
+        points.compactMap { point in
+            guard let value=point.value else{return nil}
+            return ModeRecord(date:point.date,mode:"小时均值",temperature:value,load:nil,segment:point.segment,elapsed:0)
+        }
+    }
+
     /// Plot fewer actual samples, preserving endpoints, peaks, troughs and segment gaps.
     /// Full-resolution samples remain available for averages and export.
     public static func decimated(_ points:[ModeRecord],budget:Int=300)->[ModeRecord] {

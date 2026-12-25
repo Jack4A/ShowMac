@@ -110,10 +110,14 @@ import ThermalCore
         let usage=report(in:range,provider:configuration.tool,period:configuration.period)
         return usage.events.isEmpty ? nil:usage
     }
+    var scanWarning:String? {
+        guard enabled,hasScanned,let failure=snapshot.engineFailure else{return nil}
+        return failure == .missing ? "缺少用量统计引擎，请重新安装完整的 ShowMac。":"用量刷新失败，请稍后重试。"
+    }
     func unavailableTitle()->String? {
         if !enabled {return "Token 统计已暂停"}
         if !hasScanned {return "正在读取本机用量日志…"}
-        if snapshot.events.isEmpty {return "当前时段没有用量记录"}
+        if snapshot.events.isEmpty {return scanWarning ?? "当前时段没有用量记录"}
         return nil
     }
     func setBudget(_ budget:AgentTokenBudget?,for provider:TokenProvider) {

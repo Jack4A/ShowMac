@@ -11,6 +11,7 @@ import ThermalCore
     private(set) var powerHistory=ElectricityPowerHistory()
     private(set) var watts:[ElectricitySource:Double]=[:]
     private(set) var sampledAt:Date?
+    private var flow=BatteryPowerFlow()
     private var manualSource:ElectricitySource?
     private let defaults:UserDefaults
     private let destination:URL?
@@ -68,10 +69,9 @@ import ThermalCore
         recordPower(sample.systemWatts,source:.system,at:sample.date,publish:false)
         let input=sample.additionalSensors?.first{$0.key=="PDTR" && $0.kind == .power}?.value
         recordPower(input,source:.dcInput,at:sample.date,publish:false)
-        if sample.acPower==false,let telemetry,abs(sample.date.timeIntervalSince(telemetry.date))<=35,
-           telemetry.charging != true,let value=telemetry.batteryWatts,value<=0 {
-            recordPower(-value,source:.battery,at:telemetry.date,publish:false)
-        } else {recordPower(nil,source:.battery,at:sample.date,publish:false)}
+        flow.update(sample,telemetry:telemetry)
+        recordPower(flow.charging,source:.charging,at:flow.date,publish:false)
+        recordPower(flow.discharging,source:.battery,at:flow.date,publish:false)
         let uptime=ProcessInfo.processInfo.systemUptime
         if publish,uptime-lastPublishedUptime>=10 {resumeVisualUpdates()}
         if uptime-lastSaveUptime>=60 {flush()}
@@ -80,8 +80,9 @@ import ThermalCore
         guard !suspended,date.timeIntervalSince1970.isFinite else{return}
         let valid=value.flatMap{$0.isFinite && (0...10000).contains($0) ? $0:nil}
         watts[source]=valid;sampledAt=max(sampledAt ?? date,date)
-        history.record(valid,source:source,at:date,maximumGap:source == .battery ? 35:15)
-        powerHistory.record(valid,source:source,at:date,maximumGap:source == .battery ? 35:15)
+        let gap:TimeInterval=(source == .battery || source == .charging) ? 35:15
+        history.record(valid,source:source,at:date,maximumGap:gap)
+        powerHistory.record(valid,source:source,at:date,maximumGap:gap)
         dirty=true
         if publish {resumeVisualUpdates()}
     }

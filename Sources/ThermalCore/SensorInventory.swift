@@ -1,13 +1,38 @@
 import Foundation
 
 public enum HardwareSensorKind:String,Codable,CaseIterable,Identifiable {
-    case fan,temperature,power,voltage,current
+    case fan,temperature,power,voltage,current,frequency,illuminance,memory
+    case percentage,capacity,duration,luminance,refreshRate,frameRate,signal
     public var id:String {rawValue}
     public var title:String {
-        switch self {case .fan:return "风扇";case .temperature:return "温度";case .power:return "功耗";case .voltage:return "电压";case .current:return "电流"}
+        switch self {
+        case .fan:return "风扇";case .temperature:return "温度";case .power:return "功耗"
+        case .voltage:return "电压";case .current:return "电流";case .frequency:return "频率"
+        case .illuminance:return "环境光"
+        case .memory:return "显存"
+        case .percentage:return "百分比"
+        case .capacity:return "电荷量"
+        case .duration:return "预计时长"
+        case .luminance:return "屏幕亮度"
+        case .refreshRate:return "刷新率"
+        case .frameRate:return "画面更新率"
+        case .signal:return "开关信号"
+        }
     }
     public var unit:String {
-        switch self {case .fan:return "RPM";case .temperature:return "°C";case .power:return "W";case .voltage:return "V";case .current:return "A"}
+        switch self {
+        case .fan:return "RPM";case .temperature:return "°C";case .power:return "W"
+        case .voltage:return "V";case .current:return "A";case .frequency:return "MHz"
+        case .illuminance:return "lx"
+        case .memory:return "MB"
+        case .percentage:return "%"
+        case .capacity:return "mAh"
+        case .duration:return "min"
+        case .luminance:return "nit"
+        case .refreshRate:return "Hz"
+        case .frameRate:return "fps"
+        case .signal:return ""
+        }
     }
     public static func smcKind(key:String,type:UInt32,size:UInt32)->Self? {
         // Only physical scalar formats; integer flags and firmware parameters are not sensors.
@@ -25,6 +50,16 @@ public enum HardwareSensorKind:String,Codable,CaseIterable,Identifiable {
         case .voltage:return (0...1000).contains(value) ? value:nil
         case .current:return abs(value)<=1000 ? value:nil
         case .power:return abs(value)<=10000 ? value:nil
+        case .frequency:return value>0 && value<=100_000 ? value:nil
+        case .illuminance:return value>=0 && value<1_000_000 ? value:nil
+        case .memory:return value>=0 && value<=1_000_000 ? value:nil
+        case .percentage:return (0...100).contains(value) ? value:nil
+        case .capacity:return (0...100_000).contains(value) ? value:nil
+        case .duration:return (0...10080).contains(value) ? value:nil
+        case .luminance:return (0...10000).contains(value) ? value:nil
+        case .refreshRate:return value>0 && value<=1000 ? value:nil
+        case .frameRate:return (0...1000).contains(value) ? value:nil
+        case .signal:return value==0 || value==1 ? value:nil
         }
     }
 }

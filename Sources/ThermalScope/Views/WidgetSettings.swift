@@ -200,12 +200,12 @@ struct WidgetLayoutEditor:View {
     }
 
     private var library:some View {
-        VStack(alignment:.leading,spacing:14) {
+        VStack(alignment:.leading,spacing:layout.compactDisplayLibrary && layout.short ? 9:14) {
             HStack {
-                Text(L("显示内容")).font(AppTypography.section)
+                ToolSection(title:"显示内容",symbol:DisplayDestination.widgets.symbol)
                 Spacer()
                 Button(L("恢复默认")){save(size.defaults);selected=nil}
-                    .buttonStyle(.borderless).disabled(card==size.defaults).accessibilityIdentifier("widgetReset")
+                    .buttonStyle(AppChoiceButtonStyle()).disabled(card==size.defaults).accessibilityIdentifier("widgetReset")
             }
             Text(L("拖到指标上替换，拖动预览中的指标排序。"))
                 .font(AppTypography.caption).foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true)
@@ -223,7 +223,7 @@ struct WidgetLayoutEditor:View {
             }
             Text(L("同尺寸的小组件共用设置，刷新时间由 macOS 决定。"))
                 .font(AppTypography.caption).foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true)
-        }.subtlePanel(padding:18)
+        }.subtlePanel(padding:layout.compactDisplayLibrary ? 14:18)
     }
     private func tint(_ kind:WidgetMetric)->Color {
         if kind == .tokens {return Palette.plum}

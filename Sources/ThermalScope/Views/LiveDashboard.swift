@@ -26,13 +26,14 @@ struct LiveDashboard:View {
                     TokenOverviewCard(model:model)
                     let primary=primaryReadings
                     if !primary.isEmpty {
-                        HStack(spacing:12) {
+                        HStack(spacing:gap) {
                             ForEach(primary) {item in
                                 Button(action:item.action) {
                                     DashboardValue(item:item,large:true,compact:compact)
                                         .padding(.horizontal,16).padding(.vertical,compact ? 12:16)
-                                        .modifier(NeutralPanelSurface())
-                                }.buttonStyle(.plain)
+                                        .frame(minWidth:0,maxWidth:.infinity)
+                                        .contentShape(RoundedRectangle(cornerRadius:14))
+                                }.buttonStyle(OverviewButtonStyle(panel:true))
                             }
                         }
                     }
@@ -44,13 +45,13 @@ struct LiveDashboard:View {
                             processor(height)
                         }
                         if !processes.usage.isEmpty {
-                            ranking(height)
+                            ranking(height,narrow:geometry.size.width<1080)
                         }
                     }
                     band(secondary,compact:compact)
                     band(transfer,compact:compact)
                 }.padding(.horizontal,24).padding(.vertical,compact ? 12:16)
-            }
+            }.environment(\.consoleLayout,ConsoleLayout(size:geometry.size))
         }.appBackground {MonitorCanvas()}.foregroundColor(Palette.primaryText)
             .font(AppTypography.body).preferredColorScheme(model.colorScheme)
             .environment(\.locale,Locale(identifier:AppLocalization.shared.resolvedLanguage))
@@ -58,7 +59,7 @@ struct LiveDashboard:View {
     }
     private var header:some View {
         HStack(spacing:11) {
-            AppGlyph(ConsolePage.metrics.symbol,size:26)
+            AppGlyph(ConsolePage.metrics.symbol,tint:Palette.accent,size:26)
             Text("ShowMac").font(.system(size:20,weight:.semibold))
             if !sample.chip.isEmpty {Text(sample.chip).foregroundColor(Palette.secondaryText)}
             Spacer()
@@ -78,7 +79,7 @@ struct LiveDashboard:View {
     private func processor(_ height:CGFloat)->some View {
         VStack(alignment:.leading,spacing:11) {
             HStack {
-                ToolSection(title:"核心负载",symbol:"cpu")
+                ToolSection(title:"核心负载",symbol:"cpu",tint:MonitorAppearance.color(.cpuUsage))
                 Spacer()
                 if let value=readings.value(.cpuUsage) {
                     Text(String(format:"%.1f%%",value)).font(AppTypography.number(16,weight:.semibold))
@@ -104,7 +105,7 @@ struct LiveDashboard:View {
             }
         }.frame(maxWidth:.infinity,minHeight:height,alignment:.center).subtlePanel(padding:16)
     }
-    private func ranking(_ height:CGFloat)->some View {
+    private func ranking(_ height:CGFloat,narrow:Bool)->some View {
         let groups=processes.usage.sorted{$0.cpu>$1.cpu}.prefix(5)
         return VStack(alignment:.leading,spacing:9) {
             HStack {
@@ -121,15 +122,16 @@ struct LiveDashboard:View {
                     model.navigation.applicationID=group.id
                 } label:{
                     HStack(spacing:9) {
-                        Text(group.name).lineLimit(1).truncationMode(.middle)
-                        Spacer(minLength:0)
-                        LevelTrack(fraction:group.cpu/max(1,groups.first?.cpu ?? 1),color:MonitorAppearance.color(.cpuUsage)).frame(width:76)
+                        Text(group.name).lineLimit(1).minimumScaleFactor(0.85).truncationMode(.middle)
+                            .frame(maxWidth:.infinity,alignment:.leading)
+                        LevelTrack(fraction:group.cpu/max(1,groups.first?.cpu ?? 1),color:MonitorAppearance.color(.cpuUsage))
+                            .frame(width:narrow ? 44:76)
                         Text(String(format:"%.1f%%",group.cpu)).font(AppTypography.number(13))
                             .frame(width:65,alignment:.trailing)
                         Text(ByteCountFormatter.string(fromByteCount:Int64(clamping:group.memory),countStyle:.memory))
                             .font(AppTypography.number(13)).frame(width:82,alignment:.trailing)
                     }.lineLimit(1).frame(maxWidth:.infinity,maxHeight:.infinity).contentShape(Rectangle())
-                }.buttonStyle(OverviewButtonStyle())
+                }.buttonStyle(OverviewButtonStyle()).help(group.name)
             }
         }.frame(maxWidth:.infinity).frame(height:height).subtlePanel(padding:16)
     }
@@ -233,7 +235,7 @@ private struct DashboardValue:View {
                                xRange:(end-120)...end,yRange:range)
                     .frame(minWidth:32,maxWidth:.infinity).frame(height:large ? 45:34).accessibilityHidden(true)
             }
-        }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
+        }.frame(minWidth:0,maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
             .accessibilityElement(children:.combine)
     }
 }

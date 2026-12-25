@@ -40,6 +40,7 @@ struct TokenToolbar:View {
 }
 
 struct TokenDashboard:View {
+    @Environment(\.consoleLayout) private var layout
     let model:AppModel
     @ObservedObject var navigation:DiagnosticNavigation
     @ObservedObject var store:TokenUsageStore
@@ -48,10 +49,11 @@ struct TokenDashboard:View {
     private var provider:TokenProvider? {TokenProvider(rawValue:navigation.tokenProvider)}
     private var selection:UsageSelection {navigation.tokenSelection}
     var body:some View {
-        VStack(alignment:.leading,spacing:14) {
+        VStack(alignment:.leading,spacing:layout.sectionGap) {
             if let emptyTitle=store.unavailableTitle() {
                 HStack(spacing:12) {
                     if !store.hasScanned && store.enabled {ProgressView().appControlSize(.small)}
+                    else {AppGlyph(ConsolePage.tokens.symbol,tint:Palette.plum,size:24)}
                     Text(L(emptyTitle)).font(AppTypography.body).foregroundColor(Palette.secondaryText)
                     Spacer(minLength:0)
                     if !store.enabled {
@@ -62,8 +64,13 @@ struct TokenDashboard:View {
                         Button(L("数据来源与统计口径")) {navigation.showTokenSources=true}
                             .buttonStyle(AppNativeButtonStyle())
                     }
-                }.padding(.horizontal,4)
+                }.subtlePanel(padding:18)
             } else {
+                if let warning=store.scanWarning {
+                    Label(L(warning)+" "+L("当前显示上次成功读取的用量。"),systemImage:"exclamationmark.triangle")
+                        .font(AppTypography.body).fixedSize(horizontal:false,vertical:true)
+                        .subtlePanel(padding:14)
+                }
                 let range=selection.range
                 let report=store.report(in:range,provider:provider,period:selection.period)
                 let controls=UsagePeriodControls(selection:$navigation.tokenSelection,firstDate:store.firstDate,identifier:"tokenPeriod")
@@ -72,16 +79,18 @@ struct TokenDashboard:View {
                 let showCalendar=last.map{$0 >= (days.first?.id ?? .distantFuture)} ?? false
                 let activity=TokenActivityCard(days:days,selection:$navigation.tokenSelection)
                 if report.events.isEmpty {
-                    controls.padding(.horizontal,4)
-                    HStack {
-                        Text(L("当前时段没有用量记录")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-                        Spacer()
-                        if let last {
-                            Button(L("查看最近记录")+" · "+ElectricityFormat.date(last)) {
-                                navigation.tokenSelection = .day(last)
-                            }.buttonStyle(AppChoiceButtonStyle())
+                    VStack(alignment:.leading,spacing:14) {
+                        controls
+                        HStack {
+                            Label(L("当前时段没有用量记录"),systemImage:AppSymbols.resolve("calendar")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                            Spacer()
+                            if let last {
+                                Button(L("查看最近记录")+" · "+ElectricityFormat.date(last)) {
+                                    navigation.tokenSelection = .day(last)
+                                }.buttonStyle(AppChoiceButtonStyle())
+                            }
                         }
-                    }.padding(.horizontal,4)
+                    }.subtlePanel(padding:18)
                     if showCalendar {activity}
                 } else {
                     let distribution=TokenModelDistribution(report.models)

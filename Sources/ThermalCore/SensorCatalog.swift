@@ -20,13 +20,14 @@ public enum SensorNamingPlatform:Equatable {
 }
 
 public enum SensorComponent:String,CaseIterable,Identifiable {
-    case cpu,gpu,memory,storage,battery,wireless,fan,power,unknown
+    case cpu,gpu,memory,storage,battery,wireless,fan,power,display,environment,accessory,unknown
     public var id:String {rawValue}
     public var title:String {
         switch self {
         case .cpu:return "处理器";case .gpu:return "图形处理器";case .memory:return "内存"
         case .storage:return "存储";case .battery:return "电池";case .wireless:return "无线网络"
         case .fan:return "风扇";case .power:return "供电";case .unknown:return "用途未识别"
+        case .display:return "显示屏";case .environment:return "机身与环境";case .accessory:return "配件"
         }
     }
 }
@@ -59,7 +60,29 @@ public enum SensorCatalog {
         func named(_ component:SensorComponent,_ title:String,_ explanation:String)->SensorMeaning {
             SensorMeaning(component:component,title:title,explanation:explanation)
         }
+        if let probe=PlatformSensor.catalog[key],probe.kind==reading.kind {return probe.meaning}
         if reading.kind == .fan {return named(.fan,"风扇转速","风扇每分钟实际转动的次数，转速越高通常噪声也越大。")}
+        if reading.kind == .memory {
+            // Virtual keys (CG0V, etc.) already carry the precise label set by
+            // IORegistrySensors.readFrequency(); surface it so menu bar sensor
+            // picker rows show "GPU mapped memory" rather than a generic name.
+            let title = reading.label.isEmpty ? "GPU 显存占用" : reading.label
+            return named(.memory,title,"GPU 驱动当前映射/占用的显存（MB）。不等同于系统 RAM 使用率。")
+        }
+        if reading.kind == .illuminance {
+            let title = reading.label.isEmpty ? "环境光传感器" : reading.label
+            return named(.unknown,title,"照度（lux）。由机身正面的环境光传感器实时测量。")
+        }
+        if reading.kind == .frequency {
+            // Virtual keys emitted by IORegistrySensors.readFrequency().
+            // Each key carries a specific label (e.g. "CPU cluster 1 boost clock").
+            // Use that label rather than one generic title for all clock rows.
+            let isGpu = key.hasPrefix("CG")
+            let fallbackTitle = isGpu ? "GPU 时钟频率" : "CPU 时钟频率"
+            let title = reading.label.isEmpty ? fallbackTitle : reading.label
+            return named(isGpu ? .gpu : .cpu, title,
+                         "当前时钟频率（MHz）。在 DVFS 调节下会随负载变化，不是最大值或额定频率。")
+        }
         if reading.kind == .temperature {
             if key.hasPrefix("TC") {return named(.cpu,"处理器温度探头","反映处理器内部或附近位置的温度。多个探头不代表多个核心。")}
             if key.hasPrefix("TG") {return named(.gpu,"图形处理器温度探头","反映图形处理器相关位置的温度。")}

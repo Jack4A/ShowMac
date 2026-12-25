@@ -12,6 +12,7 @@ struct SensorTimestamp:View {
 }
 
 struct SensorInventoryPage:View {
+    @Environment(\.consoleLayout) private var layout
     let model:AppModel
     @ObservedObject var readings:LiveReadings
     @ObservedObject var history:SensorHistoryStore
@@ -28,7 +29,7 @@ struct SensorInventoryPage:View {
     private var filtered:[NamedSensor] {named.filter{(filter==nil || $0.reading.kind==filter) && $0.matches(query)}}
     private var common:[CommonSensorReading] {history.readings.filter{$0.value != nil || history.points(for:$0.id,minutes:range.minutes).firstReadingDate != nil}}
     var body:some View {
-        VStack(alignment:.leading,spacing:14) {
+        VStack(alignment:.leading,spacing:layout.sectionGap) {
             toolbar
             ScrollView(showsIndicators:false) {
                 VStack(alignment:.leading,spacing:20) {
@@ -45,6 +46,10 @@ struct SensorInventoryPage:View {
             SensorTrendSheet(history:history,initial:reading,range:$range)
         }
     }
+    private var availableKinds:[HardwareSensorKind] {
+        let present=Set(all.map(\.kind))
+        return HardwareSensorKind.allCases.filter{present.contains($0) || $0==filter}
+    }
     var toolbar:some View {
         HStack(spacing:12) {
             AppSegmentedPicker(title:L("显示范围"),selection:showAll,
@@ -53,13 +58,13 @@ struct SensorInventoryPage:View {
                 .fixedSize(horizontal:true,vertical:false)
             NativeSearchField(title:L("搜索传感器名称或编号"),text:$search,large:true).frame(height:30)
             AppChoicePicker(title:L("传感器类型"),selection:$filter,
-                            choices:[AppChoice(nil,L("全部"))]+HardwareSensorKind.allCases.map{AppChoice(Optional($0),L($0.title))})
+                            choices:[AppChoice(nil,L("全部"))]+availableKinds.map{AppChoice(Optional($0),L($0.title))})
         }
     }
     var commonList:some View {
         let temperatures=common.filter{$0.kind == .temperature}
         let others=common.filter{$0.kind == .fan}+common.filter{$0.kind != .temperature && $0.kind != .fan}
-        return VStack(alignment:.leading,spacing:14) {
+        return VStack(alignment:.leading,spacing:layout.sectionGap) {
             if common.isEmpty {
                 empty("暂无可识别的常用读数","完整读数仍可在“全部传感器”查看。")
                 Button(L("查看完整读数")){showAll=true}.buttonStyle(AppChoiceButtonStyle())
@@ -74,7 +79,7 @@ struct SensorInventoryPage:View {
                 }
             }
             if !others.isEmpty {
-                let count=min(3,others.count)
+                let count=min(layout.width<760 ? 2:3,others.count)
                 LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:12),count:count),spacing:12) {
                     ForEach(others) {reading in
                         CommonSensorCell(model:model,reading:reading,points:history.points(for:reading.id,minutes:range.minutes),end:history.end,range:range,onTrend:{selected=reading})
@@ -111,9 +116,10 @@ struct SensorInventoryPage:View {
     private func section(_ component:SensorComponent,rows:[NamedSensor])->some View {
         VStack(alignment:.leading,spacing:6) {
             HStack(spacing:9) {
-                AppGlyph(component.symbol,size:30)
+                AppGlyph(component.symbol,tint:component.tint,size:23)
                 Text(L(component.title)).font(AppTypography.section)
-                Text(String(format:L("%d 项"),rows.count)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                Text(toolItemCount(rows.count)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                    .padding(.horizontal,7).padding(.vertical,2).appBackground(Palette.canvas,in:Capsule())
             }
             sensorRows(rows)
         }.padding(.horizontal,16).padding(.vertical,12).modifier(NeutralPanelSurface())
@@ -131,11 +137,7 @@ struct SensorInventoryPage:View {
         }
     }
     func empty(_ title:String,_ detail:String)->some View {
-        VStack(spacing:10) {
-            Image(systemName:AppSymbols.resolve("sensor")).font(.system(size:24)).foregroundColor(Palette.secondaryText)
-            Text(L(title)).font(AppTypography.section)
-            Text(L(detail)).font(.system(size:12)).foregroundColor(Palette.secondaryText)
-        }.frame(maxWidth:.infinity,minHeight:160)
+        EmptyPanelContent(symbol:"sensor",title:title,detail:detail).subtlePanel(padding:16)
     }
 }
 
@@ -173,7 +175,7 @@ private struct CommonSensorCell:View {
         let values=points.compactMap(\.value)
         VStack(alignment:.leading,spacing:9) {
             HStack(spacing:8) {
-                AppGlyph(reading.component.symbol,size:30)
+                AppGlyph(reading.component.symbol,tint:reading.component.tint,size:22)
                 Text(title).font(AppTypography.body).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.83)
                 Spacer(minLength:0)
                 SensorPin(model:model,sensor:.common(reading),name:title)
@@ -225,6 +227,8 @@ private struct SensorInventoryCell:View {
             }
             Spacer(minLength:4)
             Text(sensor.reading.key).font(.system(size:12,design:.monospaced)).foregroundColor(Palette.secondaryText)
+                .padding(.horizontal,6).padding(.vertical,3)
+                .appBackground(Palette.canvas,in:RoundedRectangle(cornerRadius:5,style:.continuous))
                 .frame(width:90,alignment:.leading)
             Text(L(sensor.reading.kind.title)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                 .lineLimit(1).minimumScaleFactor(0.8).frame(width:88,alignment:.leading)
@@ -245,11 +249,21 @@ func localizedFanTitle(_ key:String)->String {
 }
 func sensorValueText(_ value:Double?,kind:HardwareSensorKind)->String {
     guard value != nil else{return "—"}
-    return sensorNumber(value,kind:kind)+" "+kind.unit
+    return sensorNumber(value,kind:kind)+(kind.unit.isEmpty ? "":" "+kind.unit)
 }
 func sensorNumber(_ value:Double?,kind:HardwareSensorKind)->String {
     guard let value else{return "—"}
     let format:String
-    switch kind {case .fan:format="%.0f";case .temperature:format="%.1f";case .power:format="%.2f";case .voltage,.current:format="%.3f"}
+    switch kind {
+    case .fan:format="%.0f"
+    case .temperature:format="%.1f"
+    case .power:format="%.2f"
+    case .voltage,.current:format="%.3f"
+    case .frequency:format="%.0f"           // MHz: 1234 rather than 1234.567
+    case .illuminance:format="%.0f"         // lux: integer precision is enough
+    case .memory,.capacity,.duration,.signal:format="%.0f"
+    case .percentage,.refreshRate:format="%.2f"
+    case .luminance,.frameRate:format="%.1f"
+    }
     return String(format:format,value)
 }

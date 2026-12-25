@@ -3,22 +3,28 @@ import ThermalCore
 
 /// Keep the reading in place as the pointer moves between columns.
 struct OverviewButtonStyle:ButtonStyle {
+    var panel=false
+    var outset:CGFloat=8
     @State private var hovered=false
     @Environment(\.colorSchemeContrast) private var contrast
-    func makeBody(configuration:Configuration)->some View {
+    @ViewBuilder func makeBody(configuration:Configuration)->some View {
         let shape=RoundedRectangle(cornerRadius:10,style:.continuous)
         let active=configuration.isPressed || hovered
-        return configuration.label
-            .appBackground {
-                shape.fill(Palette.violet.opacity(configuration.isPressed ? 0.14:(hovered ? 0.07:0)))
-                    .padding(-8)
-            }
-            .appOverlay {
-                if contrast == .increased && active {
-                    shape.strokeBorder(Palette.violet,lineWidth:1.5).padding(-8).allowsHitTesting(false)
+        if panel {
+            configuration.label.modifier(NeutralPanelSurface(hovered:active)).onHover{hovered=$0}
+        } else {
+            configuration.label
+                .appBackground {
+                    shape.fill(Palette.violet.opacity(configuration.isPressed ? 0.14:(hovered ? 0.07:0)))
+                        .padding(-outset)
                 }
-            }
-            .onHover{hovered=$0}
+                .appOverlay {
+                    if contrast == .increased && active {
+                        shape.strokeBorder(Palette.violet,lineWidth:1.5).padding(-outset).allowsHitTesting(false)
+                    }
+                }
+                .onHover{hovered=$0}
+        }
     }
 }
 
@@ -35,16 +41,16 @@ struct MetricsDashboard:View {
 
     var body:some View {
         let now=Date()
-        let source=electricity.source
-        let watts=electricity.watts[source]
-        let today=electricity.history.totals(source:source,in:ElectricityPeriod.day.interval(containing:now))
-        let hasPower=watts != nil || today.observedSeconds>0
+        let today=electricity.history.totals(source:electricity.source,in:ElectricityPeriod.day.interval(containing:now))
+        let hasPower=electricity.overviewWatts != nil || today.observedSeconds>0
         HStack(spacing:layout.gap) {
             if hasPower {
                 HStack(spacing:12) {
-                    ElectricityOverviewCard(store:electricity,watts:watts,today:today,now:now,onOpen:{model.navigation.page = .electricity})
+                    ElectricityOverviewCard(store:electricity,today:today,now:now,
+                                        onOpen:{model.navigation.page = .electricity},
+                                        onOpenMetric:onOpen)
                 }.padding(.horizontal,layout.wide ? 20:14)
-                    .frame(maxWidth:.infinity,minHeight:layout.short ? 98:116)
+                    .frame(minWidth:0,maxWidth:.infinity,minHeight:layout.short ? 98:116)
                     .modifier(NeutralPanelSurface())
             }
             ThermalOverview(model:model,readings:readings,onOpen:onOpen)
@@ -129,34 +135,6 @@ struct OverviewChevron:View {
     }
 }
 
-private struct ThermalReading:View {
-    @Environment(\.consoleLayout) private var layout
-    let kind:MetricKind
-    let value:Double?
-    let detail:String
-    let level:CPULoadLevel
-    let action:()->Void
-    var body:some View {
-        let unit=kind == .fan ? "RPM":"°C"
-        let compact = !layout.wide
-        let title=kind == .fan ? L("风扇"):(kind == .gpuTemperature ? "GPU":L("磁盘"))
-        Button(action:action) {
-            VStack(alignment:.leading,spacing:8) {
-                HStack(spacing:5) {
-                    AppGlyph(MonitorAppearance.symbol(kind),tint:MonitorAppearance.color(kind),size:18)
-                    Text(compact ? title:L(kind.title)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-                        .lineLimit(1).minimumScaleFactor(0.8)
-                    Spacer(minLength:0)
-                    if !compact {OverviewChevron()}
-                }
-                MetricValue(value:valueText(value),unit:unit,size:compact ? 21:25,unitSize:compact ? 10:12,
-                            minimumScale:0.75,foreground:level.readingColor())
-            }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
-        }.buttonStyle(OverviewButtonStyle()).help(L(kind.title)+" · "+L(detail)+" · "+L("指标详情"))
-            .accessibilityLabel(L(kind.title)+" · "+valueText(value)+" "+unit+" · "+L(detail))
-    }
-}
-
 /// Small multiples use real samples and the same metric colors as the status panel.
 struct MetricCardSparkline:View {
     @AppStorage("menuCPUWarnings") private var warningsEnabled=true
@@ -177,28 +155,76 @@ struct MetricCardSparkline:View {
 
 }
 
-/// The CPU has its own card. Keep the other available sensors beside the
-/// energy readings, with a separate target for each sensor's history.
+/// Use the same live values and units as the detail pages. Each row can
+/// accommodate three readings at the minimum window width.
 struct ThermalOverview:View {
     @Environment(\.consoleLayout) private var layout
     let model:AppModel
     @ObservedObject var readings:LiveReadings
     let onOpen:(MetricKind)->Void
+
     var body:some View {
-        let visible=readings.thermalMetrics.filter{$0 != .cpuTemperature}
-        if !visible.isEmpty {
-            HStack(spacing:layout.width<920 ? 9:16) {
-                ForEach(visible) {kind in
-                    if kind != visible.first {Divider().frame(height:48).opacity(0.5)}
-                    let value=readings.value(kind)
-                    let level=model.menuCPUWarnings ? MetricWarningBands.level(value,kind:kind):.normal
-                    let detail=kind == .fan ? model.coolingStatus:"传感器最高温度"
-                    ThermalReading(kind:kind,value:value,detail:detail,level:level,action:{onOpen(kind)})
+        let kinds=[MetricKind.fan,.gpuTemperature,.storageTemperature,.gpuClock,.gpuMemory]
+            .filter{readings.value($0) != nil}
+        if !kinds.isEmpty {
+            let split=kinds.count>3 && layout.width<CGFloat(kinds.count)*300
+            VStack(spacing:8) {
+                if split {
+                    row(Array(kinds.prefix(2)),small:true)
+                    row(Array(kinds.dropFirst(2)),small:true)
+                } else {
+                    row(kinds,small:false)
                 }
             }.padding(.horizontal,layout.wide ? 20:14)
-                .frame(maxWidth:.infinity,minHeight:layout.short ? 98:116)
+                .frame(minWidth:0,maxWidth:.infinity,minHeight:layout.short ? 98:116)
                 .modifier(NeutralPanelSurface())
         }
+    }
+
+    private func row(_ kinds:[MetricKind],small:Bool)->some View {
+        HStack(spacing:layout.width<920 ? 9:16) {
+            ForEach(kinds) {kind in
+                if kind != kinds.first {Divider().frame(height:small ? 30:48).opacity(0.5)}
+                reading(kind,small:small)
+            }
+        }
+    }
+
+    private func reading(_ kind:MetricKind,small:Bool)->some View {
+        let value=readings.value(kind)
+        let level=model.menuCPUWarnings ? MetricWarningBands.level(value,kind:kind):.normal
+        let compact=small || !layout.wide
+        let title:String
+        switch kind {
+        case .fan where compact:title="风扇"
+        case .storageTemperature where compact:title="磁盘"
+        default:title=kind.title
+        }
+        let detail=kind == .fan ? model.coolingStatus:(kind.sensor == nil ? "指标详情":"传感器最高温度")
+        let unit=kind.unit.trimmingCharacters(in:.whitespaces)
+        return Button {onOpen(kind)} label:{
+            VStack(alignment:.leading,spacing:small ? 2:8) {
+                HStack(spacing:5) {
+                    AppGlyph(MonitorAppearance.symbol(kind),tint:MonitorAppearance.color(kind),size:small ? 14:18)
+                    if kind == .gpuTemperature,compact,#available(macOS 13,*) {
+                        ViewThatFits(in:.horizontal) {
+                            Text(L(title)).fixedSize()
+                            Text("GPU")
+                        }.font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                    } else {
+                        Text(L(title)).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    Spacer(minLength:0)
+                    if !compact {OverviewChevron()}
+                }
+                MetricValue(value:valueText(value),unit:unit,size:small ? 16:(compact ? 21:25),
+                            unitSize:compact ? 10:12,minimumScale:0.75,foreground:level.readingColor())
+            }.frame(minWidth:0,maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
+        }.buttonStyle(OverviewButtonStyle(outset:small ? 3:8))
+            .help(L(kind.title)+" · "+L(detail))
+            .accessibilityLabel(L(kind.title)+" · "+valueText(value)+" "+unit+" · "+L(detail))
+            .accessibilityIdentifier("liveReading."+kind.rawValue)
     }
 }
 

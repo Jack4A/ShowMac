@@ -2,6 +2,7 @@ import SwiftUI
 import ThermalCore
 
 struct MetricDetailView:View {
+    @Environment(\.consoleLayout) private var layout
     @ObservedObject var model:AppModel
     @ObservedObject var readings:LiveReadings
     @ObservedObject var history:MetricHistoryStore
@@ -11,22 +12,22 @@ struct MetricDetailView:View {
     var current:Double? {readings.value(kind)}
     private var reading:LiveMetricReading {
         let level=MetricWarningBands.current(current,points:kind == .cpuUsage ? history.menuCPU:[],at:history.end,kind:kind,enabled:model.menuCPUWarnings)
-        let date=kind == .memory || kind == .battery ? readings.telemetry?.date:readings.snapshot?.date
+        let date=kind.usesSystemTelemetry ? readings.telemetry?.date:readings.snapshot?.date
         return LiveMetricReading(kind:kind,value:current,date:date,level:level)
     }
     var body:some View {
-        VStack(alignment:.leading,spacing:14) {
-            if kind.sensor != nil,current == nil,model.timeline.fullPoints.isEmpty {
+        VStack(alignment:.leading,spacing:layout.short ? 10:14) {
+            let hasHistory=kind.sensor != nil && current == nil &&
+                (history.points(kind,minutes:30).firstReadingDate != nil ||
+                 history.points(kind,minutes:TrendRange.month.minutes).firstReadingDate != nil)
+            if kind.sensor != nil,current == nil,!hasHistory {
                 SensorUnavailableNotice().subtlePanel()
             } else {
-                if current == nil && !kind.isNetwork && (kind.sensor != nil || history.points(kind,minutes:30).firstReadingDate != nil) {
-                    Label(L("当前读数暂时中断，以下为已有历史采样。"),systemImage:AppSymbols.resolve("exclamationmark.circle"))
-                        .font(AppTypography.caption).foregroundColor(.orange)
-                }
                 if kind.sensor != nil {
+                    if current == nil {MissingCurrentReading()}
                     TemperaturePanel(timeline:model.timeline,detail:reading).equatable()
                 } else {
-                    MetricTrendChart(history:history,reading:reading,warningsEnabled:model.menuCPUWarnings) {
+                    MetricTrendChart(history:history,electricity:model.electricity,reading:reading,warningsEnabled:model.menuCPUWarnings) {
                         NetworkReadings(readings:readings,kind:kind,onSelect:model.navigation.showMetric)
                     }
                 }
@@ -43,7 +44,7 @@ struct MetricDetailView:View {
     private var fans:[FanReading] {readings.snapshot?.fans.filter{$0.rpm != nil} ?? []}
     private var hasFacts:Bool {
         switch kind {
-        case .cpuUsage,.download,.upload,.power:return false
+        case .cpuUsage,.download,.upload,.power,.chargingPower,.dischargingPower,.gpuClock,.gpuMemory:return false
         case .memory:return memoryText != nil || readings.snapshot?.memoryPressure != nil
         case .battery:return readings.snapshot?.acPower != nil || readings.snapshot?.temperature(.battery) != nil || readings.telemetry?.cycles != nil
         case .fan:return !fans.isEmpty
@@ -209,9 +210,17 @@ struct NetworkPinMenu:View {
     }
 }
 
+private struct MissingCurrentReading:View {
+    var body:some View {
+        Label(L("当前读数暂时中断，以下为已有历史采样。"),systemImage:AppSymbols.resolve("exclamationmark.circle"))
+            .font(AppTypography.caption).foregroundColor(Palette.warmReading)
+    }
+}
+
 private struct MetricTrendChart<Directions:View>:View {
     @Environment(\.consoleLayout) private var layout
     @ObservedObject var history:MetricHistoryStore
+    @ObservedObject var electricity:ElectricityHistoryStore
     let reading:LiveMetricReading
     let warningsEnabled:Bool
     @ViewBuilder let directions:()->Directions
@@ -224,7 +233,23 @@ private struct MetricTrendChart<Directions:View>:View {
     @State private var automatic=false
     @State private var filled=true
     var end:Date {frozenEnd ?? history.end}
-    var full:[MetricPoint] {frozen ?? history.points(kind,minutes:timeRange.minutes)}
+    var full:[MetricPoint] {
+        if let frozen {return frozen}
+        if kind.isPower,timeRange.isHourly {
+            let interval = DateInterval(start:end.addingTimeInterval(-Double(timeRange.minutes)*60),end:end)
+            // Power metric long ranges reuse the persistent ElectricityPowerHistory
+            // envelopes (min+hourly). .power uses systemWatts; .chargingPower /
+            // .dischargingPower use the matching battery-side source.
+            let source:ElectricitySource = switch kind {
+            case .power:.system
+            case .chargingPower:.charging
+            case .dischargingPower:.battery
+            default:.system
+            }
+            return electricity.powerRecords(in:interval,source:source)
+        }
+        return history.points(kind,minutes:timeRange.minutes)
+    }
     var values:[Double] {full.compactMap(\.value)}
     private var axis:(divisor:Double,unit:String) {
         kind.isNetwork ? NetworkRateFormat.scale(for:values.max() ?? 0):(1,kind.unit)
@@ -233,35 +258,67 @@ private struct MetricTrendChart<Directions:View>:View {
         kind.isNetwork ? NetworkRateFormat(value).text:reading.format(value)
     }
     var start:Date {timeRange.start(first:full.firstReadingDate,end:end)}
-    var scale:ClosedRange<Double> {MetricPlot.scale(values,automatic:automatic,upper:kind.fixedUpper)}
+    var scale:ClosedRange<Double> {
+        if let sensor=kind.gpuSensorKind {
+            let range=sensorTrendScale(full,kind:sensor)
+            return automatic ? range:0...range.upperBound
+        }
+        return MetricPlot.scale(values,automatic:automatic,upper:kind.fixedUpper)
+    }
     private var otherDirection:MetricKind {kind == .download ? .upload:.download}
     var body:some View {
-        Group {
+        VStack(alignment:.leading,spacing:10) {
             if values.isEmpty {
-                HStack {
-                    if let value=reading.value {
-                        Text(formatted(value)).font(AppTypography.section).appMonospacedDigit()
-                    } else {
-                        Text(L(kind.isNetwork ? "等待有效的网络采样":"暂不可用")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                VStack(spacing:4) {
+                    HStack {
+                        ToolSection(title:"趋势图",symbol:MonitorAppearance.symbol(kind),tint:MonitorAppearance.color(kind))
+                        Spacer()
+                        SensorTrendRangePicker(range:$timeRange,allowsHourly:kind.allowsHourly)
                     }
-                    Spacer()
-                    SensorTrendRangePicker(range:$timeRange)
-                }
+                    if let value=reading.value {
+                        Text(formatted(value)).font(AppTypography.number(28,weight:.semibold)).frame(minHeight:96)
+                    } else {
+                        EmptyPanelContent(symbol:MonitorAppearance.symbol(kind),title:emptyTitle,detail:emptyDetail)
+                    }
+                }.subtlePanel(padding:18)
             } else {
+                if reading.value == nil && !kind.isNetwork {MissingCurrentReading()}
                 populatedChart
             }
-        }.onChange(of:timeRange){_ in resume()}.onChange(of:kind){_ in resume()}.onDisappear{resume()}
+        }.onChange(of:timeRange){_ in resume()}.onChange(of:kind){kind in
+            if !kind.allowsHourly && timeRange.isHourly {timeRange = .automatic}
+            resume()
+        }.onDisappear{resume()}
+    }
+    private var emptyTitle:String {
+        switch kind {
+        case .fan:return "未读取到风扇转速"
+        case .download,.upload:return "等待有效的网络采样"
+        case .chargingPower,.dischargingPower:return "所选时段没有功率记录"
+        default:return "未读取到该指标，暂无趋势"
+        }
+    }
+    private var emptyDetail:String? {
+        switch kind {
+        case .chargingPower:return "电池充电时会记录功率。可切换时间范围查看之前的记录。"
+        case .dischargingPower:return "电池放电时会记录功率。可切换时间范围查看之前的记录。"
+        case .fan:return "此设备可能没有风扇，或系统没有提供转速读数。"
+        default:return nil
+        }
     }
     @ViewBuilder private var populatedChart:some View {
         VStack(alignment:.leading,spacing:16) {
             HStack(alignment:.firstTextBaseline,spacing:8) {
-                Text(L(kind.isNetwork ? kind.title:"趋势图")).font(AppTypography.section)
+                ToolSection(title:kind.isNetwork ? kind.title:"趋势图",symbol:MonitorAppearance.symbol(kind),tint:MonitorAppearance.color(kind))
                 Text(axis.unit).font(.system(size:11)).foregroundColor(Palette.secondaryText)
+                if timeRange.isHourly && !kind.isPower {
+                    Text(L("小时均值")).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+                }
                 Text(timeRange.periodText(first:full.firstReadingDate,last:full.lastReadingDate))
                     .font(AppTypography.caption).foregroundColor(Palette.secondaryText).appMonospacedDigit().lineLimit(1)
                 Spacer(minLength:8)
-                SensorTrendRangePicker(range:$timeRange)
-                ChartOptions(automatic:$automatic,filled:$filled,paused:frozen != nil,onPause:togglePause,baselineTitle:kind.isNetwork ? "从零开始":"固定刻度")
+                SensorTrendRangePicker(range:$timeRange,allowsHourly:kind.allowsHourly)
+                ChartOptions(automatic:$automatic,filled:$filled,paused:frozen != nil,onPause:togglePause,baselineTitle:kind.isNetwork || kind.gpuSensorKind != nil ? "从零开始":"固定刻度")
             }
             StatisticsSplit {
                 if kind.isNetwork,reading.value != nil {directions()}
@@ -270,7 +327,7 @@ private struct MetricTrendChart<Directions:View>:View {
             } chart:{
                 trendChart.help(L("悬停或点击查看读数"))
                     .appOverlay(alignment:(hovered?.date ?? end)<start.addingTimeInterval(end.timeIntervalSince(start)/2) ? .topTrailing:.topLeading) {
-                        if let hovered {ChartReadout(date:hovered.date,value:formatted(hovered.value),color:MonitorAppearance.color(kind))}
+                        if let hovered {ChartReadout(date:hovered.date,value:formatted(hovered.value),color:MonitorAppearance.color(kind),showDate:timeRange.isHourly)}
                     }
             }
             if kind == .cpuUsage {
@@ -315,13 +372,19 @@ private struct MetricTrendChart<Directions:View>:View {
         let range=scale
         let tone=MonitorAppearance.color(kind)
         let runs=MetricWarningBands.runs(full,kind:kind,enabled:warningsEnabled,budget:240)
-        let series=MetricPlotView.metricSeries(runs,normal:tone,filled:filled,divisor:divisor)
+        let series=MetricPlotView.metricSeries(runs,normal:tone,filled:filled,divisor:divisor,curved:kind.isPower)
         MetricPlotView(series:series,xRange:start.timeIntervalSince1970...end.timeIntervalSince1970,
                        yRange:(range.lowerBound/divisor)...(range.upperBound/divisor),axes:true,xLabel:MetricPlotView.timeLabel(span:end.timeIntervalSince(start)),
                        selection:hovered.flatMap{point in point.value.map{.init(x:point.date.timeIntervalSince1970,y:$0/divisor)}},
                        selectionColor:tone,onInspect:{value in
-            hovered=value.flatMap{MetricPlot.nearest(full,to:Date(timeIntervalSince1970:$0),maximumDistance:kind == .memory || kind == .battery ? 30:15)}
-        }).frame(height:172+layout.extra*0.55).accessibilityElement(children:.ignore).accessibilityLabel(L(kind.title)+" · "+L("趋势图"))
+            guard let value else{hovered=nil;return}
+            let date=Date(timeIntervalSince1970:value)
+            if kind.isPower,timeRange.isHourly {
+                hovered=ElectricityPowerHistory.nearest(in:Dictionary(grouping:full,by:\.segment),at:date,pointTolerance:30)
+            } else {
+                hovered=MetricPlot.nearest(full,to:date,maximumDistance:timeRange.inspectionDistance(kind.usesSystemTelemetry ? 30:15))
+            }
+        }).frame(height:layout.short && kind == .memory ? 152:184+layout.extra*0.5).accessibilityElement(children:.ignore).accessibilityLabel(L(kind.title)+" · "+L("趋势图"))
 
     }
 
@@ -364,7 +427,7 @@ private struct MetricProcesses:View {
                     Divider().opacity(0.55)
                     Button {inspect(group.id)} label:{
                         HStack(spacing:8) {
-                            Text(group.name).lineLimit(1).truncationMode(.middle)
+                            Text(group.name).lineLimit(2).minimumScaleFactor(0.88).multilineTextAlignment(.leading)
                             if group.count>1 {
                                 Text("\(group.count)").font(AppTypography.caption).foregroundColor(Palette.secondaryText)
                                     .padding(.horizontal,6).padding(.vertical,1).appBackground(Palette.inset,in:Capsule())

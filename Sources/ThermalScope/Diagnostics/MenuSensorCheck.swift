@@ -17,7 +17,22 @@ import ThermalCore
                     SensorReading(key:"TX9Z",label:"TX9Z",celsius:32)],
                     fans:missing ? []:[FanReading(id:0,rpm:0,minimum:0,maximum:6000,manual:false,controllable:true),FanReading(id:1,rpm:1800,minimum:1000,maximum:6000,manual:false,controllable:true)],
                     speedLimit:100,schedulerLimit:100,availableCPUs:4,totalCPUs:4,thermalState:0,thermalWarning:nil,turbo:.unsupported,acPower:true,lowPower:false,smcAvailable:true,
-                    additionalSensors:missing ? []:[HardwareSensorReading(key:"PSTR",label:"PSTR",kind:.power,value:-2.125),HardwareSensorReading(key:"PG0R",label:"PG0R",kind:.power,value:26.6),HardwareSensorReading(key:"VD0R",label:"VD0R",kind:.voltage,value:12.125),HardwareSensorReading(key:"ID0R",label:"ID0R",kind:.current,value:-1.25),HardwareSensorReading(key:"IZ9X",label:"IZ9X",kind:.current,value:nil)])
+                    additionalSensors:missing ? []:[
+                        HardwareSensorReading(key:"PSTR",label:"PSTR",kind:.power,value:-2.125),
+                        HardwareSensorReading(key:"PG0R",label:"PG0R",kind:.power,value:26.6),
+                        HardwareSensorReading(key:"VD0R",label:"VD0R",kind:.voltage,value:12.125),
+                        HardwareSensorReading(key:"ID0R",label:"ID0R",kind:.current,value:-1.25),
+                        HardwareSensorReading(key:"IZ9X",label:"IZ9X",kind:.current,value:nil),
+                        HardwareSensorReading(key:"CG0Q",label:"GPU clock",kind:.frequency,value:734),
+                        HardwareSensorReading(key:"CG0V",label:"GPU mapped memory",kind:.memory,value:760),
+                        HardwareSensorReading(key:"SB0Q",label:"Battery level",kind:.percentage,value:80.52),
+                        HardwareSensorReading(key:"QB0Q",label:"Remaining capacity",kind:.capacity,value:9876),
+                        HardwareSensorReading(key:"RB0F",label:"Time to full",kind:.duration,value:45),
+                        HardwareSensorReading(key:"LD0Q",label:"Panel brightness",kind:.luminance,value:205),
+                        HardwareSensorReading(key:"RD0Q",label:"Refresh",kind:.refreshRate,value:119.872),
+                        HardwareSensorReading(key:"FD0Q",label:"Frame rate",kind:.frameRate,value:48),
+                        HardwareSensorReading(key:"HK0Q",label:"Hall",kind:.signal,value:1),
+                        HardwareSensorReading(key:"TL0Q",label:"Ambient light",kind:.illuminance,value:320)])
             }
             model.menuStyle="custom";model.menuComposition=nil;model.menuItems=[.cpu];model.menuTileColors=[:]
             let initial=sample(0)
@@ -26,12 +41,14 @@ import ThermalCore
             try require(Set(options.map(\.id))==Set(SensorInventory.readings(initial).map(\.id)),"Inventory selector omitted a sensor")
             try require(Set(refs.map(\.kind))==Set(HardwareSensorKind.allCases),"A sensor kind is unavailable")
             try require(options.first{$0.reference.key=="TX9Z"}?.title.contains("TX9Z")==false,"Unknown probe has no human-readable title")
+            for option in model.menuCommonSensorOptions where option.reference.isCommon {
+                try require(model.insertMenuComponent(source:.sensor(option.reference),style:.value),"Cannot add common aggregate")
+                guard let item=model.effectiveMenuComponents.first(where:{$0.sensor==option.reference}) else {throw ScopeError.message("Missing common sensor")}
+                try require(model.removeMenuComponent(id:item.id),"Cannot remove common aggregate")
+            }
             for option in options {
                 try require(model.insertMenuComponent(source:.sensor(option.reference),style:.value),"Cannot add "+option.id)
                 try require(MenuComponentDrag(MenuComponentDrag.sensorTemplate(option.reference,.value).token) == .sensorTemplate(option.reference,.value),"Sensor drag token changed identity")
-            }
-            for option in model.menuCommonSensorOptions where option.reference.isCommon {
-                try require(model.insertMenuComponent(source:.sensor(option.reference),style:.value),"Cannot add common aggregate")
             }
             let saved=model.effectiveMenuComponents
             try require(MenuBarComponent.decode(try JSONEncoder().encode(saved))==saved,"Sensor configuration cannot round-trip")

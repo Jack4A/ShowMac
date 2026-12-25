@@ -12,9 +12,11 @@ public struct CommonSensorHistory {
     public init() {}
 
     public mutating func record(_ snapshot:Snapshot,platform:SensorNamingPlatform) {
-        let date=snapshot.date
+        record(SensorCatalog.common(SensorInventory.readings(snapshot),platform:platform),at:snapshot.date)
+    }
+
+    public mutating func record(_ rows:[CommonSensorReading],at date:Date) {
         guard date.timeIntervalSince1970.isFinite,end.map({date>$0}) ?? true else{return}
-        let rows=SensorCatalog.common(SensorInventory.readings(snapshot),platform:platform)
         let active=Set(rows.map(\.id))
         for row in rows {
             if latest[row.id]==nil {order.append(row.id)}

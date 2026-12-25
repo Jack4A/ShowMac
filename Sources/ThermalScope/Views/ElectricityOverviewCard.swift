@@ -1,20 +1,87 @@
 import SwiftUI
 import ThermalCore
 
+extension ElectricityHistoryStore {
+    // The report picker filters energy statistics. Live monitoring always
+    // measures the whole device, even when the battery is charging.
+    var overviewWatts:Double? {watts[.system]}
+
+    func overviewPowerTrend(in range:DateInterval)->[MetricPoint] {
+        guard overviewWatts != nil else{return []}
+        return powerHistory.recentRecords(source:.system,in:range)
+    }
+}
+
+extension ElectricitySource {
+    var todayTitle:String {
+        switch self {
+        case .system:return "今日用电"
+        case .dcInput:return "今日输入"
+        case .charging:return "今日充电"
+        case .battery:return "今日放电"
+        }
+    }
+
+    var overviewMetric:MetricKind? {
+        switch self {
+        case .system:return .power
+        case .charging:return .chargingPower
+        case .battery:return .dischargingPower
+        case .dcInput:return nil
+        }
+    }
+
+    var powerSymbol:String {overviewMetric.map(MonitorAppearance.symbol) ?? "cable.connector"}
+}
+
 struct ElectricityOverviewCard:View {
     @Environment(\.consoleLayout) private var layout
     let store:ElectricityHistoryStore
-    let watts:Double?
+    private var watts:Double? {store.overviewWatts}
     let today:ElectricityTotals
     let now:Date
     let onOpen:()->Void
+    var onOpenMetric:((MetricKind)->Void)? = nil
+
+    /// Use the caption for battery flow so plugging in never changes column widths.
+    private var batteryFlow:(ElectricitySource,MetricKind,Double)? {
+        for source in [ElectricitySource.charging,.battery] {
+            if let watts=store.watts[source],let metric=source.overviewMetric {return (source,metric,watts)}
+        }
+        return nil
+    }
+
     var body:some View {
         if let watts {
-            let average=today.averageWatts.map{L("今日平均")+" "+ElectricityFormat.number($0,maximum:1)+" W"}
-            reading(title:store.source.title,symbol:"bolt.fill",value:ElectricityFormat.number(watts,maximum:1),
-                    unit:"W",caption:average,live:true)
-                .help(L(store.source.detail))
-                .accessibilityIdentifier("powerOverviewCard")
+            let source=ElectricitySource.system
+            let liveTotals=store.source == .system ? today:store.history.totals(source:.system,in:ElectricityPeriod.day.interval(containing:now))
+            let average=liveTotals.averageWatts.map{L("今日平均")+" "+ElectricityFormat.number($0,maximum:1)+" W"}
+            let flow=batteryFlow
+            VStack(alignment:.leading,spacing:5) {
+                Button {open(.power)} label:{
+                    VStack(alignment:.leading,spacing:5) {
+                        heading(source.title,symbol:source.powerSymbol)
+                        MetricValue(value:ElectricityFormat.number(watts,maximum:1),unit:"W",size:30,
+                                    weight:.semibold,minimumScale:0.72).frame(minHeight:34)
+                        if flow == nil,let average {caption(average)}
+                    }.contentShape(Rectangle())
+                }.buttonStyle(OverviewButtonStyle(outset:flow == nil ? 8:3))
+                    .help([L(source.detail),average].compactMap{$0}.joined(separator:" · "))
+                    .accessibilityIdentifier("powerOverviewCard")
+                if let (source,kind,value)=flow {
+                    Button {open(kind)} label:{
+                        HStack(spacing:4) {
+                            if kind == .chargingPower {
+                                AppGlyph(MonitorAppearance.symbol(kind),tint:MonitorAppearance.color(kind),size:13)
+                            }
+                            caption(L(kind.title)+" "+ElectricityFormat.number(value,maximum:1)+" W")
+                            OverviewChevron()
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(OverviewButtonStyle(outset:3))
+                        .help(L(kind.title)+" · "+L("指标详情"))
+                        .accessibilityIdentifier("powerOverviewCard."+source.rawValue)
+                }
+            }.frame(minWidth:0,maxWidth:.infinity,alignment:.leading)
         }
         if today.observedSeconds>0 {
             if watts != nil {Divider().frame(height:52).opacity(0.5)}
@@ -22,37 +89,38 @@ struct ElectricityOverviewCard:View {
             // Early in a recording, six decimals of kWh can hide the significant digits.
             let small=today.wattHours>0 && today.wattHours<10
             let energy=small ? ElectricityFormat.number(today.wattHours,maximum:3):ElectricityFormat.energy(today.kilowattHours)
-            reading(title:"今日用电",symbol:ConsolePage.electricity.symbol,value:energy,
-                    unit:small ? "Wh":L("度"),caption:cost ?? ElectricityFormat.duration(today.observedSeconds),live:false)
+            Button(action:onOpen) {
+                VStack(alignment:.leading,spacing:5) {
+                    heading(store.source.todayTitle,symbol:ConsolePage.electricity.symbol)
+                    HStack(spacing:5) {
+                        MetricValue(value:energy,unit:small ? "Wh":L("度"),size:26,minimumScale:0.72).layoutPriority(1)
+                        Spacer(minLength:0)
+                        hourlyBars.frame(minWidth:24,maxWidth:layout.wide ? 125:68).frame(height:26)
+                    }.frame(minHeight:34)
+                    caption(cost ?? ElectricityFormat.duration(today.observedSeconds))
+                }.frame(minWidth:0,maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
+            }.buttonStyle(OverviewButtonStyle())
                 .help(ElectricityFormat.energyLabel(today.kilowattHours))
                 .accessibilityIdentifier("electricityOverviewCard")
         }
     }
 
-    private func reading(title:String,symbol:String,value:String,unit:String,caption:String?,live:Bool)->some View {
-        return Button(action:onOpen) {
-            VStack(alignment:.leading,spacing:5) {
-                HStack {
-                    Label {
-                        Text(L(title)).foregroundColor(Palette.secondaryText).lineLimit(1).minimumScaleFactor(0.8)
-                    } icon:{
-                        AppGlyph(symbol,tint:MonitorAppearance.energy,size:18)
-                    }.font(AppTypography.caption)
-                    Spacer(minLength:4)
-                    OverviewChevron()
-                }
-                HStack(spacing:5) {
-                MetricValue(value:value,unit:unit,size:live ? 30:26,weight:live ? .semibold:.medium,minimumScale:0.72,
-                                foreground:Palette.primaryText).layoutPriority(1)
-                    Spacer(minLength:0)
-                    if !live {hourlyBars.frame(minWidth:24,maxWidth:layout.wide ? 125:68).frame(height:26)}
-                }.frame(minHeight:34)
-                if let caption {
-                    Text(caption).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
-                        .lineLimit(1).minimumScaleFactor(0.8)
-                }
-            }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
-        }.buttonStyle(OverviewButtonStyle())
+    private func open(_ metric:MetricKind) {
+        if let onOpenMetric {onOpenMetric(metric)} else {onOpen()}
+    }
+
+    private func heading(_ title:String,symbol:String)->some View {
+        HStack(spacing:6) {
+            AppGlyph(symbol,tint:MonitorAppearance.energy,size:18)
+            caption(L(title))
+            Spacer(minLength:0)
+            OverviewChevron()
+        }
+    }
+
+    private func caption(_ text:String)->some View {
+        Text(text).font(AppTypography.caption).foregroundColor(Palette.secondaryText)
+            .lineLimit(1).minimumScaleFactor(0.8)
     }
 
     private var hourlyBars:some View {

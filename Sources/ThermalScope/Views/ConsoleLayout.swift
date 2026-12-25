@@ -13,6 +13,7 @@ struct ConsoleLayout:Equatable {
         if #available(macOS 13,*) {return width >= Self.settingsThreshold}
         return false
     }
+    var sectionGap:CGFloat {wide ? 18:(short ? 12:14)}
     var settingsRowHeight:CGFloat {short ? 48:54}
     var supportsColumns:Bool {
         if #available(macOS 13,*) {return wide}
@@ -38,15 +39,16 @@ extension EnvironmentValues {
 }
 
 private struct PageWidth:ViewModifier {
+    let limit:CGFloat
     @Environment(\.consoleLayout) private var layout
     func body(content:Content)->some View {
         content.frame(maxWidth:.infinity,alignment:.leading)
-            .frame(width:layout.width).frame(maxWidth:.infinity)
+            .frame(width:min(layout.width,limit)).frame(maxWidth:.infinity)
     }
 }
 
 extension View {
-    func consolePageContent()->some View {modifier(PageWidth())}
+    func consolePageContent(limit:CGFloat = .infinity)->some View {modifier(PageWidth(limit:limit))}
 }
 
 /// Preserve child state (search, selection and open controls) as columns reflow.

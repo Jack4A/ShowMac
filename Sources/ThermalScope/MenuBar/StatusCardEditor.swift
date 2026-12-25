@@ -28,7 +28,7 @@ struct StatusCardEditor:View {
         ConsoleColumns(threshold:ConsoleLayout.displayEditorThreshold) {
             VStack(spacing:12) {
                 HStack {
-                    Text(L("弹窗卡片")).font(AppTypography.section)
+                    ToolSection(title:"弹窗卡片",symbol:DisplayDestination.panel.symbol)
                     count
                     Spacer()
                     AppChoicePicker(title:L("趋势时间范围"),selection:$model.statusMinutes,
@@ -40,8 +40,8 @@ struct StatusCardEditor:View {
                 Text(L("拖动卡片排序，点按减号移除。"))
                     .font(AppTypography.caption).foregroundColor(Palette.secondaryText)
             }.subtlePanel(padding:16).frame(width:layout.splitDisplayEditor ? 422:nil)
-            VStack(alignment:.leading,spacing:14) {
-                Text(L("常用读数")).font(AppTypography.section)
+            VStack(alignment:.leading,spacing:layout.compactDisplayLibrary && layout.short ? 9:14) {
+                ToolSection(title:"常用读数",symbol:"waveform.path.ecg")
                 LazyVGrid(columns:[GridItem(.adaptive(minimum:154),spacing:9)],spacing:layout.compactDisplayLibrary ? 5:9) {
                     ForEach(MetricKind.allCases) {kind in
                         let source=StatusCardSource.metric(kind)
@@ -56,7 +56,7 @@ struct StatusCardEditor:View {
                 }
                 Divider().opacity(0.5)
                 visibilityControls
-            }.subtlePanel(padding:18).accentColor(Palette.accent)
+            }.subtlePanel(padding:layout.compactDisplayLibrary ? 14:18).accentColor(Palette.accent)
         }
     }
 

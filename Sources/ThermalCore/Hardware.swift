@@ -102,10 +102,11 @@ public final class HardwareSampler: @unchecked Sendable {
     private var previous: CPUCounters?
     private var knownSensors: [(key:String,label:String,kind:HardwareSensorKind)]=[]
     private var needsDiscovery=true
+    private var platformSampler=PlatformSampler()
     private var ticks=0
     private var turbo: TurboState = .unknown
     public init() {}
-    public func reset() { lock.lock();defer { lock.unlock() };previous=nil; smc.reopen();knownSensors=[];needsDiscovery=true }
+    public func reset() { lock.lock();defer { lock.unlock() };previous=nil; platformSampler=PlatformSampler(); smc.reopen();knownSensors=[];needsDiscovery=true }
     public func sample() -> Snapshot {
         lock.lock();defer { lock.unlock() }
         var counters=TSTicks()
@@ -132,11 +133,19 @@ public final class HardwareSampler: @unchecked Sendable {
         let hardwareReadings=knownSensors.map {sensor in
             HardwareSensorReading(key:sensor.key,label:sensor.label,kind:sensor.kind,value:smc.number(sensor.key))
         }
-        let sensors=hardwareReadings.compactMap {reading -> SensorReading? in
+        var sensors=hardwareReadings.compactMap {reading -> SensorReading? in
             guard reading.kind == .temperature,let value=reading.value else{return nil}
             return SensorReading(key:reading.key,label:reading.label,celsius:value)
         }
-        let additional=hardwareReadings.filter{$0.kind != .temperature || $0.value == nil}
+        var additional=hardwareReadings.filter{$0.kind != .temperature || $0.value == nil}
+        // When AppleSMC is unreachable (e.g. privilege-restricted stub on community
+        // Snapdragon macOS ports) or exposes no temperature keys, fall back to the
+        // matching IORegistry thermal driver. Cheap no-op on real Apple Silicon.
+        var fallback: IORegistryThermalBackend.Reading?
+        if sensors.isEmpty, let probe = IORegistrySensors.read() {
+            sensors = probe.sensors
+            fallback = probe
+        }
         if ticks % 5 == 0 {
             #if arch(x86_64)
             let state=ts_turbo_driver_state()
@@ -146,9 +155,24 @@ public final class HardwareSampler: @unchecked Sendable {
             #endif
         }
         ticks+=1
+        AppleSmartBatteryPower.fillMissingRails(&additional)
+        // Clock frequencies: AppleSMC does not expose CPU/GPU clocks on this
+        // platform either, but the Sm8750 / Adreno IOService drivers do. The
+        // helper returns an empty array on hardware it does not recognize, so
+        // this is a free no-op on real Apple Silicon Macs.
+        additional += IORegistrySensors.readFrequency()
+        // Ambient light sensor (lux) published by Sm8750Sensors. Same as above,
+        // empty array on unsupported hardware.
+        additional += IORegistrySensors.readIlluminance()
+        additional += platformSampler.sample()
         let p=ts_power_status(), ac=ts_ac_power()
         func percent(_ x:Int32)->Int? { (0...100).contains(x) ? Int(x):nil }
-        return Snapshot(date:Date(),cpuUsage:usage,sensors:sensors,fans:smc.fans(),speedLimit:percent(p.speed),schedulerLimit:percent(p.scheduler),availableCPUs:p.available>=0 ? Int(p.available):nil,totalCPUs:ProcessInfo.processInfo.processorCount,thermalState:ProcessInfo.processInfo.thermalState.rawValue,thermalWarning:p.warning>=0 ? Int(p.warning):nil,turbo:turbo,acPower:ac<0 ? nil:ac==1,lowPower:Self.lowPowerModeEnabled,smcAvailable:smc.available,memoryPressure:MemoryPressure(rawValue:Int(ts_memory_pressure())),additionalSensors:additional)
+        // IOPM root domain usually supplies these. Use the IORegistry thermal
+        // backend as a source only when the standard API is silent so we do
+        // not second-guess macOS power telemetry on real Macs.
+        let speedLimit = percent(p.speed) ?? fallback?.speedLimit
+        let thermalWarning = p.warning >= 0 ? Int(p.warning) : fallback?.thermalWarning
+        return Snapshot(date:Date(),cpuUsage:usage,sensors:sensors,fans:smc.fans(),speedLimit:speedLimit,schedulerLimit:percent(p.scheduler),availableCPUs:p.available>=0 ? Int(p.available):nil,totalCPUs:ProcessInfo.processInfo.processorCount,thermalState:ProcessInfo.processInfo.thermalState.rawValue,thermalWarning:thermalWarning,turbo:turbo,acPower:ac<0 ? nil:ac==1,lowPower:Self.lowPowerModeEnabled,smcAvailable:smc.available,memoryPressure:MemoryPressure(rawValue:Int(ts_memory_pressure())),additionalSensors:additional)
     }
     public func refreshTurbo() { lock.lock();defer { lock.unlock() };ticks=0 }
 }

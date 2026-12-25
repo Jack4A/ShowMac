@@ -31,7 +31,20 @@ public struct SystemTelemetry:Identifiable,Codable {
         let battery=IOServiceGetMatchingService(kIOMasterPortDefault,IOServiceMatching("AppleSmartBattery"))
         if battery != 0 {
             defer { IOObjectRelease(battery) }
-            func number(_ key:String)->Double? { (IORegistryEntryCreateCFProperty(battery,key as CFString,kCFAllocatorDefault,0)?.takeRetainedValue() as? NSNumber)?.doubleValue }
+            func number(_ key:String)->Double? {
+                guard let value=IORegistryEntryCreateCFProperty(battery,key as CFString,kCFAllocatorDefault,0)?.takeRetainedValue(),
+                      CFGetTypeID(value)==CFNumberGetTypeID() else { return nil }
+                // Some battery firmware (and community macOS ports such as the
+                // Sm8750 series) publishes signed 64-bit values as big unsigned
+                // wrap-arounds (e.g. -3122 mA shows up as 18446744073709548494).
+                // Reading via CFNumber SInt64 first recovers the true signed value.
+                let cf=value as! CFNumber
+                var int:Int64=0
+                if CFNumberGetValue(cf,.sInt64Type,&int) { return Double(int) }
+                var d:Double=0
+                if CFNumberGetValue(cf,.float64Type,&d) { return d }
+                return nil
+            }
             watts=Self.watts(millivolts:number("Voltage"),milliamps:number("Amperage"))
             cycles=number("CycleCount").flatMap { $0>=0 && $0<100000 ? Int($0):nil }
         }
