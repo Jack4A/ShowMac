@@ -90,11 +90,21 @@ struct RangeStatistics:View {
     let values:[Double]
     let format:(Double?)->String
     var meanTitle="采样均值"
+    var archivedPower:ElectricityPowerHistory.Series?
 
     var body:some View {
         if !values.isEmpty {
             StatisticLine("最低",format(values.min()))
-            StatisticLine(meanTitle,format(values.reduce(0,+)/Double(values.count)))
+            if let archivedPower {
+                if let partial=archivedPower.partialSampleMean {
+                    StatisticLine("部分时段均值",format(partial))
+                        .help(L("只统计能还原全部采样的时段，已排除跨越范围边界的压缩记录。"))
+                } else {
+                    StatisticLine(meanTitle,format(archivedPower.sampleMean))
+                }
+            } else {
+                StatisticLine(meanTitle,format(values.reduce(0,+)/Double(values.count)))
+            }
             StatisticLine("最高",format(values.max()))
         }
     }
@@ -115,6 +125,7 @@ struct LiveMetricReading:Equatable {
 struct LiveMetricSummary:View {
     let reading:LiveMetricReading
     let values:[Double]
+    var archivedPower:ElectricityPowerHistory.Series?
     var body:some View {
         let kind=reading.kind
         let title=reading.level > .normal ? MetricWarningBands.title(reading.level,kind:kind):"当前读数"
@@ -122,7 +133,7 @@ struct LiveMetricSummary:View {
             StatisticHeadline(title:L(title),value:valueText(value,kind.sensor == nil && !kind.isPower ? "%.0f":"%.1f"),
                               unit:kind.unit.trimmingCharacters(in:.whitespaces),color:reading.level.readingColor())
         }
-        RangeStatistics(values:values,format:reading.format,meanTitle:kind.sensor == nil ? "采样均值":"区间均温")
+        RangeStatistics(values:values,format:reading.format,meanTitle:kind.sensor == nil ? "采样均值":"区间均温",archivedPower:archivedPower)
         if let date=reading.date,reading.value != nil {
             HStack {
                 Text(L("采样时间"))

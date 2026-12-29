@@ -10,6 +10,45 @@ final class SensorInventoryTests {
         }
         return ts_decode(&value)
     }
+    func testRegistryLimitsRejectInvalidNumbers() {
+        typealias Backend=IORegistryThermalBackend
+        for bad in [Double.nan, .infinity, -.infinity, .greatestFiniteMagnitude, Double(Int.max), -1, -0.1] {
+            expectNil(Backend.speedLimit(bad))
+            expectNil(Backend.warningLevel(bad))
+        }
+        expectNil(Backend.speedLimit(100.1))
+        expectNil(Backend.warningLevel(5.5))
+        expectEqual(Backend.speedLimit(0),0)
+        expectEqual(Backend.speedLimit(72.6),73)
+        expectEqual(Backend.speedLimit(100),100)
+        expectEqual(Backend.warningLevel(110),110)
+    }
+    func testSensorArchiveFiltersPartialHours() throws {
+        let t=Date(timeIntervalSince1970:1_800_000_000)
+        var history=HourlySensors()
+        func values(_ h:HourlySensors) -> [Double] {
+            h.points(for:"cpu",minutes:60,ending:t.addingTimeInterval(6900)).compactMap(\.value)
+        }
+        history.record(value:95,at:t.addingTimeInterval(60),id:"cpu")
+        history.record(value:44,at:t.addingTimeInterval(6800),id:"cpu")
+        expectEqual(values(history),[44])
+        history.record(value:50,at:t.addingTimeInterval(3300),id:"cpu")
+        history.record(value:52,at:t.addingTimeInterval(3305),id:"cpu")
+        history.record(value:60,at:t.addingTimeInterval(3400),id:"cpu")
+        history.record(value:99,at:t.addingTimeInterval(6950),id:"cpu")
+        let data=try JSONEncoder().encode(history.archive)
+        let restored=try HourlySensors(archive:JSONDecoder().decode(HourlySensors.Archive.self,from:data))
+        expectEqual(values(restored),[54,44])
+        let recent=restored.points(for:"cpu",minutes:60,ending:t.addingTimeInterval(6900)).filter{$0.value != nil}
+        expectEqual(recent.map(\.date),[t.addingTimeInterval(3300),t.addingTimeInterval(3600)])
+        var pruned=restored
+        pruned.prune(now:t.addingTimeInterval(24*3600))
+        expectEqual(pruned.points(for:"cpu",minutes:1440,ending:t.addingTimeInterval(24*3600+3300)).compactMap(\.value),[71.5])
+        let old=Data(#"{"version":1,"series":{"cpu":[{"hour":500000,"mean":95,"min":95,"max":95,"count":1}]}}"#.utf8)
+        let legacy=try HourlySensors(archive:JSONDecoder().decode(HourlySensors.Archive.self,from:old))
+        expectEqual(values(legacy),[])
+        expectEqual(legacy.points(for:"cpu",minutes:120,ending:t.addingTimeInterval(6900)).compactMap(\.value),[95])
+    }
     func testSensorArchiveUsesPerSampleMaxima() throws {
         let t=Date(timeIntervalSince1970:1_800_000_000)
         var history=HourlySensors()

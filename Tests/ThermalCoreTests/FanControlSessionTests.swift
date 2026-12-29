@@ -95,5 +95,6 @@ final class FanControlSessionTests {
         try control.restoreAuto()
         expectTrue(control.status().ok)
         expectEqual(fans.modes,[false,false])
+        expectEqual(fans.writes.filter{$0=="mode1=false"}.count,1)
     }
 }

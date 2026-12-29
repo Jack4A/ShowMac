@@ -14,15 +14,31 @@ enum CareScreen:Hashable {
     }
 }
 
+struct CareReview:Identifiable {
+    let id=UUID()
+    let entries:[CareEntry]
+    let uninstall:Bool
+    fileprivate var valid:Bool {
+        !entries.isEmpty && (!uninstall || entries.count==1) &&
+            entries.allSatisfy{$0.selectable && ($0.kind == .app)==uninstall}
+    }
+}
+
+struct CareFileOperations {
+    let scan:@Sendable (Set<String>,Set<String>)->CareScanner
+    let running:@Sendable ()->Set<String>
+    let move:@Sendable (URL)throws->Void
+}
+
 @MainActor final class CareStore:ObservableObject {
-    @Published var screen=CareScreen.home {didSet{selection=[];filter=nil;query=""}}
+    @Published var screen=CareScreen.home {didSet{review=nil;selection=[];filter=nil;query=""}}
     @Published private(set) var report=CareReport()
-    @Published var selection=Set<String>()
+    @Published var selection=Set<String>() {didSet{if selection != oldValue {review=nil}}}
     @Published var query=""
     @Published var filter:CareKind?
     @Published var enabled:Set<CareModule>
     @Published private(set) var ignored:Set<String>
-    @Published var review=false
+    @Published private(set) var review:CareReview?
     @Published private(set) var working:String?
     @Published private(set) var applying=false
     @Published private(set) var notice:String?
@@ -34,16 +50,23 @@ enum CareScreen:Hashable {
     private var task:Task<Void,Never>?
     private var generation=0
     private let defaults:UserDefaults?
+    private let files:CareFileOperations?
     private var preview:Bool {defaults==nil}
-    init() {
-        let defaults:UserDefaults?=CommandLine.arguments.contains("--ui-check") ? nil:.standard
+    init(fixture:CareFileOperations?=nil) {
+        let defaults:UserDefaults?=CommandLine.arguments.contains("--ui-check") || fixture != nil ? nil:.standard
         self.defaults=defaults
+        files=fixture ?? (defaults==nil ? nil:CareFileOperations(
+            scan:{CareScanner(ignored:$0,running:$1)},running:{CareStore.running()},
+            move:{try FileManager.default.trashItem(at:$0,resultingItemURL:nil)}))
         let saved=defaults?.stringArray(forKey:"care.modules")?.compactMap(CareModule.init(rawValue:)) ?? []
         enabled=Set(saved.isEmpty ? CareModule.allCases:saved)
         ignored=Set(defaults?.stringArray(forKey:"care.ignored") ?? [])
     }
     var busy:Bool {working != nil || applying}
-    var chosen:[CareEntry] {report.entries.filter{selection.contains($0.id) && $0.selectable}}
+    var chosen:[CareEntry] {
+        let rows=candidates.filter{selection.contains($0.id)}
+        return rows.count==selection.count ? rows:[]
+    }
     var candidates:[CareEntry] {report.entries.filter{$0.selectable && $0.kind != .app}}
     var moduleRows:[CareEntry] {
         guard let module=screen.module else{return []}
@@ -64,15 +87,21 @@ enum CareScreen:Hashable {
         defaults?.set(enabled.map(\.rawValue),forKey:"care.modules")
     }
     func ignore(_ url:URL) {
+        guard !busy else{return}
+        review=nil
         ignored.insert(url.path)
         defaults?.set(Array(ignored),forKey:"care.ignored")
+        let invalidateOwners=engines.values.contains{$0.affectsApplicationInventory(url)}
         report.entries.removeAll {entry in
+            if invalidateOwners && (entry.kind == .leftover || (entry.kind == .cache && CareScanner.validID(entry.title))) {return true}
             guard let path=entry.url?.path else{return false}
             return path==url.path || path.hasPrefix(url.path+"/") || url.path.hasPrefix(path+"/")
         }
         selection.formIntersection(report.entries.map(\.id))
     }
     func restore(_ path:String) {
+        guard !busy else{return}
+        review=nil
         ignored.remove(path)
         defaults?.set(Array(ignored),forKey:"care.ignored")
     }
@@ -80,27 +109,34 @@ enum CareScreen:Hashable {
         let panel=NSOpenPanel();panel.canChooseFiles=true;panel.canChooseDirectories=true;panel.allowsMultipleSelection=true
         if panel.runModal() == .OK {for url in panel.urls {ignore(url.resolvingSymlinksInPath())}}
     }
-    private static func running()->Set<String> {
+    private nonisolated static func running()->Set<String> {
         var result=Set<String>()
         for app in NSWorkspace.shared.runningApplications {
             if let id=app.bundleIdentifier {result.insert(id)}
             if let path=app.bundleURL?.path {result.insert(path)}
+            if let path=app.executableURL?.path {result.insert(path)}
         }
         return result
     }
     func cancel() {
         generation+=1;task?.cancel();task=nil;scanningModule=nil;working=nil;amount=0
     }
-    func scan(_ modules:Set<CareModule>,notice:String?=nil) {
-        guard !applying,!modules.isEmpty,!preview else{return}
-        cancel();selection=[];filter=nil;query="";self.notice=notice
+    func scanEnabled() {scan(enabled,replaceAll:true)}
+    func scan(_ requested:Set<CareModule>,notice:String?=nil,replaceAll:Bool=false) {
+        guard !applying,!requested.isEmpty,let files else{return}
+        // Cache and leftover rows depend on the same app inventory. Refresh
+        // both if already displayed, without enabling an unrequested module.
+        let related:Set<CareModule>=[.cleanup,.applications]
+        var modules=requested
+        if !replaceAll,!requested.isDisjoint(with:related) {modules.formUnion(report.finished.intersection(related))}
+        let scope=modules
+        cancel();selection=[];review=nil;filter=nil;query="";self.notice=notice
         let id=generation
-        let engine=CareScanner(ignored:ignored,running:Self.running())
+        let engine=files.scan(ignored,files.running())
         working=L("正在检查")
-        let replaceAll=screen == .home || screen == .assistant
         task=Task.detached(priority:.utility) { [weak self] in
             do {
-                let result=try engine.scan(modules:modules,cancel:{Task.isCancelled},progress:{module,count in
+                let result=try engine.scan(modules:scope,cancel:{Task.isCancelled},progress:{module,count in
                     Task { @MainActor [weak self] in self?.progress(module,count,id:id) }
                 })
                 await self?.finish(result,engine:engine,id:id,replaceAll:replaceAll)
@@ -119,15 +155,14 @@ enum CareScreen:Hashable {
         completedScans+=1
         // Each scan carries its own fingerprint seed. Retain it for untouched modules too.
         for module in value.finished {engines[module]=engine}
-        if replaceAll {report=value}
+        if replaceAll {report=value;engines=engines.filter{value.finished.contains($0.key)}}
         else {
-            let refreshedPaths=Set(value.entries.compactMap{$0.url?.path})
-            report.entries.removeAll{value.finished.contains($0.kind.module) || refreshedPaths.contains($0.url?.path ?? "")}
+            report.entries.removeAll{value.finished.contains($0.kind.module)}
             report.entries+=value.entries
             report.date=value.date
             report.finished.formUnion(value.finished)
             report.inaccessible.subtract(value.finished)
-            report.inaccessible.formUnion(value.inaccessible)
+            report.inaccessible.formUnion(value.inaccessible.intersection(value.finished))
         }
     }
     private var engines=[CareModule:CareScanner]()
@@ -139,21 +174,38 @@ enum CareScreen:Hashable {
             catch {await self?.rescan([.startup],message:L("未能更改，请在系统设置中检查。"))}
         }
     }
-    func move() {
-        guard !preview,!busy,!chosen.isEmpty else{return}
-        let valid=chosen.allSatisfy {item in
+    func requestCleanup() {
+        guard !busy,review==nil else{return}
+        let pending=CareReview(entries:chosen,uninstall:false)
+        guard pending.valid else{return}
+        review=pending
+    }
+    func requestUninstall(_ entry:CareEntry) {
+        guard screen == .module(.applications),!busy,review==nil,selection.isEmpty,
+              let current=visible.first(where:{$0.id==entry.id}) else{return}
+        let pending=CareReview(entries:[current],uninstall:true)
+        guard pending.valid else{return}
+        review=pending
+    }
+    func dismissReview(){review=nil}
+    func move(_ pending:CareReview) {
+        guard let files,!busy,review?.id==pending.id,pending.valid else{return}
+        let entries=pending.entries
+        let expected=pending.uninstall ? selection.isEmpty && screen == .module(.applications)
+            : selection==Set(entries.map(\.id))
+        let valid=expected && entries.allSatisfy {item in
             guard let path=item.url?.path else{return false}
             return !ignored.contains{path==$0 || path.hasPrefix($0+"/") || $0.hasPrefix(path+"/")}
         }
-        guard valid else{selection=[];review=false;notice=L("请重新检查");return}
-        let entries=chosen,engines=engines
-        applying=true;review=false
+        guard valid else{selection=[];review=nil;notice=L("请重新检查");return}
+        let engines=engines
+        applying=true;review=nil
         Task.detached(priority:.utility) { [weak self] in
             var moved=0
             for row in entries {
                 guard let engine=engines[row.kind.module] else{continue}
                 do {
-                    try engine.moveToTrash(row,running:await CareStore.running())
+                    try engine.moveToTrash(row,running:files.running(),move:files.move)
                     moved+=1
                 } catch {continue}
             }

@@ -62,7 +62,8 @@ struct CareCleanupBar:View {
     private var reviewable:Bool {
         if care.screen == .assistant {return !care.candidates.isEmpty}
         guard let module=care.screen.module,care.report.finished.contains(module) else{return false}
-        return module == .cleanup || module == .clutter || module == .applications
+        return module == .cleanup || module == .clutter ||
+            (module == .applications && care.moduleRows.contains{$0.kind == .leftover && $0.selectable})
     }
     @ViewBuilder var body:some View {
         if !care.busy,reviewable {
@@ -70,7 +71,7 @@ struct CareCleanupBar:View {
             let available=care.screen == .assistant || care.moduleRows.contains(where:\.selectable)
             CleanupBar(count:selected.count,bytes:selected.reduce(Int64(0)){$0+($1.bytes ?? 0)},
                        hint:L(available ? "勾选要清理的项目":"当前没有可清理的项目"),
-                       actionTitle:L("检查所选"),clear:{care.selection=[]},review:{care.review=true})
+                       actionTitle:L("检查所选"),clear:{care.selection=[]},review:care.requestCleanup)
         }
     }
 }

@@ -28,6 +28,22 @@ private final class FakeFanRegisters {
     }
 }
 final class AppleSiliconFanTests {
+    func testAutoRetryPreservesOriginalAndCancelledHandoff() throws {
+        let io=FakeFanRegisters(),control=io.controller()
+        var checks=0,claimed=false
+        expectThrows(try control.setManual(1,true,allowed:{checks+=1;return checks==1},willWrite:{claimed=true}))
+        expectFalse(claimed)
+        expectTrue(io.writes.isEmpty)
+        try control.setManual(1,true)
+        try control.setManual(1,false)
+        try control.setManual(1,false)
+        expectEqual(io.values["F1Md"],3)
+        io.needsUnlock=true
+        io.writes=[]
+        expectThrows(try control.setManual(0,true,allowed:{io.clock<0.05}))
+        expectEqual(io.writes.filter{$0=="F0Md=1"}.count,1)
+        expectEqual(io.values["Ftst"],0)
+    }
     func testDirectAndOriginalModeRestore() throws {
         let io=FakeFanRegisters(),control=io.controller()
         try control.setManual(1,true);expectEqual(io.values["F1Md"],1)

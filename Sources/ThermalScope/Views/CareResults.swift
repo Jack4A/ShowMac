@@ -101,7 +101,7 @@ struct CareResults:View {
                     tool("文稿版本"){let panel=NSOpenPanel();panel.canChooseFiles=true;if panel.runModal() == .OK,let file=panel.url {versionFile=file}}
                 }
             case .applications:
-                note("勾选已退出的应用可卸载。疑似残留仅包含超过 30 天未修改、未匹配到应用的缓存。")
+                note("每次单独确认卸载一个应用。疑似残留仅包含超过 30 天未修改、未匹配到应用的缓存。")
                 HStack {
                     tool("App Store 更新"){if let url=URL(string:"macappstore://showUpdatesPage") {NSWorkspace.shared.open(url)}}
                     tool("系统更新"){settings("com.apple.Software-Update-Settings.extension")}
@@ -152,7 +152,9 @@ struct CareResults:View {
         let protection=module == .protection
         let status=entry.attention ? Palette.warmReading:Palette.jade
         return HStack(spacing:11) {
-            if entry.selectable {
+            if entry.kind == .app && entry.selectable {
+                Color.clear.frame(width:20,height:1)
+            } else if entry.selectable {
                 Toggle(entry.title,isOn:Binding(get:{care.selection.contains(entry.id)},set:{select in
                     if select {care.selection.insert(entry.id)} else {care.selection.remove(entry.id)}
                 })).labelsHidden().toggleStyle(.checkbox).frame(width:20)
@@ -184,7 +186,14 @@ struct CareResults:View {
             if entry.canToggle {
                 Button(L(entry.disabled==true ? "启用":"停用")){confirming=entry}.buttonStyle(AppChoiceButtonStyle())
             }
-            if entry.kind == .app {AppIconButton(title:L("检查更新"),symbol:"arrow.down.circle"){confirming=entry}}
+            if entry.kind == .app {
+                if entry.selectable {
+                    Button(L("卸载…")){care.requestUninstall(entry)}.buttonStyle(AppChoiceButtonStyle())
+                        .disabled(!care.selection.isEmpty)
+                        .help(L(care.selection.isEmpty ? "卸载应用":"请先清空文件选择，再单独卸载应用。"))
+                }
+                AppIconButton(title:L("检查更新"),symbol:"arrow.down.circle"){confirming=entry}
+            }
             if entry.kind == .versions,let file=entry.url {tool("查看版本"){versionFile=file}}
             if let url=entry.url,url.isFileURL {
                 AppIconButton(title:L("在访达中显示"),symbol:"magnifyingglass"){NSWorkspace.shared.activateFileViewerSelecting([url])}

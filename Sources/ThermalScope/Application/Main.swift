@@ -324,6 +324,7 @@ import WidgetUI
         if args.contains("--app-update-check") {AppUpdateCheck.run();return}
         if args.contains("--login-item-check") {LoginItemCheck.run();return}
         if args.contains("--fan-scenes-check") {FanScenesCheck.run();return}
+        if args.contains("--care-check") {CareCheck.run();return}
         if args.contains("--token-usage-diagnostic") {TokenUsageDiagnostic.run();return}
         if args.contains("--electricity-check") {ElectricityHistoryCheck.run();return}
         if args.contains("--stress-check") {StressBenchmark.run();return}

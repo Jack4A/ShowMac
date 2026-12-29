@@ -88,6 +88,7 @@ import ThermalCore
             for index in 0...120 {
                 store.recordPower(60,source:.system,at:start.addingTimeInterval(Double(index)*5),publish:false)
                 store.recordPower(80,source:.dcInput,at:start.addingTimeInterval(Double(index)*5),publish:false)
+                if index<12 {store.recordPower(index==5 ? 120:12,source:.charging,at:start.addingTimeInterval(Double(index)*5),publish:false)}
             }
             guard notifications==0 else{throw ScopeError.message("Hidden energy sampling invalidated views")}
             store.resumeVisualUpdates()
@@ -102,6 +103,9 @@ import ThermalCore
                   reloaded.source == .dcInput,reloaded.rate==0.6,reloaded.currency=="USD" else{throw ScopeError.message("Electricity persistence lost usage or preferences")}
             let powers=reloaded.powerRecords(in:range,source:.system)
             guard !powers.isEmpty,powers.allSatisfy({$0.value==60}) else{throw ScopeError.message("Measured power history did not survive restart")}
+            guard reloaded.powerSeries(in:range,source:.charging).sampleMean==21 else{throw ScopeError.message("Restored mean used only chart extrema")}
+            reloaded.recordPower(60,source:.charging,at:start.addingTimeInterval(80),publish:false)
+            guard reloaded.powerSeries(in:range,source:.charging).sampleMean==24 else{throw ScopeError.message("Cached mean omitted a new reading")}
             reloaded.recordPower(60,source:.system,at:start.addingTimeInterval(3600),publish:false)
             guard reloaded.history.totals(source:.system,in:range)==total else{throw ScopeError.message("Restart fabricated electricity for a missing interval")}
             let powerFile=directory.appendingPathComponent("electricity-power-history.json")

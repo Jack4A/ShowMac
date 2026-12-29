@@ -14,12 +14,84 @@ public struct HourlySensors: Sendable {
     public static let retentionSeconds: TimeInterval = 30 * 24 * 3600
     public static let bucketSeconds: TimeInterval = 3600
 
+    // Only the two hours needed for a rolling one-hour chart retain minute detail.
+    fileprivate struct Minute: Codable, Sendable {
+        var first: Date
+        var last: Date
+        var mean: Double
+        var count = 0
+
+        mutating func add(_ value: Double, at date: Date) {
+            first = min(first, date)
+            last = max(last, date)
+            count += 1
+            mean += (value - mean) / Double(count)
+        }
+    }
+
     public struct Bucket: Codable, Sendable {
         public var hour: Int64       // UTC hour index: floor(epoch / 3600)
         public var mean: Double
         public var min: Double
         public var max: Double
         public var count: Int
+        fileprivate var first: Date?
+        fileprivate var last: Date?
+        fileprivate var minutes: [Int: Minute]?
+
+        fileprivate var valid: Bool {
+            guard (-3_000_000...3_000_000).contains(hour), (1...36000).contains(count),
+                  min.isFinite, mean.isFinite, max.isFinite, min <= mean, mean <= max,
+                  (first == nil) == (last == nil) else { return false }
+            let start=Date(timeIntervalSince1970:Double(hour)*HourlySensors.bucketSeconds)
+            if let first, let last {
+                guard start <= first, first <= last, last < start.addingTimeInterval(3600) else { return false }
+            }
+            // Older archives can lack minute detail or contain only the minutes
+            // recorded after upgrading. Their sample total may be smaller.
+            guard let minutes else { return true }
+            var remaining=count
+            for (minute,part) in minutes {
+                guard (0..<60).contains(minute),part.count>0,part.count<=remaining,
+                      min<=part.mean,part.mean<=max,part.first<=part.last else { return false }
+                let boundary=start.addingTimeInterval(Double(minute)*60)
+                guard part.first>=boundary,part.last<boundary.addingTimeInterval(60) else { return false }
+                remaining-=part.count
+            }
+            return true
+        }
+
+        fileprivate mutating func add(_ value: Double, at date: Date) {
+            count += 1
+            mean += (value - mean) / Double(count)
+            min = Swift.min(min, value)
+            max = Swift.max(max, value)
+            // Legacy buckets have unknown bounds. Only new readings in those
+            // buckets can contribute to a partially covered hour.
+            if let first, let last {
+                self.first = Swift.min(first, date)
+                self.last = Swift.max(last, date)
+            }
+            let minute = Int(floor((date.timeIntervalSince1970 - Double(hour)*3600)/60))
+            if minutes == nil { minutes = [:] }
+            minutes?[minute, default: Minute(first: date, last: date, mean: value)].add(value, at: date)
+        }
+
+        fileprivate func reading(from start: Date, through end: Date) -> (Date, Double)? {
+            let base = Date(timeIntervalSince1970: Double(hour) * HourlySensors.bucketSeconds)
+            if base >= start && base.addingTimeInterval(HourlySensors.bucketSeconds) <= end { return (base, mean) }
+            if let first, let last, first >= start, last <= end { return (base >= start ? base : first, mean) }
+            // Never shift an out-of-window reading to the left edge. If a
+            // minute itself straddles a boundary, its mean cannot be split.
+            guard let minutes else { return nil }
+            var earliest: Date?, average = 0.0, samples = 0
+            for part in minutes.values where part.first >= start && part.last <= end {
+                samples += part.count
+                average += (part.mean - average) * Double(part.count) / Double(samples)
+                earliest = Swift.min(earliest ?? part.first, part.first)
+            }
+            return earliest.map { (base >= start ? base : $0, average) }
+        }
     }
 
     public struct Archive: Codable, Sendable {
@@ -39,9 +111,9 @@ public struct HourlySensors: Sendable {
         for (key, buckets) in archive.series {
             var byHour: [Int64: Bucket] = [:]
             for b in buckets {
-                guard (-3_000_000...3_000_000).contains(b.hour),
-                      b.mean.isFinite, b.min.isFinite, b.max.isFinite,
-                      b.min <= b.max, b.count > 0, b.count <= 36000 else { continue }
+                guard b.valid, byHour[b.hour] == nil else {
+                    throw DecodingError.dataCorrupted(.init(codingPath:[],debugDescription:"Invalid or duplicate sensor bucket"))
+                }
                 byHour[b.hour] = b
             }
             series[key] = byHour
@@ -65,17 +137,8 @@ public struct HourlySensors: Sendable {
               date.timeIntervalSince1970.isFinite,
               abs(date.timeIntervalSince1970) < 10_000_000_000 else { return }
         let h = Self.hour(date)
-        if var b = series[id]?[h] {
-            // Online mean update (Welford-lite, numerically stable enough for us).
-            let newCount = b.count + 1
-            b.mean = b.mean + (value - b.mean) / Double(newCount)
-            b.min = Swift.min(b.min, value)
-            b.max = Swift.max(b.max, value)
-            b.count = newCount
-            series[id, default: [:]][h] = b
-        } else {
-            series[id, default: [:]][h] = Bucket(hour: h, mean: value, min: value, max: value, count: 1)
-        }
+        series[id, default: [:]][h, default: Bucket(hour: h, mean: value, min: value, max: value,
+            count: 0, first: date, last: date)].add(value, at: date)
     }
 
     public static func commonID(_ id: String) -> String {
@@ -123,8 +186,9 @@ public struct HourlySensors: Sendable {
         let latest = Self.hour(now)
         for id in series.keys {
             guard let hours = series[id]?.keys else { continue }
-            for hour in hours where hour < cutoff || hour > latest {
-                series[id]?[hour] = nil
+            for hour in hours {
+                if hour < cutoff || hour > latest { series[id]?[hour] = nil }
+                else if hour < latest - 1, series[id]?[hour]?.minutes != nil { series[id]?[hour]?.minutes = nil }
             }
             if series[id]?.isEmpty == true { series[id] = nil }
         }
@@ -143,8 +207,9 @@ public struct HourlySensors: Sendable {
         var result: [MetricPoint] = []
         var segment = 0
         for hour in Self.hour(start)...Self.hour(end) {
-            let date = max(start, Date(timeIntervalSince1970: Double(hour) * Self.bucketSeconds))
-            let value = byHour[hour]?.mean
+            let reading = byHour[hour]?.reading(from: start, through: end)
+            let date = reading?.0 ?? max(start, Date(timeIntervalSince1970: Double(hour) * Self.bucketSeconds))
+            let value = reading?.1
             if value == nil { segment += 1 }
             result.append(MetricPoint(date: date, value: value, segment: segment))
         }

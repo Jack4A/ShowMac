@@ -5,22 +5,49 @@ public protocol CoolingHardware: AnyObject {
     func target(_ id:Int) -> Double?
     func setTarget(_ id:Int,rpm:Double) throws
     func setManual(_ id:Int,_ manual:Bool) throws
+    func acquireManual(_ id:Int,allowed:()->Bool,willWrite:()->Void) throws
+    func setTarget(_ id:Int,rpm:Double,allowed:()->Bool) throws
+}
+extension CoolingHardware {
+    public func acquireManual(_ id:Int,allowed:()->Bool,willWrite:()->Void) throws {
+        guard allowed() else {throw ScopeError.message("散热会话已取消或超时")}
+        willWrite()
+        try setManual(id,true)
+    }
+    public func setTarget(_ id:Int,rpm:Double,allowed:()->Bool) throws {
+        guard allowed() else {throw ScopeError.message("散热会话已取消或超时")}
+        try setTarget(id,rpm:rpm)
+    }
 }
 extension SMC:CoolingHardware {
     public func target(_ id:Int)->Double? { number("F\(id)Tg") }
     public func setTarget(_ id:Int,rpm:Double) throws { try write("F\(id)Tg",number:rpm) }
+    public func setTarget(_ id:Int,rpm:Double,allowed:()->Bool) throws {
+        try write("F\(id)Tg",number:rpm) {
+            guard allowed() else {throw ScopeError.message("散热会话已取消或超时")}
+        }
+    }
 }
 public enum CoolingLease {
-    public static func restoreAuto(_ hardware:CoolingHardware,ids:[Int]) throws {
-        var errors:[String]=[]
+    struct RestoreFailure:LocalizedError {
+        let ids:[Int]
+        let message:String
+        var errorDescription:String? {message}
+    }
+    public static func restoreAuto(_ hardware:CoolingHardware,ids:[Int],after cause:Error?=nil) throws {
+        var errors:[String]=[],failed:[Int]=[]
         for id in ids {
-            do { try hardware.setManual(id,false) } catch { errors.append(error.localizedDescription) }
+            do { try hardware.setManual(id,false) }
+            catch {failed.append(id);errors.append(error.localizedDescription)}
         }
-        if !errors.isEmpty { throw ScopeError.message("恢复自动风扇失败："+errors.joined(separator:"；")) }
+        if !failed.isEmpty {
+            let prefix=cause.map{$0.localizedDescription+"；"} ?? ""
+            throw RestoreFailure(ids:failed,message:prefix+"恢复自动风扇失败："+errors.joined(separator:"；"))
+        }
     }
     /// Some Intel SMCs overwrite target writes while automatic control owns the fan.
     /// Validate the inherited target before enabling manual mode, then write and verify.
-    /// Callers must restore all fans on any activation failure.
+    /// Callers must roll back every attempted acquisition on failure.
     public static func validateInheritedTarget(_ hardware:CoolingHardware,fan:FanReading) throws {
         guard let low=fan.minimum,let high=fan.maximum,
               let target=hardware.target(fan.id),target.isFinite,target>=low,target<=high else {
@@ -44,12 +71,15 @@ public enum CoolingLease {
             return (fan.id,maximum)
         }
         for fan in fans { try validateInheritedTarget(hardware,fan:fan) }
-        let ids=fans.map(\.id),deadline=now()+duration
+        let deadline=now()+duration
+        var ids:[Int]=[]
+        func allowed()->Bool {!isCancelled() && now()<deadline}
         do {
             for (id,rpm) in targets {
-                guard !isCancelled(),now()<deadline else { throw ScopeError.message("散热会话已取消或超时") }
-                try hardware.setManual(id,true)
-                try hardware.setTarget(id,rpm:rpm)
+                guard allowed() else { throw ScopeError.message("散热会话已取消或超时") }
+                try hardware.acquireManual(id,allowed:allowed) {ids.append(id)}
+                guard allowed() else { throw ScopeError.message("散热会话已取消或超时") }
+                try hardware.setTarget(id,rpm:rpm,allowed:allowed)
             }
             while now()<deadline && !isCancelled() {
                 let actualFans=hardware.fans()
@@ -62,10 +92,8 @@ public enum CoolingLease {
                 wait()
             }
         } catch {
-            let originalError=error
-            do { try restoreAuto(hardware,ids:ids) }
-            catch { throw ScopeError.message("\(originalError.localizedDescription)；\(error.localizedDescription)") }
-            throw originalError
+            try restoreAuto(hardware,ids:ids,after:error)
+            throw error
         }
         try restoreAuto(hardware,ids:ids)
     }

@@ -2,6 +2,24 @@ import Foundation
 import ThermalCore
 
 final class CurveTests {
+    func testSlowWritesStopAtLeaseBoundary() throws {
+        for cancel in [false,true] {
+            for operation in ["mode0=true","target0"] {
+                let fans=FakeFans()
+                var clock=0.0,stopped=false
+                fans.onWrite={write in
+                    if write==operation {
+                        if cancel {stopped=true} else {clock=6}
+                    }
+                }
+                try CurveLease.run(hardware:fans,curve:.manual(percent:100),duration:5,
+                    sample:{self.snapshot()},now:{clock},isCancelled:{stopped},wait:{clock+=1})
+                let expected=operation=="target0" ? ["mode0=true","target0"]:["mode0=true"]
+                expectEqual(fans.writes,expected+["mode0=false"])
+                expectEqual(fans.modes,[false,false])
+            }
+        }
+    }
     func snapshot(_ temperature:Double?=60,gpu:Double?=nil,storage:Double?=nil)->Snapshot {
         var sensors:[SensorReading]=[]
         if let t=temperature { sensors.append(.init(key:"TC0F",label:"CPU",celsius:t)) }
@@ -145,7 +163,7 @@ final class CurveTests {
     func testGPUUnavailableAndPartialWriteFailure() {
         let fans=FakeFans();var curve=FanCurve.balanced;curve.sensor = .gpu
         expectThrows(try CurveLease.run(hardware:fans,curve:curve,sample:{self.snapshot()},now:{0},isCancelled:{false},wait:{}))
-        expectFalse(fans.writes.contains("mode0=true"))
+        expectTrue(fans.writes.isEmpty)
         fans.failEnable=1
         expectThrows(try CurveLease.run(hardware:fans,curve:.balanced,sample:{self.snapshot()},now:{0},isCancelled:{false},wait:{}))
         expectEqual(fans.modes,[false,false])

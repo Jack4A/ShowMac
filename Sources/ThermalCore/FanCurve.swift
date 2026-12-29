@@ -188,10 +188,12 @@ public enum CurveLease {
         for fan in fans { try CoolingLease.validateInheritedTarget(hardware,fan:fan) }
         var plan=initial
         var active=false,applying=true,previous:Double?,previousDemand:Double?
+        var acquired:[Int]=[]
+        func allowed()->Bool {now()<plan.deadline && !isCancelled()}
         var sampledAt=now()
         var lastTargets:[Int:Double]=[:]
         do {
-            while now()<plan.deadline && !isCancelled() {
+            control: while allowed() {
                 let curve=plan.curve
                 let input=FanControlInput(sample())
                 guard input.cpu != nil,let temperature=input.temperature(curve.sensor),temperature.isFinite else {
@@ -213,19 +215,23 @@ public enum CurveLease {
                 let percent=CurvePolicy.smooth(desired:wanted,previous:previous,elapsed:time-sampledAt,previousDemand:previousDemand)
                 let settled=percent==wanted && wanted==previousDemand
                 sampledAt=time
-                guard now()<plan.deadline,!isCancelled() else {break}
                 for fan in fans {
-                    if !active { try hardware.setManual(fan.id,true) }
+                    if !active {
+                        guard allowed() else {break control}
+                        // A failed readback can still mean the mode write committed.
+                        try hardware.acquireManual(fan.id,allowed:allowed) {acquired.append(fan.id)}
+                    }
                     let rpm=CurvePolicy.rpm(percent:percent,minimum:fan.minimum!,maximum:fan.maximum!)
                     // Keep the noise deadband for regular samples only. A deliberate
                     // edit or thermal override must reach its exact target.
                     let delta=abs((lastTargets[fan.id] ?? 0)-rpm)
                     if !active || delta>=30 || ((applying || protection) && delta>0) || (settled && delta>=1) {
-                        try hardware.setTarget(fan.id,rpm:rpm);lastTargets[fan.id]=rpm
+                        guard allowed() else {break control}
+                        try hardware.setTarget(fan.id,rpm:rpm,allowed:allowed);lastTargets[fan.id]=rpm
                     }
                 }
                 active=true
-                guard now()<plan.deadline,!isCancelled() else {break}
+                guard allowed() else {break}
                 onUpdate(FanControlProgress(deadline:plan.deadline,input:input,targets:fanTargets(lastTargets),protectionActive:protection),applying)
                 previous=percent;previousDemand=wanted
                 applying=false
@@ -239,12 +245,10 @@ public enum CurveLease {
                 }
             }
         } catch {
-            let original=error
-            do { try CoolingLease.restoreAuto(hardware,ids:fans.map(\.id)) }
-            catch { throw ScopeError.message("\(original.localizedDescription)；\(error.localizedDescription)") }
-            throw original
+            try CoolingLease.restoreAuto(hardware,ids:acquired,after:error)
+            throw error
         }
-        if active { try CoolingLease.restoreAuto(hardware,ids:fans.map(\.id)) }
+        try CoolingLease.restoreAuto(hardware,ids:acquired)
     }
     private static func fanTargets(_ targets:[Int:Double])->[FanTarget] {
         targets.keys.sorted().map{FanTarget(id:$0,rpm:targets[$0]!)}

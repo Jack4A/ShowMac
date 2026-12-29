@@ -1,63 +1,132 @@
 import SwiftUI
 import ThermalCore
+import Darwin
 
 /// Only the serial queue accesses the files or the pending restore result.
 private final class SensorHistoryFile: @unchecked Sendable {
     private let queue = DispatchQueue(label:"local.showmac.hourly-sensors",qos:.utility)
     private let url:URL
     private var checkpoint:URL {url.appendingPathExtension("current")}
-    private var restored:HourlySensors?
+    struct Restore {
+        var data=HourlySensors()
+        var writable=true
+        var issue:String?
+        mutating func disableSaving() {
+            writable=false
+            issue="历史记录无法读取，原文件已保留；本次数据暂未保存。"
+        }
+    }
+    private var restored=Restore()
     private var savedHour:Int64?
     private var lastFullSave:Date?
+    private struct Revision:Equatable {
+        let device:dev_t,inode:ino_t,size:off_t,seconds:Int,nanos:Int
+    }
+    private struct ChangedArchive:Error {}
+    private var mainRevision:Revision?
+    private var checkpointRevision:Revision?
+    private var stopped=false
+    var savingStopped:Bool {queue.sync{stopped}}
+
+    // Only ENOENT means that a new archive may be created. Never adopt a
+    // symlink, a directory, or an unrecognised replacement at a known path.
+    private func revision(_ file:URL)throws->Revision? {
+        var s=stat()
+        guard lstat(file.path,&s)==0 else {
+            if errno==ENOENT {return nil}
+            throw ChangedArchive()
+        }
+        guard s.st_mode & S_IFMT == S_IFREG,s.st_nlink==1,s.st_uid==getuid(),
+              s.st_flags & UInt32(SF_DATALESS)==0 else{throw ChangedArchive()}
+        return Revision(device:s.st_dev,inode:s.st_ino,size:s.st_size,
+                        seconds:s.st_ctimespec.tv_sec,nanos:s.st_ctimespec.tv_nsec)
+    }
+
+    private func checkRevisions()throws {
+        guard try revision(url)==mainRevision,try revision(checkpoint)==checkpointRevision else{throw ChangedArchive()}
+    }
 
     init(url:URL) {self.url=url}
 
     func load(ready:@escaping @MainActor @Sendable ()->Void) {
         queue.async { [self] in
             do {
-                var data=try read(url)
-                data.restoreCheckpoint(try read(checkpoint))
-                data.prune()
-                restored=data
+                mainRevision=try revision(url)
+                restored.data=try read(url,expected:mainRevision)
+                checkpointRevision=try revision(checkpoint)
+                do {
+                    restored.data.restoreCheckpoint(try read(checkpoint,expected:checkpointRevision))
+                } catch is DecodingError {
+                    // Resume saving only after preserving the damaged checkpoint.
+                    let backup=checkpoint.appendingPathExtension("damaged-"+UUID().uuidString)
+                    try checkRevisions()
+                    try FileManager.default.moveItem(at:checkpoint,to:backup)
+                    checkpointRevision=nil
+                    restored.issue="传感器历史的临时记录已损坏，已保留原文件并从主存档恢复。"
+                }
             } catch {
-                // A damaged or newer archive must not be overwritten.
-                restored=nil
+                // Keep any readable main archive, but never replace an unreadable
+                // main file, a newer version or a checkpoint we couldn't preserve.
+                restored.disableSaving()
             }
+            restored.data.prune()
             DispatchQueue.main.async(execute:ready)
         }
     }
 
-    func takeRestoredHistory()->HourlySensors? {
+    func takeRestoredHistory()->Restore {
         queue.sync {
-            defer {restored=nil}
+            defer {restored=Restore()}
             return restored
         }
     }
 
-    private func read(_ file:URL)throws->HourlySensors {
-        guard FileManager.default.fileExists(atPath:file.path) else{return HourlySensors()}
-        let size=try file.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? 0
-        guard size<=128*1024*1024 else{throw ScopeError.message("历史记录文件过大")}
-        let archive=try JSONDecoder().decode(HourlySensors.Archive.self,from:Data(contentsOf:file))
-        return try HourlySensors(archive:archive)
+    private func read(_ file:URL,expected:Revision?)throws->HourlySensors {
+        guard let expected else{return HourlySensors()}
+        guard expected.size<=128*1024*1024 else{throw ScopeError.message("历史记录文件过大")}
+        let bytes=try Data(contentsOf:file)
+        guard try revision(file)==expected else{throw ChangedArchive()}
+        do {
+            let archive=try JSONDecoder().decode(HourlySensors.Archive.self,from:bytes)
+            return try HourlySensors(archive:archive)
+        } catch let error as DecodingError {
+            struct Header:Decodable {let version:Int}
+            if let header=try? JSONDecoder().decode(Header.self,from:bytes),header.version != 1 {
+                throw ScopeError.message("小时聚合历史版本不兼容")
+            }
+            throw error
+        }
     }
 
     // Only the open UTC hour changes between minute checkpoints. Commit all
     // buckets at the first save, on rollover and before normal termination.
-    func save(_ data:HourlySensors,at date:Date,final:Bool) {
+    func save(_ data:HourlySensors,at date:Date,final:Bool,conflict:@escaping @MainActor @Sendable ()->Void) {
         queue.async { [self] in
             do {
-                if date==lastFullSave {return}
+                if stopped || date==lastFullSave {return}
                 let hour=HourlySensors.hour(date)
                 try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true)
-                if savedHour != hour || final {
-                    try JSONEncoder().encode(data.archive).write(to:url,options:.atomic)
+                let full=savedHour != hour || final
+                let bytes=try JSONEncoder().encode(full ? data.archive:data.archive(forHour:hour))
+                try checkRevisions()
+                if full {
+                    try bytes.write(to:url,options:.atomic)
+                    mainRevision=try revision(url)
                     savedHour=hour
                     lastFullSave=date
-                    try? FileManager.default.removeItem(at:checkpoint)
+                    if checkpointRevision != nil {
+                        try checkRevisions()
+                        // Never recursively remove something at this path.
+                        guard unlink(checkpoint.path)==0 else{throw ChangedArchive()}
+                        checkpointRevision=nil
+                    }
                 } else {
-                    try JSONEncoder().encode(data.archive(forHour:hour)).write(to:checkpoint,options:.atomic)
+                    try bytes.write(to:checkpoint,options:.atomic)
+                    checkpointRevision=try revision(checkpoint)
                 }
+            } catch is ChangedArchive {
+                stopped=true
+                DispatchQueue.main.async(execute:conflict)
             } catch {
                 savedHour=nil // Retry the full archive on the next save.
                 NSLog("ShowMac sensor history save failed: %@",error.localizedDescription)
@@ -69,6 +138,7 @@ private final class SensorHistoryFile: @unchecked Sendable {
 
 @MainActor final class SensorHistoryStore:ObservableObject {
     @Published private(set) var revision=0
+    @Published private(set) var storageIssue:String?
     private var history=CommonSensorHistory()
     private var menuHistories:[String:MetricHistory]=[:]
     private var hourly=HourlySensors()
@@ -106,12 +176,10 @@ private final class SensorHistoryFile: @unchecked Sendable {
     func finishLoading() {
         guard let pending,let file else{return}
         self.pending=nil
-        guard let restored=file.takeRestoredHistory() else {
-            self.file=nil
-            NSLog("ShowMac could not read the sensor history. Preserving the original files.")
-            return
-        }
-        hourly=restored
+        let restored=file.takeRestoredHistory()
+        if !restored.writable {self.file=nil}
+        storageIssue=restored.issue
+        hourly=restored.data
         for sample in pending {hourly.record(sample)}
         if !hourly.series.isEmpty {
             resumeVisualUpdates()
@@ -121,7 +189,15 @@ private final class SensorHistoryFile: @unchecked Sendable {
 
     func shutdown() {
         finishLoading()
-        if let date=history.end {file?.save(hourly,at:date,final:true)}
+        if let date=history.end,let file {
+            file.save(hourly,at:date,final:true){[weak self] in self?.stopSaving()}
+            if file.savingStopped {stopSaving()}
+        }
+        file=nil
+    }
+
+    private func stopSaving() {
+        storageIssue="传感器历史文件已在外部更改，已暂停保存并保留原文件。"
         file=nil
     }
 
@@ -138,7 +214,7 @@ private final class SensorHistoryFile: @unchecked Sendable {
         hourly.record(rows,common:common,at:date)
         let now=ProcessInfo.processInfo.systemUptime
         if let file,pending==nil,rollover || now-lastHourlySave>=60 {
-            file.save(hourly,at:date,final:false)
+            file.save(hourly,at:date,final:false){[weak self] in self?.stopSaving()}
             lastHourlySave=now
         }
         let selected=Set(menuSensors.filter{!$0.isCommon && $0.isValid})

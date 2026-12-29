@@ -4,12 +4,27 @@ import Foundation
 /// First/min/max/last samples bound storage while preserving real peaks and gaps.
 public struct ElectricityPowerHistory {
     public struct Sample:Codable,Equatable,Sendable {public let date:Date;public let watts:Double}
+    public struct Series {
+        public let points:[MetricPoint]
+        /// Missing when a legacy or partially covered envelope lacks the original samples.
+        public let sampleMean:Double?
+        /// Rolling windows can cut through a compressed minute or hour. Label
+        /// the remaining observations separately, never as a whole-window mean.
+        public let partialSampleMean:Double?
+    }
+    fileprivate struct Statistics:Codable,Sendable {
+        var sum=0.0
+        var count=0
+        mutating func add(_ watts:Double) {sum+=watts;count+=1}
+        mutating func merge(_ other:Statistics) {sum+=other.sum;count+=other.count}
+    }
     public struct Envelope:Codable,Sendable {
         public let source:ElectricitySource
         public let segment:Int
         public let resolution:Int
         public let index:Int64
         public var samples:[Sample]
+        fileprivate var statistics:Statistics? = Statistics()
     }
     public struct Archive:Codable,Sendable {public let version:Int;public let envelopes:[Envelope]}
     private struct Key:Hashable {let source:ElectricitySource;let segment:Int;let resolution:Int;let index:Int64}
@@ -32,6 +47,10 @@ public struct ElectricityPowerHistory {
                   zip(envelope.samples,envelope.samples.dropFirst()).allSatisfy({$0.date<$1.date}) else{throw ScopeError.message("功率历史记录无效")}
             let key=Key(source:envelope.source,segment:envelope.segment,resolution:envelope.resolution,index:envelope.index)
             guard envelopes[key]==nil else{throw ScopeError.message("功率历史记录重复")}
+            if let stats=envelope.statistics {
+                guard (envelope.samples.count...10_000_000).contains(stats.count),
+                      (0...Double(stats.count)*10000).contains(stats.sum) else{throw ScopeError.message("功率历史记录无效")}
+            }
             envelopes[key]=envelope
             latest[envelope.source]=max(latest[envelope.source] ?? envelope.samples.last!.date,envelope.samples.last!.date)
             earliest[envelope.source]=min(earliest[envelope.source] ?? envelope.samples[0].date,envelope.samples[0].date)
@@ -58,6 +77,7 @@ public struct ElectricityPowerHistory {
         earliest[source]=min(earliest[source] ?? date,date)
         let index=Int64(floor(date.timeIntervalSince1970/60)),key=Key(source:source,segment:segment,resolution:60,index:index)
         var envelope=envelopes[key] ?? Envelope(source:source,segment:segment,resolution:60,index:index,samples:[])
+        envelope.statistics?.add(watts)
         envelope.samples=Self.extrema(envelope.samples+[Sample(date:date,watts:watts)]);envelopes[key]=envelope
         var live=recent[source] ?? []
         live.append(MetricPoint(date:date,value:watts,segment:segment))
@@ -77,6 +97,7 @@ public struct ElectricityPowerHistory {
             let index=Int64(floor(envelope.samples[0].date.timeIntervalSince1970/3600))
             let coarse=Key(source:envelope.source,segment:envelope.segment,resolution:3600,index:index)
             var merged=envelopes[coarse] ?? Envelope(source:envelope.source,segment:envelope.segment,resolution:3600,index:index,samples:[])
+            if let stats=envelope.statistics {merged.statistics?.merge(stats)} else {merged.statistics=nil}
             merged.samples=Self.extrema(merged.samples+envelope.samples);envelopes[coarse]=merged
         }
     }
@@ -85,11 +106,34 @@ public struct ElectricityPowerHistory {
         (recent[source] ?? []).filter{interval.contains($0.date)}
     }
     public func records(source:ElectricitySource,in interval:DateInterval)->[MetricPoint] {
-        let saved=envelopes.values.filter{$0.source==source}.flatMap {envelope in
-            envelope.samples.filter{interval.contains($0.date)}.map{MetricPoint(date:$0.date,value:$0.watts,segment:envelope.segment)}
+        series(source:source,in:interval).points
+    }
+    public func series(source:ElectricitySource,in interval:DateInterval)->Series {
+        let live=recentRecords(source:source,in:interval)
+        var saved=[MetricPoint](),total=Statistics(),complete=true,legacy=false
+        for envelope in envelopes.values where envelope.source==source {
+            guard let first=envelope.samples.first,let last=envelope.samples.last,
+                  first.date<=interval.end,last.date>=interval.start else{continue}
+            let visible=envelope.samples.filter{interval.contains($0.date)}
+            saved+=visible.map{MetricPoint(date:$0.date,value:$0.watts,segment:envelope.segment)}
+            // The live buffer overlaps the archive. Count each observation exactly once.
+            if let stats=envelope.statistics,interval.contains(first.date),interval.contains(last.date) {
+                total.merge(stats)
+            } else if envelope.statistics?.count==envelope.samples.count {
+                for sample in visible {total.add(sample.watts)}
+            } else if let oldest=recent[source]?.first,oldest.date<=first.date {
+                for point in live where point.segment==envelope.segment && point.date>=first.date && point.date<=last.date {
+                    if let watts=point.value {total.add(watts)}
+                }
+            } else {
+                complete=false
+                if envelope.statistics==nil {legacy=true}
+            }
         }
         var seen=Set<Date>()
-        return (saved+recentRecords(source:source,in:interval)).sorted{$0.date<$1.date}.filter{seen.insert($0.date).inserted}
+        let points=(saved+live).sorted{$0.date<$1.date}.filter{seen.insert($0.date).inserted}
+        let mean=total.count>0 ? total.sum/Double(total.count):nil
+        return Series(points:points,sampleMean:complete ? mean:nil,partialSampleMean:complete || legacy ? nil:mean)
     }
     public static func nearest(in groups:[Int:[MetricPoint]],at date:Date,pointTolerance:TimeInterval=0)->MetricPoint? {
         // Never snap across a missing segment; display the actual retained sample time.

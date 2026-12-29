@@ -24,7 +24,7 @@ import ThermalCore
     private var loadFailed=false
     private var powerLoadFailed=false
     private struct PowerQuery:Hashable {let source:ElectricitySource;let start:Date;let end:Date}
-    private var powerCache:[PowerQuery:[MetricPoint]]=[:]
+    private var powerCache:[PowerQuery:ElectricityPowerHistory.Series]=[:]
     var sources:[ElectricitySource] {ElectricitySource.allCases.filter{watts[$0] != nil || history.sources.contains($0) || powerHistory.sources.contains($0) || $0==manualSource}}
     var source:ElectricitySource {manualSource ?? sources.first ?? .system}
     init(persistent:Bool=true,fileURL:URL?=nil,defaults:UserDefaults = .standard) {
@@ -53,9 +53,12 @@ import ThermalCore
     }
     func firstDate(for source:ElectricitySource)->Date? {[history.firstDate(for:source),powerHistory.firstDate(for:source)].compactMap{$0}.min()}
     func powerRecords(in range:DateInterval,source:ElectricitySource?=nil)->[MetricPoint] {
+        powerSeries(in:range,source:source).points
+    }
+    func powerSeries(in range:DateInterval,source:ElectricitySource?=nil)->ElectricityPowerHistory.Series {
         let query=PowerQuery(source:source ?? self.source,start:range.start,end:range.end)
         if let cached=powerCache[query] {return cached}
-        let records=powerHistory.records(source:query.source,in:range)
+        let records=powerHistory.series(source:query.source,in:range)
         if powerCache.count>=4 {powerCache.removeAll(keepingCapacity:true)}
         powerCache[query]=records;return records
     }
@@ -83,6 +86,7 @@ import ThermalCore
         let gap:TimeInterval=(source == .battery || source == .charging) ? 35:15
         history.record(valid,source:source,at:date,maximumGap:gap)
         powerHistory.record(valid,source:source,at:date,maximumGap:gap)
+        if !powerCache.isEmpty {powerCache.removeAll(keepingCapacity:true)}
         dirty=true
         if publish {resumeVisualUpdates()}
     }

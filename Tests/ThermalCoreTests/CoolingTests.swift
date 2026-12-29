@@ -9,6 +9,7 @@ final class FakeFans:CoolingHardware {
     var failTarget:Int?
     var failEnable:Int?
     var failRestore:Int?
+    var onWrite:((String)->Void)?
     var maxRPM=5500.0
     func fans()->[FanReading] {
         (0..<2).map { FanReading(id:$0,rpm:targets[$0],minimum:1800,maximum:maxRPM,manual:modes[$0],controllable:true) }
@@ -18,11 +19,13 @@ final class FakeFans:CoolingHardware {
         writes.append("target\(id)")
         if failTarget==id || (rejectAutomaticTargetWrites && !modes[id]) { throw ScopeError.message("target write rejected") }
         targets[id]=rpm
+        onWrite?(writes.last!)
     }
     func setManual(_ id:Int,_ manual:Bool) throws {
         writes.append("mode\(id)=\(manual)")
         if (manual && failEnable==id) || (!manual && failRestore==id) { throw ScopeError.message("simulated write failure") }
         modes[id]=manual
+        onWrite?(writes.last!)
     }
 }
 final class CoolingTests {

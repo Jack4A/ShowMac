@@ -6295,6 +6295,12 @@
     "ja": "収集中",
     "ko": "수집 중"
   },
+  "部分时段均值": {
+    "en": "Partial mean"
+  },
+  "只统计能还原全部采样的时段，已排除跨越范围边界的压缩记录。": {
+    "en": "This mean uses only periods with complete sample statistics. Compressed records crossing the range boundary are excluded."
+  },
   "采样均值": {
     "de": "Stichprobenmittel",
     "en": "Sample mean",
@@ -7143,6 +7149,12 @@
   },
   "用电历史文件过大": {
     "en": "Electricity history file is too large"
+  },
+  "传感器历史的临时记录已损坏，已保留原文件并从主存档恢复。": {
+    "en": "The sensor history checkpoint was damaged. The original file was preserved and the main archive restored."
+  },
+  "传感器历史文件已在外部更改，已暂停保存并保留原文件。": {
+    "en": "Sensor history changed outside ShowMac. Saving is paused to preserve the existing files."
   },
   "历史记录无法读取，原文件已保留；本次数据暂未保存。": {
     "en": "History could not be read. The original file is preserved; this session is not being saved."
@@ -8634,8 +8646,17 @@
   "前往更新": {
     "en": "View update"
   },
-  "勾选已退出的应用可卸载。疑似残留仅包含超过 30 天未修改、未匹配到应用的缓存。": {
-    "en": "Select a closed app to uninstall it. Possible leftovers are unmatched caches unchanged for over 30 days."
+  "每次单独确认卸载一个应用。疑似残留仅包含超过 30 天未修改、未匹配到应用的缓存。": {
+    "en": "Confirm each app uninstall separately. Possible leftovers are unmatched caches unchanged for over 30 days."
+  },
+  "卸载…": {
+    "en": "Uninstall…"
+  },
+  "卸载应用": {
+    "en": "Uninstall App"
+  },
+  "请先清空文件选择，再单独卸载应用。": {
+    "en": "Clear the file selection before uninstalling an app."
   },
   "历史趋势": {
     "en": "History"
@@ -8695,7 +8716,7 @@
     "en": "Send this bundle identifier to Apple"
   },
   "将卸载所选应用，保留文稿、偏好设置和支持文件。": {
-    "en": "Uninstall selected apps and keep documents, preferences and support files."
+    "en": "Uninstall this app and keep documents, preferences and support files."
   },
   "屏幕快照": {
     "en": "Screenshots"

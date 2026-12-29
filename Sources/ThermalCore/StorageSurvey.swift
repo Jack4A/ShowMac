@@ -13,6 +13,8 @@ public struct StorageEntry:Identifiable {
     public let fileCount:Int?
     fileprivate let identity:StorageIdentity?
     fileprivate let tree:StorageTree?
+    fileprivate var comparison:UUID?
+    fileprivate var isKeeper=false
 
     public init(path:String,bytes:Int64,directory:Bool=true) {
         self.path=path;self.bytes=bytes;self.directory=directory;browsable=directory
@@ -74,6 +76,21 @@ public struct StorageSurvey {
     }
 }
 
+// Hold the coordination claim across both verification and the move. Some
+// writers do not participate, so always recheck filesystem identities as well.
+enum TrashReview {
+    static func coordinate(_ url:URL,perform:()throws->Void)throws {
+        var error:NSError?
+        var result:Result<Void,Error>?
+        NSFileCoordinator().coordinate(writingItemAt:url,options:.forMoving,error:&error) {current in
+            guard current.path==url.path else{return}
+            result=Result{try perform()}
+        }
+        guard let result else{throw error ?? CocoaError(.fileWriteNoPermission) as NSError}
+        try result.get()
+    }
+}
+
 public enum StorageScanner {
     public static let limit=200
     private static let packages:Set<String>=["app","bundle","framework","pkg","photoslibrary","photolibrary","xcodeproj","xcworkspace","playground","pages","key","numbers","sparsebundle","vmwarevm","pvm","musiclibrary","imovielibrary","rtfd"]
@@ -84,18 +101,30 @@ public enum StorageScanner {
     private static let markerNames=Set(projectMarkers.map{$0.lowercased()})
     private static let markerLengths=Set(projectMarkers.map{$0.utf8.count})
     private static let nameOffset=MemoryLayout<FTSENT>.offset(of:\.fts_name)!
-    private static func fileName(_ entry:UnsafeMutablePointer<FTSENT>)->String {
+    static func fileName(_ entry:UnsafeMutablePointer<FTSENT>)->String {
         // fts_name is a variable-length C array, not a single byte as imported by Swift.
         let bytes=UnsafeRawBufferPointer(start:UnsafeRawPointer(entry).advanced(by:nameOffset),count:Int(entry.pointee.fts_namelen))
         return String(decoding:bytes,as:UTF8.self)
     }
-    private static func protectedName(_ name:String)->Bool {
+    static func protectedName(_ name:String)->Bool {
         name.hasPrefix(".") || protectedNames.contains(name) || toolNames.contains(name)
+    }
+    // Use a fresh URL on each check. Finder can set either bit without
+    // renaming a directory or changing any of its children.
+    static func directoryProtection(_ path:String)->(package:Bool,hidden:Bool) {
+        let url=URL(fileURLWithPath:path,isDirectory:true)
+        let flags=try? url.resourceValues(forKeys:[.isPackageKey,.isHiddenKey])
+        return (packages.contains(url.pathExtension.lowercased()) || flags?.isPackage != false,
+                flags?.isHidden != false)
     }
     private static func protected(_ path:String)->Bool {
         let name=(path as NSString).lastPathComponent
-        return protectedName(name) || packages.contains((name as NSString).pathExtension.lowercased())
-            || projectMarkers.contains{access(path+"/"+$0,F_OK)==0}
+        let flags=directoryProtection(path)
+        return protectedName(name) || flags.package || flags.hidden
+            || projectMarkers.contains {marker in
+                var info=stat()
+                return lstat(path+"/"+marker,&info)==0 || errno != ENOENT
+            }
     }
     private static func containsProject(_ tree:UnsafeMutablePointer<FTS>,cancelled:()->Bool)throws->Bool {
         // fts_read reuses the list built here. Classify the directory before
@@ -111,7 +140,9 @@ public enum StorageScanner {
         }
         return false
     }
-    private static func permitted(_ path:String,home:String)->Bool {
+    /// Shared by the storage browser and Desktop/Downloads maintenance, including
+    /// the final check for project markers added since the original scan.
+    static func permitted(_ path:String,home:String)->Bool {
         guard path==home || path.hasPrefix(home+"/") else{return false}
         var current=path
         while current != home {
@@ -120,15 +151,15 @@ public enum StorageScanner {
         }
         return !protected(home)
     }
-    private static func local(_ s:stat)->Bool {
-        let excluded=UInt32(SF_DATALESS | UF_IMMUTABLE | SF_IMMUTABLE | UF_APPEND | SF_APPEND)
+    static func local(_ s:stat)->Bool {
+        let excluded=UInt32(SF_DATALESS | UF_HIDDEN | UF_IMMUTABLE | SF_IMMUTABLE | UF_APPEND | SF_APPEND)
         return s.st_uid==getuid() && s.st_flags & excluded==0
     }
     private static func regular(_ s:stat)->Bool {
         s.st_mode & S_IFMT == S_IFREG && s.st_nlink==1 && local(s)
     }
-    private static let protectedExtensions:Set<String>=["key","pem","p12","keychain-db","sqlite","db","jsonl","log","env","swift","js","ts","py","rs","go","sh"]
-    private static func eligible(_ name:String,_ s:stat)->Bool {
+    private static let protectedExtensions:Set<String>=["key","pem","p12","keychain","keychain-db","plist","sqlite","db","jsonl","log","env","swift","js","ts","py","rs","go","sh"]
+    static func eligible(_ name:String,_ s:stat)->Bool {
         guard regular(s),!name.hasPrefix(".") else{return false}
         return !protectedExtensions.contains((name as NSString).pathExtension.lowercased())
     }
@@ -189,10 +220,11 @@ public enum StorageScanner {
                     if level==0 {throw CocoaError(.fileReadNoPermission)}
                     fts_set(tree,entry,FTS_SKIP)
                 }
-                let package=folders.last?.package==true || packages.contains((name as NSString).pathExtension.lowercased())
+                let flags = skip || folders.last?.package==true ? (package:true,hidden:true) : directoryProtection(path)
+                let package=flags.package
                 let inherited=folders.last?.inTool==true
                 let tool=level>0 && !inherited && !package && toolNames.contains(name)
-                var readOnly=level==0 ? rootReadOnly : (folders.last?.readOnly==true || package || protectedName(name))
+                var readOnly=rootReadOnly || folders.last?.readOnly==true || package || flags.hidden || protectedName(name)
                 if !readOnly && !skip {readOnly=try containsProject(tree,cancelled:cancelled)}
                 let fixed=path==base || (homeFolders.contains(name.lowercased()) && (path as NSString).deletingLastPathComponent==base)
                 let canMove = !skip && !readOnly && !package && !fixed && local(s)
@@ -270,10 +302,56 @@ public enum StorageScanner {
             && lstat(item.path,&s)==0 && eligible(item.name,s) && item.identity==StorageIdentity(s)
     }
 
+    private struct Contents:Hashable {
+        let data:SHA256.Digest
+        let resource:SHA256.Digest?
+    }
+
+    // Use the same open descriptor for both forks. Only ENOATTR proves the
+    // resource fork is absent. A short read or unsupported lookup skips the file.
+    private static func contents(_ fd:Int32,length:Int64,cancelled:()->Bool)throws->Contents? {
+        var hash=SHA256(),buffer=[UInt8](repeating:0,count:262144),total:Int64=0
+        while true {
+            if cancelled(){throw CancellationError()}
+            let n=read(fd,&buffer,buffer.count)
+            guard n>=0 else{return nil}
+            if n==0 {break}
+            total+=Int64(n)
+            guard total<=length else{return nil}
+            hash.update(data:buffer.prefix(n))
+        }
+        guard total==length else{return nil}
+        let name="com.apple.ResourceFork"
+        let size=fgetxattr(fd,name,nil,0,0,0)
+        if size<0 {return errno==ENOATTR ? Contents(data:hash.finalize(),resource:nil):nil}
+        guard size<=Int(UInt32.max) else{return nil}
+        var resource=SHA256(),offset=0
+        while offset<size {
+            if cancelled(){throw CancellationError()}
+            let count=min(size-offset,buffer.count)
+            let n=fgetxattr(fd,name,&buffer,count,UInt32(offset),0)
+            guard n==count else{return nil}
+            resource.update(data:buffer.prefix(n))
+            offset+=n
+        }
+        guard fgetxattr(fd,name,nil,0,0,0)==size else{return nil}
+        return Contents(data:hash.finalize(),resource:resource.finalize())
+    }
+
+    // Bind the retained entry and its candidates to this particular comparison.
+    private static func reviewed(_ files:[StorageEntry])->[StorageEntry] {
+        let group=UUID()
+        return files.enumerated().map {index,file in
+            var row=file
+            row.comparison=group;row.isKeeper=index==0
+            return row
+        }
+    }
+
     /// Only explicitly requested comparisons read file contents. A group always keeps its first copy.
     public static func duplicates(_ items:[StorageEntry],home:URL=FileManager.default.homeDirectoryForCurrentUser,
                                   cancelled:()->Bool={false}) throws ->[[StorageEntry]] {
-        var hashes=[SHA256.Digest:[StorageEntry]]()
+        var hashes=[Contents:[StorageEntry]]()
         let groups=Dictionary(grouping:items.filter{$0.identity != nil}.prefix(limit)){$0.identity!.length}
         for group in groups.values where group.count>1 {
             for file in group where matches(file,home:home) {
@@ -282,17 +360,11 @@ public enum StorageScanner {
                 defer {close(fd)}
                 var s=stat()
                 guard fstat(fd,&s)==0,StorageIdentity(s)==file.identity,regular(s) else{continue}
-                var hash=SHA256(),buffer=[UInt8](repeating:0,count:262144),total:Int64=0
-                while true {
-                    if cancelled(){throw CancellationError()}
-                    let n=read(fd,&buffer,buffer.count)
-                    if n<=0 {break}
-                    total+=Int64(n);hash.update(data:buffer.prefix(n))
-                }
-                if total==s.st_size,matches(file,home:home) {hashes[hash.finalize(),default:[]].append(file)}
+                guard let digest=try contents(fd,length:s.st_size,cancelled:cancelled),matches(file,home:home) else{continue}
+                hashes[digest,default:[]].append(file)
             }
         }
-        return hashes.values.filter{$0.count>1}.sorted{$0[0].bytes>$1[0].bytes}
+        return hashes.values.filter{$0.count>1}.sorted{$0[0].bytes>$1[0].bytes}.map(reviewed)
     }
 
     public static func similarImages(_ items:[StorageEntry],home:URL=FileManager.default.homeDirectoryForCurrentUser,
@@ -306,11 +378,19 @@ public enum StorageScanner {
             if let index=buckets.firstIndex(where:{$0.0.resembles(value)}) {buckets[index].1.append(file)}
             else {buckets.append((value,[file]))}
         }
-        return buckets.compactMap{$0.1.count>1 ? $0.1:nil}
+        return buckets.compactMap{$0.1.count>1 ? reviewed($0.1):nil}
     }
 
     public static func trash(_ item:StorageEntry,keeping:StorageEntry?=nil,home:URL=FileManager.default.homeDirectoryForCurrentUser,
                              move:(URL)throws->Void={try FileManager.default.trashItem(at:$0,resultingItemURL:nil)}) throws {
+        let url=URL(fileURLWithPath:item.path,isDirectory:item.directory)
+        guard item.selectable else{throw CocoaError(.fileWriteNoPermission)}
+        try TrashReview.coordinate(url) {
+            try verify(item,keeping:keeping,home:home)
+            try move(url)
+        }
+    }
+    private static func verify(_ item:StorageEntry,keeping:StorageEntry?,home:URL)throws {
         if item.directory {
             let url=URL(fileURLWithPath:item.path,isDirectory:true)
             var s=stat()
@@ -323,13 +403,12 @@ public enum StorageScanner {
                   url.resolvingSymlinksInPath().path==item.path,
                   lstat(item.path,&s)==0,StorageIdentity(s)==proof.root
             else{throw CocoaError(.fileWriteNoPermission)}
-            try move(url)
             return
         }
-        if let keeping {
-            guard keeping.path != item.path,matches(keeping,home:home) else{throw CocoaError(.fileWriteNoPermission)}
+        if item.comparison != nil || keeping != nil {
+            guard let keeping,keeping.isKeeper,!item.isKeeper,keeping.comparison==item.comparison,
+                  keeping.path != item.path,matches(keeping,home:home) else{throw CocoaError(.fileWriteNoPermission)}
         }
         guard matches(item,home:home) else{throw CocoaError(.fileWriteNoPermission)}
-        try move(URL(fileURLWithPath:item.path))
     }
 }

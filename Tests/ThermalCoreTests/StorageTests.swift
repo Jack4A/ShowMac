@@ -2,6 +2,35 @@ import Foundation
 import ThermalCore
 
 struct StorageTests {
+    func finderProtection()throws {
+        for package in [true,false] {
+            try sandbox {home in
+                let parent=home.appendingPathComponent("Client")
+                var folder=parent.appendingPathComponent("Archive.project")
+                let clips=folder.appendingPathComponent("Clips")
+                try FileManager.default.createDirectory(at:clips,withIntermediateDirectories:true)
+                let data=Data(repeating:1,count:8192)
+                try data.write(to:clips.appendingPathComponent("take.wav"))
+                try data.write(to:home.appendingPathComponent("Copy.wav"))
+                let before=try StorageScanner.scan(home,home:home)
+                guard let item=before.largest.first(where:{$0.name=="take.wav"}),item.selectable,
+                      let client=before.items.first(where:{$0.name=="Client"}),client.selectable else{throw CocoaError(.fileReadUnknown)}
+                var flags=URLResourceValues()
+                if package {flags.isPackage=true} else {flags.isHidden=true}
+                try folder.setResourceValues(flags)
+                let after=try StorageScanner.scan(home,home:home)
+                expectEqual(after.items.filter(\.selectable).map(\.name),["Copy.wav"])
+                expectFalse(try StorageScanner.scan(clips,home:home).items.contains(where:\.selectable))
+                expectTrue(try StorageScanner.duplicates(after.largest,home:home).isEmpty)
+                expectTrue(try StorageScanner.duplicates(before.largest,home:home).isEmpty)
+                var moved=false
+                for row in [item,client] {
+                    expectThrows(try StorageScanner.trash(row,home:home){_ in moved=true})
+                }
+                expectFalse(moved)
+            }
+        }
+    }
     private func sandbox(_ test:(URL)throws->Void)throws {
         let fm=FileManager.default
         let url=fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
@@ -130,6 +159,43 @@ struct StorageTests {
             expectThrows(try StorageScanner.trash(folder,home:root.appendingPathComponent("Links")){_ in})
             let copies=try StorageScanner.duplicates([folder],home:root)
             expectTrue(copies.isEmpty)
+        }
+    }
+    func resourceForks()throws {
+        try sandbox {root in
+            let fm=FileManager.default
+            func resource(_ name:String)->URL {root.appendingPathComponent(name+"/..namedfork/rsrc")}
+            let common=Data(repeating:42,count:270_000)
+            for name in ["A","B","C","plain"] {
+                try Data(repeating:7,count:8192).write(to:root.appendingPathComponent(name))
+                if name != "plain" {try (common+Data([name=="B" ? 2:1])).write(to:resource(name))}
+            }
+            let scan=try StorageScanner.scan(root,home:root)
+            let groups=try StorageScanner.duplicates(scan.largest,home:root)
+            expectEqual(groups.map{$0.map(\.name)},[["A","C"]])
+            var reads=0
+            expectThrows(try StorageScanner.duplicates(scan.largest.filter{$0.name != "plain"},home:root,cancelled:{reads+=1;return reads==4}))
+            let unavailable=root.appendingPathComponent("unreadable")
+            try Data(repeating:7,count:8192).write(to:unavailable)
+            try fm.setAttributes([.posixPermissions:0],ofItemAtPath:unavailable.path)
+            defer {try? fm.setAttributes([.posixPermissions:0o600],ofItemAtPath:unavailable.path)}
+            if !fm.isReadableFile(atPath:unavailable.path) {
+                let retry=try StorageScanner.scan(root,home:root)
+                expectEqual(try StorageScanner.duplicates(retry.largest,home:root).map{$0.map(\.name)},[["A","C"]])
+            }
+            var moved=[String]()
+            func move(_ file:URL) {moved.append(file.lastPathComponent)}
+            let rows=Dictionary(uniqueKeysWithValues:scan.items.map{($0.name,$0)})
+            expectThrows(try StorageScanner.trash(rows["B"]!,keeping:rows["A"]!,home:root,move:move))
+            guard let group=groups.first,group.count==2 else{return}
+            let keeper=group[0],copy=group[1]
+            expectThrows(try StorageScanner.trash(copy,home:root,move:move))
+            expectThrows(try StorageScanner.trash(keeper,keeping:copy,home:root,move:move))
+            expectThrows(try StorageScanner.trash(copy,keeping:rows["plain"]!,home:root,move:move))
+            try StorageScanner.trash(copy,keeping:keeper,home:root,move:move)
+            try (common+Data([4])).write(to:resource("A"))
+            expectThrows(try StorageScanner.trash(copy,keeping:keeper,home:root,move:move))
+            expectEqual(moved,["C"])
         }
     }
     func duplicates()throws {

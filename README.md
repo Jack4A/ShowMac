@@ -6,19 +6,19 @@
 
 **Check network speeds, temperature and fans in the Mac menu bar. Pick a day on the token calendar to compare usage by model.**
 
-[Download for Apple Silicon](https://github.com/Jack4A/ShowMac/releases/download/v1.18.38/showmac-1.18.38-macOS-arm64.zip) · [Download for Intel](https://github.com/Jack4A/ShowMac/releases/download/v1.18.38/showmac-1.18.38-macOS-x86_64.zip) · [Website](https://show-mac.cc/en/) · [Release notes](docs/releases/v1.18.38.md)
+[Download for Apple Silicon](https://github.com/Jack4A/ShowMac/releases/download/v1.18.39/showmac-1.18.39-macOS-arm64.zip) · [Download for Intel](https://github.com/Jack4A/ShowMac/releases/download/v1.18.39/showmac-1.18.39-macOS-x86_64.zip) · [Website](https://show-mac.cc/en/) · [Release notes](docs/releases/v1.18.39.md)
 
-**v1.18.38 (305)** · macOS 11+ · [MIT license](LICENSE) · [@Jack4A](https://github.com/Jack4A)
+**v1.18.39 (306)** · macOS 11+ · [MIT license](LICENSE) · [@Jack4A](https://github.com/Jack4A)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.38/en/overview-dark.png"><img src="docs/screenshots/v1.18.38/en/overview-light.png" width="1000" alt="Live CPU temperature, fan speed, network rates and daily usage with sample data"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.39/en/overview-dark.png"><img src="docs/screenshots/v1.18.39/en/overview-light.png" width="1000" alt="Live CPU temperature, fan speed, network rates and daily usage with sample data"></picture>
 
-### What’s new in v1.18.38
+### What’s new in v1.18.39
 
-In **Sensors**, choose 1 hour, 24 hours, 7 days or 30 days to see hourly averages for temperature, fan speed and power. The history stays on your Mac across launches. Supported Snapdragon devices can also report Adreno GPU clock speed and memory use.
+In **Maintenance**, review files separately from app uninstalls. ShowMac skips cache folders that contain working copies, documents or unrecognized files. **Storage** protects hidden folders and document packages, and checks both the data and resource forks before grouping duplicates.
 
-In **Thermal control**, compare the speed requested by the curve with the controller’s target and each fan’s measured RPM. When you switch custom curves, ShowMac checks temperatures and thermal protection before confirming the new targets.
+The one-hour sensor chart follows the selected time window. Power charts identify partial averages. If another process replaces the sensor archive, ShowMac preserves the changed file and pauses saving.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.38/en/thermal-live-dark.png"><img src="docs/screenshots/v1.18.38/en/thermal-live-light.png" width="680" alt="Curve targets, control targets and measured speeds for two fans"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.39/en/care-selection-dark.png"><img src="docs/screenshots/v1.18.39/en/care-selection-light.png" width="1000" alt="Review selected cache and log files before moving them to Trash"></picture>
 
 ### Features
 
@@ -37,10 +37,10 @@ In **Thermal control**, compare the speed requested by the curve with the contro
 2. Download the ZIP for your Mac, extract it, and move **showmac.app** to **Applications**.
 3. Launch the app and click its menu bar item for quick monitoring. Use Open main window for the full app.
 
-| Mac | v1.18.38 archive | Control support |
+| Mac | v1.18.39 archive | Control support |
 | --- | --- | --- |
-| Intel | `showmac-1.18.38-macOS-x86_64.zip` | Fan controls; Turbo Boost depends on an existing approved extension |
-| Apple Silicon | `showmac-1.18.38-macOS-arm64.zip` | Experimental, capability-gated fan controls; Turbo Boost and power-optimization controls are unavailable; closed-lid mode is supported on eligible MacBooks |
+| Intel | `showmac-1.18.39-macOS-x86_64.zip` | Fan controls; Turbo Boost depends on an existing approved extension |
+| Apple Silicon | `showmac-1.18.39-macOS-arm64.zip` | Experimental, capability-gated fan controls; Turbo Boost and power-optimization controls are unavailable; closed-lid mode is supported on eligible MacBooks |
 
 The prebuilt app needs no Xcode, Swift or Python. Read-only monitoring does not require administrator authorization. Hardware control requests authorization when first needed. For the public release, use the notarized ZIP in GitHub Releases or on the website. CI build artifacts are for testing only. See the [Intel install guide](docs/INSTALL.txt) and [Apple Silicon guide](docs/INSTALL-arm64.txt).
 
@@ -72,7 +72,7 @@ Open either speed at the bottom of **Live metrics** to see both rates on the lef
 
 Choose **Pin to menu bar → Upload + Download** to stack ↑ upload above ↓ download in one menu bar item. This combines existing single-line speed readings in place and keeps separate graphs. Use the same menu to pin one direction or unpin a reading. You can also search for “network speed” in **Menu & Widgets → Menu bar** and click or drag the stacked preview.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.38/en/network-dark.png"><img src="docs/screenshots/v1.18.38/en/network-light.png" width="900" alt="Upload and download speeds and trends with sample readings"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.39/en/network-dark.png"><img src="docs/screenshots/v1.18.39/en/network-light.png" width="900" alt="Upload and download speeds and trends with sample readings"></picture>
 
 To add a single direction to the popover, open the card editor with the pencil button and search for “network speed”.
 
@@ -84,7 +84,7 @@ Open **Hardware → Thermal control**, then choose **Auto**, **Quiet**, **Balanc
 
 Choose **Auto** to return control to macOS at any time. macOS then decides fan speed; the app's curve and temperature thresholds are inactive. App-controlled sessions keep running by default. Click **Set timer…** to return fans to system control after 15/30/60/120 minutes or a custom 1–1440 minutes. Cancel the timer to continue running. A timer applies to this app run only, keeps its original deadline across mode/app switches, and is not restored on relaunch. Quitting, a missing control sensor or a failed control check returns fans to macOS; thermal protection remains active throughout. The page shows continuous control or the remaining time, and flags high temperature with fans near minimum speed without silently taking control. **Fan test…** asks for confirmation before a five-second maximum-speed test.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.38/en/thermal-control-dark.png"><img src="docs/screenshots/v1.18.38/en/thermal-control-light.png" width="1000" alt="Thermal control with five equally sized fan presets and an editable temperature-to-RPM curve; Auto is selected"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.39/en/thermal-control-dark.png"><img src="docs/screenshots/v1.18.39/en/thermal-control-light.png" width="1000" alt="Thermal control with five equally sized fan presets and an editable temperature-to-RPM curve; Auto is selected"></picture>
 
 ### Saved fan scenes
 
@@ -96,7 +96,7 @@ Choose **Create or manage scenes…** to open **Scenes & apps**. Use **New scene
 
 ### Switch scenes with your apps
 
-<img src="docs/screenshots/v1.18.38/en/scene-manager.png" width="520" alt="Scenes and apps UI preview with named scenes, app associations and an opt-in automation switch">
+<img src="docs/screenshots/v1.18.39/en/scene-manager.png" width="520" alt="Scenes and apps UI preview with named scenes, app associations and an opt-in automation switch">
 
 Open **Scenes & apps** from Thermal control. Click the app icon beside a scene to link running apps, or choose another installed app. Each app maps to one scene. Turn on **Switch by app** when ready; it starts off.
 
@@ -110,14 +110,14 @@ Enable **Settings → Monitoring & power → Launch at login** to run ShowMac in
 
 ### Maintenance and This Mac
 
-**Maintenance** checks caches, system protections, startup items, applications, and files in Desktop and Downloads. Review individual files or combine results in Assistant. Moving files to Trash, uninstalling applications and changing launch settings require explicit confirmation. Document versions, preference files, Mail downloads and Trash are read-only. App signature checks and system protection settings do not provide malware detection. Scanning selected locations requires a separately configured [ClamAV installation](https://docs.clamav.net/manual/Installing.html).
+**Maintenance** checks caches, system protections, startup items, applications, and files in Desktop and Downloads. Review individual files or combine results in Assistant. Confirm each app separately using **Uninstall…**. Moving files to Trash and changing launch settings also require explicit confirmation. Document versions, preference files, Mail downloads and Trash are read-only. App signature checks and system protection settings do not provide malware detection. Scanning selected locations requires a separately configured [ClamAV installation](https://docs.clamav.net/manual/Installing.html).
 
 **This Mac** shows per-core CPU load, GPU history, disk I/O, network tools, battery and peripheral readings, recent trends and a local dashboard. Battery samples are kept locally for 24 hours. On-demand network tools can query Cloudflare for the public IP, ping the chosen destination, sample per-process traffic or change DNS with confirmation. Individual app version checks ask before sending a bundle identifier to Apple.
 
 ### Storage and resource controls
 
 - **Storage** shows local disk capacity. Select a folder to scan it locally, then click a tile to explore its contents. Totals use allocated blocks of readable local files, skipping symlinks and other volumes. Shared APFS blocks can make the total differ from recoverable space.
-- **Large files** and **Older files** show up to 200 entries each. Older files have been unchanged for over 180 days. **Duplicates** reads eligible files among the largest 200 on request and groups them by size and SHA-256. Each group keeps one copy. **Dev & AI** identifies tool directories for inspection in Finder.
+- **Large files** and **Older files** show up to 200 entries each. Older files have been unchanged for over 180 days. **Duplicates** reads eligible files among the largest 200 on request, comparing separate SHA-256 digests of the data and resource forks. It skips files it cannot fully compare and keeps one copy per group. **Dev & AI** identifies tool directories for inspection in Finder.
 - In **Folder**, search by name or sort by size or name. Click a row’s trash icon to remove one file or folder. For multiple items, select them and click **Move to Trash…** at the bottom or press `⌘ Delete`. Review the paths and sizes before confirming. Moving a folder includes all its contents. When you return to a folder, the toolbar shows the scan time if the app reused a recent result. Rescan to refresh it.
 - Only eligible items inside your home folder can be moved. Open standard folders such as Desktop and Downloads to select their contents. ShowMac rechecks items and skips anything that changed or contains protected data. Items still take up space in Trash and can be put back in Finder until you empty it.
 - Open **CPU** or **Memory** from the dashboard to review processes grouped by app and confirm a graceful quit. Recognized build and agent processes protect their parent apps. Clearing the disk cache requires separate confirmation and may require authorization. Files and memory in use by apps are unaffected.
@@ -149,13 +149,13 @@ Open **Menu & Widgets → Popover cards**. Drag a reading to insert it, drag a c
 
 Hold and drag a popover card: drop onto another card to reorder, or into the removal zone at the bottom to remove. Clicking still opens details. Cancelling or dropping outside preserves the layout; at least one metric card stays. The Token summary appears first when usage or current allowance is available, even without a pinned item. It can be removed independently and restored with **Show Token usage and allowance** in Popover cards.
 
-<img src="docs/screenshots/v1.18.38/en/status-drag-light.png" width="390" alt="Synthetic drag-state preview showing a lifted card and the bottom removal zone">
+<img src="docs/screenshots/v1.18.39/en/status-drag-light.png" width="390" alt="Synthetic drag-state preview showing a lifted card and the bottom removal zone">
 
-Menu bar components and popover cards are configured separately. The preview below shows sample readings from v1.18.38. In the new layout, fan modes, timers and scenes are in the main window.
+Menu bar components and popover cards are configured separately. The preview below shows sample readings from v1.18.39. In the new layout, fan modes, timers and scenes are in the main window.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.38/en/status-panel-dark.png"><img src="docs/screenshots/v1.18.38/en/status-panel-light.png" width="390" alt="Menu bar preview with Token usage, remaining quota, system readings and a power trend"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.39/en/status-panel-dark.png"><img src="docs/screenshots/v1.18.39/en/status-panel-light.png" width="390" alt="Menu bar preview with Token usage, remaining quota, system readings and a power trend"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.38/en/settings-dark.png"><img src="docs/screenshots/v1.18.38/en/settings-light.png" width="1000" alt="Appearance, monitoring and updates in Settings"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.39/en/settings-dark.png"><img src="docs/screenshots/v1.18.39/en/settings-light.png" width="1000" alt="Appearance, monitoring and updates in Settings"></picture>
 
 ### Electricity and token usage
 
@@ -167,7 +167,7 @@ Use **Set electricity rate** to enter your price per kWh and currency. No price 
 
 Device power, DC input power and battery discharge are recorded separately where available. Choose a source to inspect it; they are never added together. These are internal readings, not a wall-outlet meter or a utility bill. Coverage is shown explicitly. Recording continues while ShowMac runs, including when its window is hidden. Sleep, app exit and unreadable intervals are excluded. Local history is saved periodically and on normal sleep/quit, and survives relaunch. Power detail retains the original first, minimum, maximum and last sample per minute for seven days, then per hour; each point keeps its measured timestamp and wattage. Sampling gaps stay disconnected. Old energy-only history cannot reconstruct past power readings.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.38/en/electricity-dark.png"><img src="docs/screenshots/v1.18.38/en/electricity-light.png" width="1000" alt="Electricity details UI preview: recorded energy, estimated cost and measured power curve, using sample data and an example rate"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.39/en/electricity-dark.png"><img src="docs/screenshots/v1.18.39/en/electricity-light.png" width="1000" alt="Electricity details UI preview: recorded energy, estimated cost and measured power curve, using sample data and an example rate"></picture>
 
 The **Token usage** chart supports the full **60-source Tokscale catalog**, including Codex, Claude Code, Cursor, Gemini, OpenCode, Cline, Roo Code, Kiro, Zed and GitHub Copilot. The sidebar opens today by default. The previous day, week, month or year is compared through the same local time. Completed periods use the full prior period. Missing records have no comparison and a zero baseline has no percentage. The **Today’s tokens** shortcut in Live metrics opens the hourly chart. Use the sliders button at the top right to search sources, change log folders or pause collection. Cache and reasoning categories are included in input/output once. Some upstream sources estimate tokens when exact counters are absent. These totals are not account quota or actual bills.
 
@@ -185,9 +185,9 @@ Use the **pin** beside Token usage or an allowance card to show it in the menu b
 
 **Account allowances.** Open **Token usage → Manage allowances** using the gauge button. Codex reads local reports automatically. Claude Code offers optional status line sync. All 60 agents accept regularly updated JSON reports, and matching CodexBar shared reports can be enabled. Account percentages require a valid report. You can also set a separately labeled local budget based on recorded tokens. [Setup and file format](docs/AGENT-QUOTAS.md).
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.38/en/token-usage-dark.png"><img src="docs/screenshots/v1.18.38/en/token-usage-light.png" width="960" alt="Token usage with example trends, activity calendar, model shares and usage details"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.39/en/token-usage-dark.png"><img src="docs/screenshots/v1.18.39/en/token-usage-light.png" width="960" alt="Token usage with example trends, activity calendar, model shares and usage details"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.38/en/allowance-settings-dark.png"><img src="docs/screenshots/v1.18.38/en/allowance-settings-light.png" width="696" alt="Managing a quota report and local budget for one agent"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.39/en/allowance-settings-dark.png"><img src="docs/screenshots/v1.18.39/en/allowance-settings-light.png" width="696" alt="Managing a quota report and local budget for one agent"></picture>
 
 ### Compact settings
 
@@ -219,19 +219,19 @@ Open **Settings → About & updates → Check for updates**, or **ShowMac → Ch
 
 ## More screenshots
 
-Rendered from **v1.18.38 / build 305**, using the English interface and isolated sample readings. These screenshots contain no personal usage, account or process data. [Capture records](docs/screenshots/v1.18.38/README.md).
+Rendered from **v1.18.39 / build 306**, using the English interface and isolated sample readings. These screenshots contain no personal usage, account or process data. [Capture records](docs/screenshots/v1.18.39/README.md).
 
 <details>
 <summary>Readable sensors and recent trends</summary>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.38/en/sensors-dark.png"><img src="docs/screenshots/v1.18.38/en/sensors-light.png" width="1000" alt="Sensors overview with readable labels, recent history, a search field and a link to all sensor readings"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.39/en/sensors-dark.png"><img src="docs/screenshots/v1.18.39/en/sensors-light.png" width="1000" alt="Sensors overview with readable labels, recent history, a search field and a link to all sensor readings"></picture>
 
 </details>
 
 <details>
 <summary>CPU history and chart controls</summary>
 
-<img src="docs/screenshots/v1.18.38/en/cpu-history.png" width="1000" alt="CPU detail with time range, pause, scale, line/area controls and sampled statistics">
+<img src="docs/screenshots/v1.18.39/en/cpu-history.png" width="1000" alt="CPU detail with time range, pause, scale, line/area controls and sampled statistics">
 
 </details>
 

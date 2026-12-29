@@ -31,6 +31,9 @@ struct SensorInventoryPage:View {
     var body:some View {
         VStack(alignment:.leading,spacing:layout.sectionGap) {
             toolbar
+            if let issue=history.storageIssue {
+                Label(L(issue),systemImage:"exclamationmark.triangle").font(AppTypography.caption).foregroundColor(.orange)
+            }
             ScrollView(showsIndicators:false) {
                 VStack(alignment:.leading,spacing:20) {
                     if all.isEmpty && (showAll || common.isEmpty) {empty("暂无可读传感器","设备暂未提供可读取的传感器信息，可稍后刷新。")}

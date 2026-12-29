@@ -3,7 +3,7 @@ import CSMC
 
 public final class SMC {
     private var connection: UInt32=0
-    private lazy var armFans=AppleSiliconFanControl(read:{[unowned self] in self.number($0)},write:{[unowned self] in try self.write($0,number:$1)},wait:{Thread.sleep(forTimeInterval:0.1)})
+    private lazy var armFans=AppleSiliconFanControl(read:{[unowned self] in self.number($0)},guardedWrite:{[unowned self] in try self.write($0,number:$1,beforeWrite:$2)},wait:{Thread.sleep(forTimeInterval:0.1)})
     public init() { connection=ts_smc_open() }
     deinit { ts_smc_close(connection) }
     public var available: Bool { connection != 0 }
@@ -36,8 +36,12 @@ public final class SMC {
         return number.isFinite ? number : nil
     }
     public func write(_ key: String, number: Double) throws {
+        try write(key,number:number,beforeWrite:{})
+    }
+    func write(_ key: String, number: Double, beforeWrite:()throws->Void) throws {
         var value=try raw(key)
         guard ts_encode(number,&value)==0 else { throw ScopeError.message("SMC \(key) 不支持写入这个数值") }
+        try beforeWrite()
         let result=key.withCString { ts_smc_write(connection,$0,&value) }
         guard result==0 else { throw ScopeError.message("SMC \(key) 写入失败（\(result)）；此机型可能不支持控制") }
         var actual:Double?
@@ -70,16 +74,26 @@ public final class SMC {
                 controllable:manual != nil && number("F\(id)Tg") != nil && maxRPM.map { $0>0 && $0<=12000 } == true)
         }
     }
+    public func acquireManual(_ id:Int,allowed:()->Bool,willWrite:()->Void) throws {
+        try setManual(id,true,allowed:allowed,willWrite:willWrite)
+    }
     public func setManual(_ id: Int, _ manual: Bool) throws {
+        try setManual(id,manual,allowed:{true},willWrite:{})
+    }
+    private func setManual(_ id:Int,_ manual:Bool,allowed:()->Bool,willWrite:()->Void) throws {
         guard (0..<10).contains(id) else {throw ScopeError.message("无效风扇编号")}
         #if arch(arm64)
-        try armFans.setManual(id,manual)
+        try armFans.setManual(id,manual,allowed:allowed,willWrite:willWrite)
         #else
-        if number("F\(id)Md") != nil { try write("F\(id)Md",number:manual ? 1:0) }
+        func beforeWrite() throws {
+            guard allowed() else {throw ScopeError.message("散热会话已取消或超时")}
+            willWrite()
+        }
+        if number("F\(id)Md") != nil { try write("F\(id)Md",number:manual ? 1:0,beforeWrite:beforeWrite) }
         else if let flags=number("FS! ") {
             let mask=1<<id
             let changed=manual ? Int(flags)|mask : Int(flags)&(~mask)
-            try write("FS! ",number:Double(changed))
+            try write("FS! ",number:Double(changed),beforeWrite:beforeWrite)
         } else { throw ScopeError.message("风扇 \(id+1) 没有可识别的模式接口") }
         #endif
     }

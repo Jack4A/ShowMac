@@ -13,6 +13,7 @@ public final class FanControlSession {
     private var applied=false
     private var pending:CurveLease.Plan?
     private var failure:String?
+    private var restoreFailure:CoolingLease.RestoreFailure?
     private var session:String?
     private var profile:String?
     private var label:String?
@@ -41,7 +42,7 @@ public final class FanControlSession {
     public func stop() throws {
         condition.lock();defer{condition.unlock()}
         try stopLocked()
-        if let failure,failure.contains("恢复自动风扇失败") {throw ScopeError.message(failure)}
+        if let restoreFailure {throw restoreFailure}
     }
 
     private func stopLocked() throws {
@@ -60,10 +61,14 @@ public final class FanControlSession {
         guard !fans.isEmpty else {throw ScopeError.message("没有可读取的风扇")}
         // The worker already restored its original modes. Avoid a second write
         // (which can replace automatic mode 3 with 0), but retry failed handoffs.
-        if failure?.contains("恢复自动风扇失败")==true || !fans.allSatisfy({$0.manual==false}) {
-            try CoolingLease.restoreAuto(hardware,ids:fans.map(\.id))
+        let ids=restoreFailure?.ids ?? fans.filter{$0.manual != false}.map(\.id)
+        do {
+            try CoolingLease.restoreAuto(hardware,ids:ids)
+        } catch let error as CoolingLease.RestoreFailure {
+            restoreFailure=error;failure=error.localizedDescription
+            throw error
         }
-        failure=nil
+        restoreFailure=nil;failure=nil
     }
 
     public func start(curve:FanCurve,mode:String,name:String,duration:Double,continuous:Bool=false) throws {
@@ -75,7 +80,7 @@ public final class FanControlSession {
             condition.broadcast()
         } else {
             if running {try stopLocked()}
-            if let failure,failure.contains("恢复自动风扇失败") {throw ScopeError.message(failure)}
+            if let restoreFailure {throw restoreFailure}
             cancelled=false;running=true;applied=false;failure=nil
             DispatchQueue.global(qos:.userInitiated).async { [self] in run(plan) }
         }
@@ -109,7 +114,7 @@ public final class FanControlSession {
     }
 
     private func run(_ plan:CurveLease.Plan) {
-        var errorText:String?
+        var workerError:Error?
         do {
             try CurveLease.run(hardware:hardware,plan:plan,sample:sample,now:now,isCancelled:shouldStop,
                                waitUntil:waitForChange) {progress,confirmed in
@@ -118,9 +123,10 @@ public final class FanControlSession {
                 // A regular tick already in flight cannot confirm a queued change.
                 if confirmed {applied=true;condition.broadcast()}
             }
-        } catch {errorText=error.localizedDescription}
+        } catch {workerError=error}
         condition.lock()
-        failure=errorText;running=false;applied=false;pending=nil
+        restoreFailure=workerError as? CoolingLease.RestoreFailure
+        failure=workerError?.localizedDescription;running=false;applied=false;pending=nil
         session=nil;profile=nil;label=nil;progress=nil
         condition.broadcast();condition.unlock()
     }

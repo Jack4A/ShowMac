@@ -3,6 +3,41 @@ import ThermalCore
 
 struct ElectricityPowerTests {
     let start=Date(timeIntervalSince1970:1_800_000_000)
+    func testMeanSurvivesRestartAndCompaction() throws {
+        var history=ElectricityPowerHistory()
+        let interval=DateInterval(start:start,duration:3600)
+        for i in 0..<12 {
+            let date=start.addingTimeInterval(Double(i*5))
+            history.record(i==5 ? 120:12,source:.system,at:date)
+            history.record(5,source:.charging,at:date)
+        }
+        func reload(_ history:ElectricityPowerHistory)throws->ElectricityPowerHistory {
+            let data=try JSONEncoder().encode(history.archive)
+            return try ElectricityPowerHistory(archive:JSONDecoder().decode(ElectricityPowerHistory.Archive.self,from:data))
+        }
+        let restored=try reload(history)
+        for data in [history,restored] {
+            expectEqual(data.series(source:.system,in:interval).sampleMean,21)
+        }
+        history.record(60,source:.system,at:start.addingTimeInterval(60))
+        let clipped=DateInterval(start:start.addingTimeInterval(15),duration:3600)
+        // The live buffer supplies every observation starting at second 15.
+        expectEqual(history.series(source:.system,in:clipped).sampleMean,27.6)
+        let partial=try reload(history).series(source:.system,in:clipped)
+        expectNil(partial.sampleMean)
+        expectEqual(partial.partialSampleMean,60)
+        history.compact(at:start.addingTimeInterval(9*86400))
+        let compacted=try reload(history)
+        expectEqual(compacted.series(source:.system,in:interval).sampleMean,24)
+        expectEqual(compacted.series(source:.charging,in:interval).sampleMean,5)
+        expectNil(compacted.series(source:.system,in:DateInterval(start:start.addingTimeInterval(15),duration:45)).sampleMean)
+        var legacy=try JSONSerialization.jsonObject(with:JSONEncoder().encode(history.archive)) as! [String:Any]
+        legacy["envelopes"]=(legacy["envelopes"] as! [[String:Any]]).map{$0.filter{$0.key != "statistics"}}
+        let old=try ElectricityPowerHistory(archive:JSONDecoder().decode(ElectricityPowerHistory.Archive.self,from:JSONSerialization.data(withJSONObject:legacy)))
+        expectNil(old.series(source:.system,in:interval).sampleMean)
+        expectNil(old.series(source:.system,in:interval).partialSampleMean)
+        expectFalse(old.records(source:.system,in:interval).isEmpty)
+    }
     func testRealSamplesSurviveCompaction()throws {
         var history=ElectricityPowerHistory(),original:[Date:Double]=[:]
         for i in 0..<120 {

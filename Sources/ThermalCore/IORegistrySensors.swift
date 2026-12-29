@@ -79,6 +79,16 @@ public struct IORegistryThermalBackend {
         return nil
     }
 
+    package static func speedLimit(_ value: Double) -> Int? {
+        guard (0...100).contains(value) else { return nil }
+        return Int(exactly: value.rounded())
+    }
+
+    package static func warningLevel(_ value: Double) -> Int? {
+        guard value >= 0 else { return nil }
+        return Int(exactly: value)
+    }
+
     /// Returns a reading when the backend matched an IOService and parsed at
     /// least one valid temperature. Returns `nil` otherwise so callers can
     /// fall through to other backends.
@@ -104,10 +114,10 @@ public struct IORegistryThermalBackend {
             matched = true
         }
         if let key = speedLimitProperty, let n = number(on: service, key) {
-            let i = Int(n.rounded()); if (0...100).contains(i) { reading.speedLimit = i }
+            reading.speedLimit = Self.speedLimit(n)
         }
         if let key = thermalWarningProperty, let n = number(on: service, key) {
-            reading.thermalWarning = Int(n)
+            reading.thermalWarning = Self.warningLevel(n)
         }
         return matched ? reading : nil
     }

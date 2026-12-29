@@ -229,12 +229,13 @@ private struct MetricTrendChart<Directions:View>:View {
     @State private var timeRange=TrendRange.automatic
     @State private var hovered:MetricPoint?
     @State private var frozen:[MetricPoint]?
+    @State private var frozenPower:ElectricityPowerHistory.Series?
     @State private var frozenEnd:Date?
     @State private var automatic=false
     @State private var filled=true
     var end:Date {frozenEnd ?? history.end}
-    var full:[MetricPoint] {
-        if let frozen {return frozen}
+    private var archivedPower:ElectricityPowerHistory.Series? {
+        if let frozenPower {return frozenPower}
         if kind.isPower,timeRange.isHourly {
             let interval = DateInterval(start:end.addingTimeInterval(-Double(timeRange.minutes)*60),end:end)
             // Power metric long ranges reuse the persistent ElectricityPowerHistory
@@ -246,9 +247,12 @@ private struct MetricTrendChart<Directions:View>:View {
             case .dischargingPower:.battery
             default:.system
             }
-            return electricity.powerRecords(in:interval,source:source)
+            return electricity.powerSeries(in:interval,source:source)
         }
-        return history.points(kind,minutes:timeRange.minutes)
+        return nil
+    }
+    var full:[MetricPoint] {
+        frozen ?? archivedPower?.points ?? history.points(kind,minutes:timeRange.minutes)
     }
     var values:[Double] {full.compactMap(\.value)}
     private var axis:(divisor:Double,unit:String) {
@@ -323,7 +327,7 @@ private struct MetricTrendChart<Directions:View>:View {
             StatisticsSplit {
                 if kind.isNetwork,reading.value != nil {directions()}
                 else if kind.isNetwork {RangeStatistics(values:values,format:formatted)}
-                else {LiveMetricSummary(reading:reading,values:values)}
+                else {LiveMetricSummary(reading:reading,values:values,archivedPower:archivedPower)}
             } chart:{
                 trendChart.help(L("悬停或点击查看读数"))
                     .appOverlay(alignment:(hovered?.date ?? end)<start.addingTimeInterval(end.timeIntervalSince(start)/2) ? .topTrailing:.topLeading) {
@@ -390,10 +394,10 @@ private struct MetricTrendChart<Directions:View>:View {
 
     private func togglePause() {
         if frozen != nil {resume();return}
-        frozen=full;frozenEnd=history.end;hovered=nil
+        frozenPower=archivedPower;frozen=full;frozenEnd=history.end;hovered=nil
         if kind.isNetwork {otherFrozen=history.points(otherDirection,minutes:timeRange.minutes)}
     }
-    private func resume(){frozen=nil;otherFrozen=nil;frozenEnd=nil;hovered=nil}
+    private func resume(){frozen=nil;frozenPower=nil;otherFrozen=nil;frozenEnd=nil;hovered=nil}
 }
 
 private struct MetricProcesses:View {

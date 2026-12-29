@@ -54,18 +54,20 @@ struct CareToolbar:View {
                     AppIconButton(title:L("检查选项"),symbol:"slider.horizontal.3"){care.screen = .options}
                 }
             }
-        }.sheet(isPresented:$care.review){review}
+        }.sheet(item:Binding(get:{care.review},set:{if $0==nil {care.dismissReview()}})){pending in
+            review(pending)
+        }
     }
-    private var review:some View {
+    private func review(_ pending:CareReview)->some View {
         VStack(alignment:.leading,spacing:14) {
-            Text(L("检查所选")+" (\(care.chosen.count))").font(AppTypography.section)
+            Text(pending.uninstall ? L("卸载应用") : L("检查所选")+" (\(pending.entries.count))").font(AppTypography.section)
             Text(L("文件会移入废纸篓。已变更或无法确认的文件将跳过。")).font(AppTypography.body)
-            if care.chosen.contains(where:{$0.kind == .app}) {
+            if pending.uninstall {
                 Text(L("将卸载所选应用，保留文稿、偏好设置和支持文件。")).foregroundColor(Palette.warmReading)
             }
             ScrollView {
                 LazyVStack(alignment:.leading,spacing:10) {
-                    ForEach(care.chosen) {item in
+                    ForEach(pending.entries) {item in
                         Divider()
                         HStack {Text(item.title).font(AppTypography.body);Spacer();Text(careBytes(item.bytes ?? 0))}
                         Text(item.url?.path ?? "").foregroundColor(Palette.secondaryText).fixedSize(horizontal:false,vertical:true)
@@ -73,10 +75,10 @@ struct CareToolbar:View {
                 }
             }.frame(maxHeight:250)
             HStack {
-                Text(careBytes(care.chosen.reduce(0){$0+($1.bytes ?? 0)})).font(AppTypography.section)
+                Text(careBytes(pending.entries.reduce(0){$0+($1.bytes ?? 0)})).font(AppTypography.section)
                 Spacer()
-                Button(L("取消")){care.review=false}.keyboardShortcut(.cancelAction)
-                Button(L("移入废纸篓"),action:care.move).buttonStyle(AppNativeButtonStyle(prominent:true))
+                Button(L("取消"),action:care.dismissReview).keyboardShortcut(.cancelAction)
+                Button(L(pending.uninstall ? "卸载应用":"移入废纸篓")){care.move(pending)}.buttonStyle(AppNativeButtonStyle(prominent:true))
             }
         }.font(AppTypography.caption).padding(22).frame(width:520)
     }
@@ -163,9 +165,9 @@ struct CarePage:View {
                         if scanned && actionable {
                             Button {care.screen = .assistant} label:{Label(L("查看建议"),systemImage:"list.bullet")}
                                 .buttonStyle(ScanButtonStyle())
-                            Button(L("重新检查")){care.scan(care.enabled)}.buttonStyle(AppChoiceButtonStyle())
+                            Button(L("重新检查"),action:care.scanEnabled).buttonStyle(AppChoiceButtonStyle())
                         } else {
-                            Button {care.scan(care.enabled)} label:{
+                            Button(action:care.scanEnabled) {
                                 Label(L(scanned ? "重新检查":"开始检查"),systemImage:AppSymbols.resolve("viewfinder"))
                             }.buttonStyle(ScanButtonStyle())
                             if scanned {moduleOptions}

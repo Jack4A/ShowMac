@@ -71,8 +71,88 @@ import ThermalCore
               MetricWarningBands.runs(spaced,kind:.cpuTemperature).count==3 else {
             throw ScopeError.message("Temperature warning colors changed chart continuity")
         }
+        try checkDamagedHistory(in:directory,at:start)
+        try checkChangedHistory(in:directory,at:start)
         try checkBattery(at:start)
         print("PASS: sensor history restart, checkpoint recovery, live and archived charts, power-source transitions and diagnostic isolation.")
+    }
+
+    private static func checkDamagedHistory(in directory:URL,at start:Date)throws {
+        let file=directory.appendingPathComponent("recovery.json")
+        let current=file.appendingPathExtension("current")
+        var archive=HourlySensors()
+        archive.record(sample(start.addingTimeInterval(-7200),40))
+        try JSONEncoder().encode(archive.archive).write(to:file)
+        let broken=Data("{".utf8)
+        try broken.write(to:current)
+        let store=SensorHistoryStore(fileURL:file)
+        store.record(sample(start,70))
+        store.finishLoading()
+        let backups=try FileManager.default.contentsOfDirectory(at:directory,includingPropertiesForKeys:nil)
+            .filter{$0.lastPathComponent.hasPrefix(current.lastPathComponent+".damaged-")}
+        guard store.isPersistent,store.storageIssue != nil,backups.count==1,
+              try Data(contentsOf:backups[0])==broken,store.points(for:"cpu",minutes:1440).compactMap(\.value)==[40,70] else {
+            throw ScopeError.message("A damaged checkpoint hid the main archive or pending samples")
+        }
+        store.shutdown()
+        let reopened=SensorHistoryStore(fileURL:file)
+        reopened.finishLoading()
+        guard reopened.storageIssue==nil,reopened.points(for:"cpu",minutes:1440).compactMap(\.value)==[40,70] else {
+            throw ScopeError.message("Failed to persist new samples after recovering the main archive")
+        }
+        reopened.shutdown()
+        let newer=try JSONEncoder().encode(HourlySensors.Archive(version:2))
+        try newer.write(to:current)
+        let incompatible=SensorHistoryStore(fileURL:file)
+        incompatible.finishLoading()
+        guard !incompatible.isPersistent,incompatible.storageIssue != nil,
+              incompatible.points(for:"cpu",minutes:1440).compactMap(\.value)==[40,70] else {
+            throw ScopeError.message("An incompatible checkpoint should leave the main archive readable")
+        }
+        incompatible.record(sample(start.addingTimeInterval(15),90))
+        incompatible.shutdown()
+        guard try Data(contentsOf:current)==newer else{throw ScopeError.message("Overwrote a newer checkpoint")}
+        try broken.write(to:file)
+        let damaged=SensorHistoryStore(fileURL:file)
+        damaged.record(sample(start,80))
+        damaged.shutdown()
+        guard damaged.storageIssue != nil,try Data(contentsOf:file)==broken else{throw ScopeError.message("Overwrote damaged history")}
+    }
+
+    private static func checkChangedHistory(in directory:URL,at start:Date)throws {
+        let fm=FileManager.default
+        let invalid=Data("""
+        {"version":1,"series":{"cpu":[{"hour":\(HourlySensors.hour(start)),"mean":72,"min":90,"max":70,"count":2}]}}
+        """.utf8)
+        for checkpoint in [true,false] {
+            let file=directory.appendingPathComponent(checkpoint ? "bad-bucket.json":"bad-main.json")
+            let target=checkpoint ? file.appendingPathExtension("current"):file
+            try invalid.write(to:target)
+            let store=SensorHistoryStore(fileURL:file)
+            store.record(sample(start,50));store.shutdown()
+            let originals=try fm.contentsOfDirectory(at:directory,includingPropertiesForKeys:nil).filter {
+                $0.lastPathComponent==target.lastPathComponent || $0.lastPathComponent.hasPrefix(target.lastPathComponent+".damaged-")
+            }
+            guard store.storageIssue != nil,originals.contains(where:{(try? Data(contentsOf:$0))==invalid}) else {
+                throw ScopeError.message("Invalid sensor bucket discarded without preserving its archive")
+            }
+        }
+        let newer=try JSONEncoder().encode(HourlySensors.Archive(version:2))
+        for name in ["late","replaced","main"] {
+            let file=directory.appendingPathComponent(name+".json")
+            let target=name=="main" ? file:file.appendingPathExtension("current")
+            let prior=try JSONEncoder().encode(HourlySensors.Archive())
+            try prior.write(to:file)
+            if name=="replaced" {try prior.write(to:target)}
+            let store=SensorHistoryStore(fileURL:file)
+            store.finishLoading()
+            try newer.write(to:target,options:.atomic)
+            store.record(sample(start,50));store.shutdown()
+            guard store.storageIssue != nil,(try? Data(contentsOf:target))==newer,
+                  name=="main" || (try? Data(contentsOf:file))==prior else {
+                throw ScopeError.message("Sensor save replaced an externally changed archive: "+name)
+            }
+        }
     }
 
     private static func sample(_ date:Date,_ value:Double,ac:Bool=true)->Snapshot {
