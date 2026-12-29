@@ -111,9 +111,14 @@ public enum SensorCatalog {
     }
     public static func common(_ readings:[HardwareSensorReading],platform:SensorNamingPlatform)->[CommonSensorReading] {
         var result:[CommonSensorReading]=[]
+        var temperatures:[SensorComponent:[HardwareSensorReading]]=[:]
+        for reading in readings where reading.kind == .temperature {
+            if let component=meaning(reading,platform:platform)?.component {
+                temperatures[component,default:[]].append(reading)
+            }
+        }
         for component in [SensorComponent.cpu,.gpu,.memory,.storage] {
-            let probes=readings.filter{$0.kind == .temperature && meaning($0,platform:platform)?.component==component}
-            guard !probes.isEmpty else{continue}
+            guard let probes=temperatures[component] else{continue}
             let title:String
             switch component {case .cpu:title="处理器温度";case .gpu:title="图形处理器温度";case .memory:title="内存附近温度";default:title="存储温度"}
             let explanation:String

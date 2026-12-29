@@ -106,6 +106,108 @@ struct TokenUsageTests {
         try FileManager.default.setAttributes([.posixPermissions:0o700],ofItemAtPath:script.path)
         expectTrue(restored.scan(environment:environment).engineFailure==nil)
     }
+    func testCacheBlocksAndSourceChanges()throws {
+        let root=FileManager.default.temporaryDirectory.appendingPathComponent("showmac-token-blocks-"+UUID().uuidString)
+        let logs=root.appendingPathComponent("codex"),nested=logs.appendingPathComponent("2026/12")
+        try FileManager.default.createDirectory(at:nested,withIntermediateDirectories:true)
+        defer {try? FileManager.default.removeItem(at:root)}
+        let log=nested.appendingPathComponent("rollout.jsonl"),cache=root.appendingPathComponent("cache.json")
+        let script=root.appendingPathComponent("engine"),fixture=root.appendingPathComponent("events.json")
+        try "#!/bin/sh\n/bin/cat '\(fixture.path)'\n".write(to:script,atomically:true,encoding:.utf8)
+        try FileManager.default.setAttributes([.posixPermissions:0o700],ofItemAtPath:script.path)
+        var environment=[String:String]()
+        for provider in TokenProvider.allCases {environment[provider.environmentKey]=root.appendingPathComponent(provider.rawValue).path}
+        var rows=(0..<2060).map {i -> [String:Any] in
+            var item=event("codex")
+            item["id"]="entry-\(i)";item["timestampMs"]=1793923200000+i
+            return item
+        }
+        try payload(rows).write(to:fixture)
+        try Data([1]).write(to:log)
+        try FileManager.default.createSymbolicLink(at:logs.appendingPathComponent("loop"),withDestinationURL:root)
+        let engine=AgentUsageEngine(executable:script,cacheURL:cache)
+        let initial=engine.scan(environment:environment)
+        expectEqual(initial.fileCount,1)
+        expectEqual(initial.events.count,2060)
+        let original=try Data(contentsOf:cache)
+        expectTrue(original.count < (try JSONEncoder().encode(initial)).count/2)
+        let attributes=try FileManager.default.attributesOfItem(atPath:cache.path)
+        expectEqual((attributes[.posixPermissions] as? NSNumber)?.intValue,0o600)
+        let restored=AgentUsageEngine(executable:script,cacheURL:cache).scan(environment:environment)
+        expectEqual(restored.unchangedFiles,1);expectEqual(restored.events,initial.events)
+
+        // Change a full block and shorten the last one. All other values must survive.
+        rows[1025]["output"]=91
+        rows.removeLast(5)
+        try payload(rows).write(to:fixture)
+        try Data([1,2]).write(to:log,options:.atomic)
+        let changed=engine.scan(environment:environment)
+        expectEqual(changed.events.count,2055)
+        expectEqual(changed.events.dropFirst(1025).first?.counts.output,91)
+        expectEqual(AgentUsageEngine(executable:script,cacheURL:cache).scan(environment:environment).events,changed.events)
+        try FileManager.default.removeItem(at:log)
+        try payload().write(to:fixture)
+        expectTrue(engine.scan(environment:environment).events.isEmpty)
+
+        var damaged=try JSONSerialization.jsonObject(with:original) as! [String:Any]
+        damaged["blocks"]=[Data([1,2,3]).base64EncodedString(), "", ""]
+        try JSONSerialization.data(withJSONObject:damaged).write(to:cache,options:.atomic)
+        expectTrue(AgentUsageEngine(executable:script,cacheURL:cache).scan(environment:environment).events.isEmpty)
+        // A v1 cache must still provide the last good data after an engine failure.
+        let legacy:[String:Any]=["version":1,"fingerprint":"legacy","snapshot":try JSONSerialization.jsonObject(with:JSONEncoder().encode(initial))]
+        try JSONSerialization.data(withJSONObject:legacy).write(to:cache,options:.atomic)
+        try FileManager.default.removeItem(at:script)
+        let fallback=AgentUsageEngine(executable:script,cacheURL:cache).scan(environment:environment)
+        expectEqual(fallback.engineFailure,.missing);expectEqual(fallback.events,initial.events)
+    }
+    func testStreamedUsage()throws {
+        let root=FileManager.default.temporaryDirectory.appendingPathComponent("showmac-stream-"+UUID().uuidString)
+        try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
+        defer{try? FileManager.default.removeItem(at:root)}
+        let fixture=root.appendingPathComponent("stream"),script=root.appendingPathComponent("engine")
+        let source=root.appendingPathComponent("codex")
+        var environment=[String:String]()
+        for provider in TokenProvider.allCases {environment[provider.environmentKey]=root.appendingPathComponent(provider.rawValue).path}
+        try Data([1]).write(to:source)
+        let header:[String:Any]=["version":1,"commit":AgentUsageEngine.commit,"engine":"tokscale","events":[],
+            "sources":TokenProvider.allCases.map{["provider":$0.rawValue,"records":$0 == .codex ? 1025:0,"state":"ready"] as [String:Any]}]
+        var stream=Data("SM2\n".utf8)
+        stream.append(try JSONSerialization.data(withJSONObject:header));stream.append(10)
+        let batch=(0..<1024).map {i -> [String:Any] in
+            var row=event("codex")
+            row["id"]="event-\(i)";row["timestampMs"]=1793923200000-i
+            return row
+        }
+        let fields=["id","provider","timestampMs","model","input","output","cacheRead","cacheWrite","reasoning","unclassified"]
+        let rows=batch.map{event in fields.map{event[$0]!}}
+        stream.append(try JSONSerialization.data(withJSONObject:rows));stream.append(10)
+        let truncated=stream
+        stream.append(try JSONSerialization.data(withJSONObject:[rows[0]]));stream.append(10)
+        let reference=try AgentUsageEngine.decode(payload(batch))
+        expectEqual(try AgentUsageEngine.decode(stream).events,reference.events)
+        expectThrows(try AgentUsageEngine.decode(truncated))
+        expectThrows(try AgentUsageEngine.decode(stream.dropLast()))
+        expectThrows(try AgentUsageEngine.decode(stream+Data("[{}]\n".utf8)))
+        try stream.write(to:fixture)
+        // Write more than a pipe buffer to both channels, with a split marker.
+        let body="""
+        #!/bin/sh
+        test "$1" = "--stream" || exit 2
+        printf 'SM'
+        echo 'Warning: fixture' >&2
+        /usr/bin/head -c 327680 /dev/zero >&2
+        /usr/bin/tail -c +3 '\(fixture.path)'
+        """
+        try body.write(to:script,atomically:true,encoding:.utf8)
+        try FileManager.default.setAttributes([.posixPermissions:0o700],ofItemAtPath:script.path)
+        let engine=AgentUsageEngine(executable:script)
+        let result=engine.scan(environment:environment)
+        expectNil(result.engineFailure);expectEqual(result.malformed,1);expectEqual(result.events,reference.events)
+        try truncated.write(to:fixture)
+        try Data([1,2]).write(to:source)
+        let failed=engine.scan(environment:environment)
+        expectEqual(failed.engineFailure,.scanFailed);expectEqual(failed.events,reference.events)
+    }
     func testLegacyCountsDecodeAndSourceLocations()throws {
         let data=Data("{\"input\":60,\"output\":5,\"cacheRead\":30,\"cacheWrite\":20,\"reasoning\":0}".utf8)
         let counts=try JSONDecoder().decode(TokenCounts.self,from:data);expectEqual(counts.total,65);expectEqual(counts.unclassified,0)

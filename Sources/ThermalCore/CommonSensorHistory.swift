@@ -27,9 +27,8 @@ public struct CommonSensorHistory {
             if !active.contains(id) {
                 latest[id]=CommonSensorReading(id:row.id,title:row.title,explanation:row.explanation,kind:row.kind,value:nil,sources:row.sources)
             }
-            var history=histories[id] ?? MetricHistory(allowsNegativeValues:row.kind == .power || row.kind == .current)
-            history.append(active.contains(id) ? row.value:nil,at:date)
-            histories[id]=history
+            histories[id,default:MetricHistory(allowsNegativeValues:row.kind == .power || row.kind == .current)]
+                .append(active.contains(id) ? row.value:nil,at:date)
         }
         let expired=order.filter{date.timeIntervalSince(lastSeen[$0] ?? date)>1800}
         for id in expired {latest[id]=nil;histories[id]=nil;lastSeen[id]=nil}

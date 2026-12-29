@@ -63,6 +63,20 @@ int ts_smc_read(uint32_t connection, const char *key, TSValue *value) {
     if (!r) memcpy(value->bytes, out.bytes, 32);
     return r;
 }
+// Only the read-only monitor reuses the discovered format. Always fetch the
+// current bytes. Fan commands and their verification use ts_smc_read above.
+int ts_smc_read_sensor(uint32_t connection, const char *key, uint32_t size, uint32_t type, TSValue *value) {
+    if (!connection || !key || strlen(key)!=4 || !strchr("TPVI",key[0]) ||
+        !value || !size || size>sizeof(value->bytes) || !type) return -1;
+    SMCMessage in={0},out={0};
+    in.key=fourcc(key);in.command=5;in.info.size=size;
+    int r=call(connection,&in,&out);
+    if (r) return r;
+    if ((out.info.size && out.info.size!=size) || (out.info.type && out.info.type!=type)) return -2;
+    value->size=size;value->type=type;
+    memcpy(value->bytes,out.bytes,sizeof(value->bytes));
+    return 0;
+}
 int ts_smc_write(uint32_t connection, const char *key, const TSValue *value) {
 #if APP_STORE
     (void)connection; (void)key; (void)value; return -1;
@@ -250,7 +264,10 @@ int ts_process_snapshot(TSProcessSnapshot *records,int capacity,int *inaccessibl
         long double ns=((long double)usage.ri_user_time+usage.ri_system_time)*timebase.numer/timebase.denom;
         p->cpu_ns=ns>ULLONG_MAX ? ULLONG_MAX:(uint64_t)ns;p->memory_bytes=usage.ri_phys_footprint;
         p->disk_read_bytes=usage.ri_diskio_bytesread;p->disk_write_bytes=usage.ri_diskio_byteswritten;
-        if(proc_name(pid,p->name,sizeof(p->name))<=0)snprintf(p->name,sizeof(p->name),"%s",info.pbi_comm);
+        // PROC_PIDTBSDINFO already returned the full name for most processes.
+        _Static_assert(sizeof(info.pbi_name)<sizeof(p->name),"A process name must leave a trailing NUL");
+        if(info.pbi_name[0]) memcpy(p->name,info.pbi_name,sizeof(info.pbi_name));
+        else if(proc_name(pid,p->name,sizeof(p->name))<=0)snprintf(p->name,sizeof(p->name),"%s",info.pbi_comm);
     }
     free(pids);return count;
 }

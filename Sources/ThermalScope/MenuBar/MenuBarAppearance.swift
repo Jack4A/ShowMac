@@ -104,8 +104,19 @@ enum MenuBarAppearanceRenderer {
                 return tile(component:MenuBarComponent(metric:metric,style:style),model:model)
             }
         }
-        let sensors=Dictionary(grouping:model.menuSensorOptions,by:\.id).mapValues{$0[0]}
-        return (components ?? model.effectiveMenuComponents).map{tile(component:$0,model:model,sensors:sensors)}
+        let items=components ?? model.effectiveMenuComponents
+        let selected=Set(items.compactMap{$0.sensor?.id})
+        var sensors:[String:MenuSensorOption]=[:]
+        if !selected.isEmpty {
+            for option in model.menuCommonSensorOptions where selected.contains(option.id) {sensors[option.id]=option}
+            if sensors.count<selected.count,let rows=model.readings.sensors?.rows {
+                // Keep the complete ordering for probe ordinals. Localize only displayed names.
+                for row in NamedSensor.rows(rows) where selected.contains(row.id) && sensors[row.id]==nil {
+                    sensors[row.id]=MenuSensorOption(reference:.hardware(row.reading),title:row.title,detail:row.reading.key,value:row.reading.value)
+                }
+            }
+        }
+        return items.map{tile(component:$0,model:model,sensors:sensors)}
     }
     @MainActor static func tile(component:MenuBarComponent,model:AppModel,sensors:[String:MenuSensorOption]?=nil)->MenuBarTile {
         if let sensor=component.sensor {
@@ -156,7 +167,7 @@ enum MenuBarAppearanceRenderer {
             return max(width,measured(prefix+tile.metric.reservedValue,large))
         }
         let icons=tiles.map {tile -> NSImage? in
-            let fallback=AppSymbols.menuImage(tile.sensor?.symbol ?? tile.metric.symbol)
+            var fallback:NSImage? {AppSymbols.menuImage(tile.sensor?.symbol ?? tile.metric.symbol)}
             switch tile.icon {
             case .automatic:return [.icon,.iconValue,.history,.bars].contains(tile.style) ? fallback:nil
             case .hidden:return tile.style == .icon ? fallback:nil

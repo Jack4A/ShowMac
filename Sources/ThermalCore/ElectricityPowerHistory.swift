@@ -2,7 +2,7 @@ import Foundation
 
 /// Retained points always contain an observed wattage and its original timestamp.
 /// First/min/max/last samples bound storage while preserving real peaks and gaps.
-public struct ElectricityPowerHistory {
+public struct ElectricityPowerHistory:Sendable {
     public struct Sample:Codable,Equatable,Sendable {public let date:Date;public let watts:Double}
     public struct Series {
         public let points:[MetricPoint]
@@ -33,9 +33,13 @@ public struct ElectricityPowerHistory {
     private var anchors:[ElectricitySource:Anchor]=[:]
     private var latest:[ElectricitySource:Date]=[:]
     private var earliest:[ElectricitySource:Date]=[:]
-    private var recent:[ElectricitySource:[MetricPoint]]=[:]
+    private var recent:[ElectricitySource:ArraySlice<MetricPoint>]=[:]
     private var nextSegment=0
     private var compactedHour:Int64?
+    // A full save is required after every compaction, including clock changes.
+    // Between compactions a key's latest envelope replaces all its earlier versions.
+    package private(set) var checkpointGeneration=0
+    private var changed=Set<Key>()
     public init(){}
     public init(archive:Archive)throws {
         guard archive.version==1,archive.envelopes.count<=250_000 else{throw ScopeError.message("功率历史格式无效")}
@@ -57,12 +61,35 @@ public struct ElectricityPowerHistory {
             nextSegment=max(nextSegment,envelope.segment+1)
         }
     }
-    public var archive:Archive {Archive(version:1,envelopes:envelopes.values.sorted{
+    public var archive:Archive {Self.archive(envelopes.values)}
+    package var checkpoint:Archive {Self.archive(changed.compactMap{envelopes[$0]})}
+    private static func archive(_ values:some Sequence<Envelope>)->Archive {Archive(version:1,envelopes:values.sorted{
         if $0.source != $1.source {return $0.source.rawValue<$1.source.rawValue}
         if $0.segment != $1.segment {return $0.segment<$1.segment}
         if $0.resolution != $1.resolution {return $0.resolution<$1.resolution}
         return $0.index<$1.index
     })}
+    package mutating func restoreCheckpoint(_ archive:Archive)throws {
+        let update=try Self(archive:archive)
+        // If a full save finished before the old checkpoint was removed,
+        // none of its entries should be replayed. Compare with the original
+        // watermarks, since the order of keys in the archive is immaterial.
+        let saved=latest
+        var merged=self
+        for (key,envelope) in update.envelopes {
+            guard let first=envelope.samples.first,let last=envelope.samples.last,
+                  last.date > (saved[key.source] ?? .distantPast) else{continue}
+            guard key.resolution==60,
+                  merged.envelopes[key]?.samples.first==first || first.date > (saved[key.source] ?? .distantPast)
+            else{throw ScopeError.message("功率历史记录无效")}
+            merged.envelopes[key]=envelope
+            merged.latest[key.source]=max(merged.latest[key.source] ?? last.date,last.date)
+            merged.earliest[key.source]=min(merged.earliest[key.source] ?? first.date,first.date)
+        }
+        guard merged.envelopes.count<=250_000 else{throw ScopeError.message("功率历史格式无效")}
+        merged.nextSegment=max(nextSegment,update.nextSegment)
+        self=merged
+    }
     public var sources:[ElectricitySource] {ElectricitySource.allCases.filter{earliest[$0] != nil}}
     public func firstDate(for source:ElectricitySource)->Date? {earliest[source]}
     public mutating func breakContinuity(){anchors.removeAll()}
@@ -75,21 +102,20 @@ public struct ElectricityPowerHistory {
         else {guard nextSegment<1_000_000_000 else{return};segment=nextSegment;nextSegment+=1}
         anchors[source]=Anchor(date:date,segment:segment);latest[source]=date
         earliest[source]=min(earliest[source] ?? date,date)
+        compact(at:date)
         let index=Int64(floor(date.timeIntervalSince1970/60)),key=Key(source:source,segment:segment,resolution:60,index:index)
         var envelope=envelopes[key] ?? Envelope(source:source,segment:segment,resolution:60,index:index,samples:[])
         envelope.statistics?.add(watts)
         envelope.samples=Self.extrema(envelope.samples+[Sample(date:date,watts:watts)]);envelopes[key]=envelope
-        var live=recent[source] ?? []
-        live.append(MetricPoint(date:date,value:watts,segment:segment))
-        live.removeAll{$0.date<date.addingTimeInterval(-1800)}
-        if live.count>1200 {live.removeFirst(live.count-1200)}
-        recent[source]=live
-        compact(at:date)
+        recent[source,default:[]].appendRecent(MetricPoint(date:date,value:watts,segment:segment),limit:1200)
+        changed.insert(key)
     }
     public mutating func compact(at date:Date) {
         guard Self.valid(date) else{return}
         let hour=Int64(floor(date.timeIntervalSince1970/3600))
         guard hour != compactedHour else{return};compactedHour=hour
+        checkpointGeneration &+= 1
+        changed.removeAll(keepingCapacity:true)
         let cutoff=date.addingTimeInterval(-7*86400)
         let old=envelopes.filter{$0.value.resolution==60 && ($0.value.samples.last?.date ?? date)<cutoff}
         for (key,envelope) in old {
@@ -103,7 +129,7 @@ public struct ElectricityPowerHistory {
     }
     /// Live charts only need the bounded sample buffer, never the archived envelopes.
     public func recentRecords(source:ElectricitySource,in interval:DateInterval)->[MetricPoint] {
-        (recent[source] ?? []).filter{interval.contains($0.date)}
+        recent[source]?.points(from:interval.start,through:interval.end) ?? []
     }
     public func records(source:ElectricitySource,in interval:DateInterval)->[MetricPoint] {
         series(source:source,in:interval).points

@@ -106,14 +106,14 @@ struct MenuSensorOption:Identifiable {
 
 extension AppModel {
     var menuCommonSensorOptions:[MenuSensorOption] {
-        guard let snapshot=readings.snapshot else{return []}
-        return SensorCatalog.common(SensorInventory.readings(snapshot),platform:.current).map {
+        guard let sensors=readings.sensors else{return []}
+        return sensors.common.map {
             MenuSensorOption(reference:.common($0),title:commonSensorTitle($0),detail:$0.sources.joined(separator:" · "),value:$0.value)
         }
     }
     var menuHardwareSensorOptions:[MenuSensorOption] {
-        guard let snapshot=readings.snapshot else{return []}
-        return NamedSensor.rows(SensorInventory.readings(snapshot)).map {
+        guard let sensors=readings.sensors else{return []}
+        return NamedSensor.rows(sensors.rows).map {
             MenuSensorOption(reference:.hardware($0.reading),title:$0.title,detail:$0.reading.key,value:$0.reading.value)
         }
     }

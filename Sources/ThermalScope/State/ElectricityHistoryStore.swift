@@ -1,6 +1,24 @@
 import Foundation
 import SwiftUI
 import ThermalCore
+import Darwin
+
+/// Accessed only on the store's serial I/O queue. A failed full write never
+/// enables incremental saves for the new generation.
+private final class PowerArchiveWriter:@unchecked Sendable {
+    private var generation:Int?
+    func save(_ power:ElectricityPowerHistory,to file:URL,final:Bool)throws {
+        let checkpoint=file.appendingPathExtension("current")
+        if !final,generation==power.checkpointGeneration {
+            try ElectricityHistoryStore.write(power.checkpoint,to:checkpoint)
+        } else {
+            try ElectricityHistoryStore.write(power.archive,to:file)
+            generation=power.checkpointGeneration
+            // Crash recovery ignores checkpoints already included in the main file.
+            if unlink(checkpoint.path) != 0 && errno != ENOENT {throw CocoaError(.fileWriteUnknown)}
+        }
+    }
+}
 
 @MainActor final class ElectricityHistoryStore:ObservableObject {
     @Published private(set) var revision=0
@@ -17,6 +35,8 @@ import ThermalCore
     private let destination:URL?
     private let persistent:Bool
     private let io=DispatchQueue(label:"local.showmac.electricity-history",qos:.utility)
+    private let powerWriter=PowerArchiveWriter()
+    private var pendingFinalSave=false
     private var lastPublishedUptime = -Double.infinity
     private var lastSaveUptime = -Double.infinity
     private var dirty=false
@@ -44,12 +64,25 @@ import ThermalCore
                 history=try ElectricityHistory(archive:JSONDecoder().decode(ElectricityHistory.Archive.self,from:data))
             } catch {loadFailed=true;storageIssue="历史记录无法读取，原文件已保留；本次数据暂未保存。"}
         }
-        if let file=destination?.deletingLastPathComponent().appendingPathComponent("electricity-power-history.json"),FileManager.default.fileExists(atPath:file.path) {
+        if let file=destination?.deletingLastPathComponent().appendingPathComponent("electricity-power-history.json") {
+            let checkpoint=file.appendingPathExtension("current")
             do {
-                guard (try file.resourceValues(forKeys:[.fileSizeKey])).fileSize ?? 0 <= 64*1024*1024 else{throw ScopeError.message("功率历史文件过大")}
-                powerHistory=try ElectricityPowerHistory(archive:JSONDecoder().decode(ElectricityPowerHistory.Archive.self,from:Data(contentsOf:file)))
+                if FileManager.default.fileExists(atPath:file.path) {
+                    powerHistory=try ElectricityPowerHistory(archive:Self.readPower(file))
+                }
+                if FileManager.default.fileExists(atPath:checkpoint.path) {
+                    guard FileManager.default.fileExists(atPath:file.path) else{throw CocoaError(.fileReadCorruptFile)}
+                    try powerHistory.restoreCheckpoint(Self.readPower(checkpoint))
+                    pendingFinalSave=true
+                }
             } catch {powerLoadFailed=true;storageIssue="功率明细无法读取，原文件已保留；用电汇总仍可查看。"}
         }
+    }
+    private static func readPower(_ file:URL)throws->ElectricityPowerHistory.Archive {
+        let values=try file.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey,.fileSizeKey])
+        guard values.isRegularFile==true,values.isSymbolicLink != true,let size=values.fileSize,
+              size<=64*1024*1024 else{throw CocoaError(.fileReadCorruptFile)}
+        return try JSONDecoder().decode(ElectricityPowerHistory.Archive.self,from:Data(contentsOf:file,options:.mappedIfSafe))
     }
     func firstDate(for source:ElectricitySource)->Date? {[history.firstDate(for:source),powerHistory.firstDate(for:source)].compactMap{$0}.min()}
     func powerRecords(in range:DateInterval,source:ElectricitySource?=nil)->[MetricPoint] {
@@ -95,13 +128,15 @@ import ThermalCore
     func resume() {history.breakContinuity();powerHistory.breakContinuity();suspended=false}
     func shutdown() {suspended=true;history.breakContinuity();powerHistory.breakContinuity();flush(wait:true);io.sync{}}
     private func flush(wait:Bool=false) {
-        guard dirty,let destination,!(loadFailed && powerLoadFailed) else{return}
-        let archive=loadFailed ? nil:history.archive,powerArchive=powerLoadFailed ? nil:powerHistory.archive
+        guard dirty || (wait && pendingFinalSave),let destination,!(loadFailed && powerLoadFailed) else{return}
+        let archive=loadFailed || !dirty ? nil:history.archive,power=powerLoadFailed ? nil:powerHistory
+        let writer=powerWriter
+        pendingFinalSave=power != nil && !wait
         dirty=false;lastSaveUptime=ProcessInfo.processInfo.systemUptime
         let operation:@Sendable ()->Void={ [weak self] in
             do {
                 if let archive {try Self.write(archive,to:destination)}
-                if let powerArchive {try Self.write(powerArchive,to:destination.deletingLastPathComponent().appendingPathComponent("electricity-power-history.json"))}
+                if let power {try writer.save(power,to:destination.deletingLastPathComponent().appendingPathComponent("electricity-power-history.json"),final:wait)}
                 DispatchQueue.main.async {if self?.storageIssue != nil,self?.loadFailed==false,self?.powerLoadFailed==false {self?.storageIssue=nil}}
             } catch {
                 DispatchQueue.main.async {self?.storageIssue="用电历史保存失败，已保留原文件；请检查可用空间和目录权限。";self?.dirty=true}
@@ -109,7 +144,7 @@ import ThermalCore
         }
         if wait {io.sync(execute:operation)} else {io.async(execute:operation)}
     }
-    nonisolated private static func write<T:Encodable>(_ archive:T,to url:URL)throws {
+    nonisolated fileprivate static func write<T:Encodable>(_ archive:T,to url:URL)throws {
         try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
         let data=try JSONEncoder().encode(archive)
         try data.write(to:url,options:.atomic)

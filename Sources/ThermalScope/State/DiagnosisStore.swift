@@ -119,13 +119,16 @@ struct UsageSelection {
     func showMetric(_ kind:MetricKind) {page = .metrics;metric=kind;section=nil}
 }
 @MainActor final class DiagnosisStore:ObservableObject {
-    @Published private(set) var report=DiagnosticReport()
+    @Published private var revision=0
+    private(set) var report=DiagnosticReport()
+    func resumeVisualUpdates(){revision &+= 1}
     private var engine=DiagnosticEngine()
     private var lastBuild=Date.distantPast
-    func receive(_ sample:Snapshot,telemetry:SystemTelemetry?,processes:ProcessObserver,power:PowerOptimizationModel) {
+    func receive(_ sample:Snapshot,telemetry:SystemTelemetry?,processes:ProcessObserver,power:PowerOptimizationModel,publish:Bool=true) {
         guard sample.date.timeIntervalSince(lastBuild)>=4 || sample.date<lastBuild else{return}
         lastBuild=sample.date
         report=DiagnosticPreview.report(at:sample.date) ?? engine.evaluate(DiagnosticInput(snapshot:sample,sources:processes.diagnosticActivity,processSeconds:processes.observedSeconds,processDate:processes.sampledAt,blockers:power.sleepKnown ? power.blockers.count:nil,batteryPercent:telemetry?.batteryPercent))
+        if publish {resumeVisualUpdates()}
     }
 }
 func diskRateText(_ value:Double?)->String {

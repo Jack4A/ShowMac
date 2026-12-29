@@ -9,6 +9,7 @@ typedef struct { uint64_t user; uint64_t system; uint64_t idle; uint64_t nice; }
 uint32_t ts_smc_open(void);
 void ts_smc_close(uint32_t connection);
 int ts_smc_read(uint32_t connection, const char *key, TSValue *value);
+int ts_smc_read_sensor(uint32_t connection, const char *key, uint32_t size, uint32_t type, TSValue *value);
 int ts_smc_write(uint32_t connection, const char *key, const TSValue *value);
 double ts_decode(const TSValue *value);
 int ts_encode(double number, TSValue *value);

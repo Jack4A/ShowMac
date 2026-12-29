@@ -201,11 +201,11 @@ private final class SensorHistoryFile: @unchecked Sendable {
         file=nil
     }
 
-    func record(_ sample:Snapshot,menuSensors:[MenuSensorReference]=[],publish:Bool=true) {
+    func record(_ sample:Snapshot,menuSensors:[MenuSensorReference]=[],inventory:SensorInventorySnapshot?=nil,publish:Bool=true) {
         let date=sample.date
         guard abs(date.timeIntervalSince1970)<10_000_000_000,history.end.map({date>$0}) ?? true else{return}
-        let rows=SensorInventory.readings(sample)
-        let common=SensorCatalog.common(rows,platform:.current)
+        let inventory=inventory ?? SensorInventorySnapshot(sample)
+        let rows=inventory.rows,common=inventory.common
         history.record(common,at:date)
         pending?.append(sample)
         let hour=HourlySensors.hour(date)
@@ -223,9 +223,8 @@ private final class SensorHistoryFile: @unchecked Sendable {
         if !selected.isEmpty {
             let values=Dictionary(uniqueKeysWithValues:rows.map{($0.id,$0)})
             for sensor in selected {
-                var series=menuHistories[sensor.id] ?? MetricHistory(allowsNegativeValues:sensor.kind == .power || sensor.kind == .current)
-                series.append(values[sensor.id]?.value,at:date)
-                menuHistories[sensor.id]=series
+                menuHistories[sensor.id,default:MetricHistory(allowsNegativeValues:sensor.kind == .power || sensor.kind == .current)]
+                    .append(values[sensor.id]?.value,at:date)
             }
         }
         if publish {resumeVisualUpdates()}

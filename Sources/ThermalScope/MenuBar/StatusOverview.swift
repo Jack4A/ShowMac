@@ -170,7 +170,7 @@ struct StatusOverview:View {
 struct StatusCPUContributor:View {
     @ObservedObject var observer:ProcessObserver
     let onOpen:()->Void
-    static func visibleRows(_ observer:ProcessObserver)->[ObservedProcess] {guard let date=observer.sampledAt,Date().timeIntervalSince(date)<20 else{return []};return Array(observer.allRows.sorted{$0.reading.cpu>$1.reading.cpu}.prefix(3))}
+    static func visibleRows(_ observer:ProcessObserver)->[ObservedProcess] {guard let date=observer.sampledAt,Date().timeIntervalSince(date)<20 else{return []};return Array(observer.allRows.prefix(3))}
     var body:some View {
         let currentRows=Self.visibleRows(observer)
         if !currentRows.isEmpty {

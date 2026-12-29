@@ -131,7 +131,18 @@ struct TimelineEvent: Identifiable {
     }
     var colorScheme:ColorScheme? { theme == "dark" ? .dark:(theme == "light" ? .light:nil) }
     func applyTheme() { NSApp.appearance=theme == "dark" ? NSAppearance(named:.darkAqua):(theme == "light" ? NSAppearance(named:.aqua):nil) }
-    func updateMenu() { if !batchingMenuAppearance,let snapshot { statusChanged?(snapshot) } }
+    func updateMenu() {
+        guard !batchingMenuAppearance else{return}
+        if !visualUpdatesEnabled {updateTokenDemand()}
+        if let snapshot {statusChanged?(snapshot)}
+    }
+    func updateTokenDemand() {
+        if visualUpdatesEnabled {tokens.setDemand(.full);return}
+        let menu=menuStyle=="custom" ? effectiveMenuComponents.map(\.metric):menuItems
+        let widgets=widgetPublisher.tokenMetrics
+        tokens.setDemand(TokenRefreshDemand(visible:false,usage:menu.contains(.tokens) || widgets.usage,
+                                           quota:menu.contains(.tokenQuota) || widgets.quota,budgets:!tokens.budgets.isEmpty))
+    }
     func applyMenuPreset(_ preset:Int) {
         batchingMenuAppearance=true
         defer {batchingMenuAppearance=false;updateMenu()}
@@ -159,8 +170,11 @@ struct TimelineEvent: Identifiable {
     func setVisualUpdatesEnabled(_ enabled:Bool) {
         guard enabled != visualUpdatesEnabled else{return}
         device.setVisible(enabled)
+        processes.setVisualUpdatesEnabled(enabled)
         visualUpdatesEnabled=enabled
+        updateTokenDemand()
         if enabled {
+            diagnostics.resumeVisualUpdates()
             readings.resumeVisualUpdates();metricHistory.resumeVisualUpdates();sensorHistory.resumeVisualUpdates();timeline.resumeVisualUpdates();fanControl.resumeVisualUpdates();electricity.resumeVisualUpdates()
             resumeFanReadback()
         }
@@ -169,7 +183,7 @@ struct TimelineEvent: Identifiable {
         device.record(value)
         readings.update(value,publish:visualUpdatesEnabled)
     }
-    private(set) var history:[Snapshot]=[]
+    private var history:[Export.Row]=[]
     @Published var events:[TimelineEvent]=[]
     @Published var interval:Double=5 { didSet { UserDefaults.standard.set(interval,forKey:"sampleInterval");schedule() } }
     @Published var busy=false
@@ -228,7 +242,7 @@ struct TimelineEvent: Identifiable {
     }
     var statusChanged: ((Snapshot)->Void)?
     private let queue=DispatchQueue(label:"local.thermalscope.sampler",qos:.utility)
-    private let sampler=HardwareSampler()
+    private let sampler=HardwareSampler(reuseSensorMetadata:true)
     private let networkSampler=NetworkSpeedSampler()
     private var timer:DispatchSourceTimer?
     private var lastLimit:Bool?
@@ -332,12 +346,13 @@ struct TimelineEvent: Identifiable {
         let stateChanged=previous==nil || previous?.turbo != sample.turbo || previous?.fans.map(\.manual) != sample.fans.map(\.manual) || previous?.smcAvailable != sample.smcAvailable
         if stateChanged {objectWillChange.send()}
         readings.update(sample,network:network,publish:visualUpdatesEnabled)
-        metricHistory.record(sample,telemetry:telemetry,network:network,menuSensors:retainedSensorReferences,publish:visualUpdatesEnabled)
+        metricHistory.record(sample,telemetry:telemetry,network:network,menuSensors:retainedSensorReferences,inventory:readings.sensors,publish:visualUpdatesEnabled)
         if !isFanControlPreview {electricity.record(sample,telemetry:telemetry,publish:visualUpdatesEnabled)}
+        tokens.trimIdleUsage(at:sample.date)
         widgetPublisher.record(sample,mode:coolingStatus,language:AppLocalization.shared.resolvedLanguage,history:metricHistory,readings:readings,model:self)
         optimization.record(sample,telemetry:telemetry)
         clamshell.refresh()
-        diagnostics.receive(sample,telemetry:telemetry,processes:processes,power:optimization)
+        diagnostics.receive(sample,telemetry:telemetry,processes:processes,power:optimization,publish:visualUpdatesEnabled)
         let observedMode:String?
         if let activeProfile {
             observedMode=activeProfile == .custom ? (activeFanScene?.name ?? controlName):activeProfile.rawValue
@@ -349,7 +364,7 @@ struct TimelineEvent: Identifiable {
         else { observedMode=nil }
         timeline.append(sample,mode:observedMode,publish:visualUpdatesEnabled)
         if Date().timeIntervalSince(lastHelperPoll)>=3 {pollControl()}
-        history.append(sample)
+        history.append(Export.Row(sample))
         let cutoff=Date().addingTimeInterval(-1800)
         history.removeAll { $0.date<cutoff }
         if (sample.limitKnown || sample.limited),let old=lastLimit,old != sample.limited {
@@ -603,7 +618,7 @@ struct TimelineEvent: Identifiable {
         panel.nameFieldStringValue="showmac-"+formatter.string(from:Date())+".csv"
         panel.title=L("导出最近 30 分钟监测数据")
         guard panel.runModal() == .OK,let url=panel.url else { return }
-        do { try Export.csv(history).write(to:url,atomically:true,encoding:.utf8); report(String(format:L("已导出 %d 条采样。"),history.count),error:false) }
+        do { try Export.csv(rows:history).write(to:url,atomically:true,encoding:.utf8); report(String(format:L("已导出 %d 条采样。"),history.count),error:false) }
         catch { report(error.localizedDescription,error:true) }
     }
     func shutdown() { device.setActive(false);care.cancel();space.cancel();clamshell.shutdown();fanSuspending=true;fanRestorePending=false;fanStopWork?.cancel();fanAutomationWork?.cancel();electricity.shutdown();sensorHistory.shutdown();tokens.shutdown();updates.shutdown();widgetPublisher.shutdown();controller.shutdown(); processes.shutdown();optimization.shutdown();timer?.cancel() }

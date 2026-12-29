@@ -23,7 +23,7 @@ struct SensorInventoryPage:View {
     @State private var range=TrendRange.automatic
     @State private var selected:CommonSensorReading?
     private let platform=SensorNamingPlatform.current
-    var all:[HardwareSensorReading] {readings.snapshot.map{SensorInventory.readings($0).filter{$0.value != nil}} ?? []}
+    var all:[HardwareSensorReading] {readings.sensors?.rows.filter{$0.value != nil} ?? []}
     private var named:[NamedSensor] {NamedSensor.rows(all,platform:platform)}
     private var query:String {search.trimmingCharacters(in:.whitespacesAndNewlines)}
     private var filtered:[NamedSensor] {named.filter{(filter==nil || $0.reading.kind==filter) && $0.matches(query)}}

@@ -1,23 +1,37 @@
 import Foundation
 
-public struct TimelineSample {
-    public let snapshot:Snapshot
+/// Resolve each probe once at sampling time. Keep all selectable categories
+/// so changes to the chart never need the original hardware inventory.
+public struct TimelineSample:Identifiable {
+    public let date:Date
+    public var id:Date {date}
     public let mode:String?
-    public init(_ snapshot:Snapshot,mode:String?) {self.snapshot=snapshot;self.mode=mode}
+    fileprivate let load:Double?
+    fileprivate let turbo:TurboState
+    fileprivate let temperatures:[SensorCategory:Double]
+    public init(_ snapshot:Snapshot,mode:String?) {
+        date=snapshot.date;self.mode=mode;load=snapshot.cpuUsage;turbo=snapshot.turbo
+        var peaks:[SensorCategory:Double]=[:]
+        for probe in snapshot.sensors {
+            guard let value=HardwareSensorKind.temperature.valid(probe.celsius) else{continue}
+            let category=probe.category
+            peaks[category]=max(peaks[category] ?? value,value)
+        }
+        temperatures=peaks
+    }
 }
 public enum SensorTimeline {
-    public static func records(_ samples:[TimelineSample],sensor:SensorCategory,start:Date)->[ModeRecord] {
+    public static func records(_ samples:some Collection<TimelineSample>,sensor:SensorCategory,start:Date)->[ModeRecord] {
         var result:[ModeRecord]=[],segment=0
         var previous:Date?,mode:String?,origin=start
-        for item in samples where item.snapshot.date>=start {
-            let s=item.snapshot
-            guard let value=s.temperature(sensor),value.isFinite else {previous=nil;mode=nil;continue}
+        for s in samples where s.date>=start {
+            guard let value=s.temperatures[sensor] else {previous=nil;mode=nil;continue}
             let turboLabel=s.turbo == .disabledDriverLoaded ? "睿频关闭":(s.turbo == .driverNotLoaded ? "允许睿频":"睿频未知")
-            let next=(item.mode ?? "未确认模式")+(s.turbo == .unsupported ? "":" · "+turboLabel)
+            let next=(s.mode ?? "未确认模式")+(s.turbo == .unsupported ? "":" · "+turboLabel)
             if mode != next || previous.map({s.date.timeIntervalSince($0)>15 || s.date <= $0}) != false {
                 segment+=1;origin=s.date
             }
-            var record=ModeRecord(date:s.date,mode:next,temperature:value,load:s.cpuUsage,segment:segment,elapsed:s.date.timeIntervalSince(origin))
+            var record=ModeRecord(date:s.date,mode:next,temperature:value,load:s.load,segment:segment,elapsed:s.date.timeIntervalSince(origin))
             record.turboDisabled=s.turbo == .disabledDriverLoaded ? true:(s.turbo == .driverNotLoaded ? false:nil)
             result.append(record)
             previous=s.date;mode=next

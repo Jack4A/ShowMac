@@ -7,7 +7,7 @@ import ThermalCore
     @Published var range:TrendRange = .automatic {didSet{rebuild()}}
     @Published private(set) var points:[ModeRecord]=[]
     private(set) var fullPoints:[ModeRecord]=[]
-    private var samples:[TimelineSample]=[]
+    private var samples:ArraySlice<TimelineSample>=[]
     private var lastBuild=Date.distantPast
     private(set) var end=Date()
     private(set) var start=Date().addingTimeInterval(-600)
@@ -19,19 +19,17 @@ import ThermalCore
     var allowsHourly:Bool {history != nil && !isPreview}
     init(history:SensorHistoryStore?=nil) {
         self.history=history
-        if let seeded=TemperatureTimelinePreview.samples() {samples=seeded;isPreview=true;rebuild()}
+        if let seeded=TemperatureTimelinePreview.samples() {samples=seeded[...];isPreview=true;rebuild()}
     }
     func append(_ sample:Snapshot,mode:String?,publish:Bool=true) {
         guard sample.date.timeIntervalSince1970.isFinite,
-              samples.last.map({sample.date>$0.snapshot.date}) ?? true else{return}
-        samples.append(TimelineSample(sample,mode:mode))
-        samples.removeAll{$0.snapshot.date<sample.date.addingTimeInterval(-1800)}
-        if samples.count>1000 {samples.removeFirst(samples.count-1000)}
+              samples.last.map({sample.date>$0.date}) ?? true else{return}
+        samples.appendRecent(TimelineSample(sample,mode:mode))
         if publish && sample.date.timeIntervalSince(lastBuild)>=4 {rebuild()}
     }
     func resumeVisualUpdates(){rebuild()}
     private func rebuild() {
-        end=samples.last?.snapshot.date ?? history?.end ?? Date();start=end.addingTimeInterval(-Double(range.minutes*60))
+        end=samples.last?.date ?? history?.end ?? Date();start=end.addingTimeInterval(-Double(range.minutes*60))
         let full:[ModeRecord]
         if range.isHourly,let history,!isPreview {
             let id:String

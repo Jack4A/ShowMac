@@ -43,17 +43,62 @@ fn scan()->Result<Report,String> {
  let rows=runtime.block_on(tokscale_core::parse_local_unified_messages_with_pricing_uncached(options,None))?;
  let mut events=rows.into_iter().enumerate().filter_map(|(n,row)|convert(row,n)).filter(|e|e.input+e.output+e.unclassified>0).collect::<Vec<_>>();
  events.sort_by_key(|event|event.timestamp_ms);
- let sources=ClientId::iter().map(|id|{let records=events.iter().filter(|e|e.provider==id.as_str()).count();Source{provider:id.as_str().into(),state:if records>0{"ready"}else{"empty"},records}}).collect();
+ let mut counts=BTreeMap::new();
+ for event in &events {*counts.entry(event.provider.as_str()).or_insert(0usize)+=1;}
+ let sources=ClientId::iter().map(|id|{let records=counts.get(id.as_str()).copied().unwrap_or_default();Source{provider:id.as_str().into(),state:if records>0{"ready"}else{"empty"},records}}).collect();
  Ok(Report{version:1,engine:"tokscale",commit:PIN,sources,events})
+}
+// Keep the standalone JSON interface. The app opts into a header followed by
+// bounded arrays so its JSON decoder never needs the whole report in memory.
+fn write_report(mut report:Report,stream:bool,mut output:impl Write)->io::Result<()> {
+ let events=if stream {
+  output.write_all(b"SM2\n")?;
+  std::mem::take(&mut report.events)
+ } else {Vec::new()};
+ serde_json::to_writer(&mut output,&report)?;
+ output.write_all(b"\n")?;
+ for batch in events.chunks(1024) {
+  // The SM2 decoder consumes these ten fields in order.
+  let rows=batch.iter().map(|e|(&e.id,&e.provider,e.timestamp_ms,&e.model,e.input,e.output,
+                                 e.cache_read,e.cache_write,e.reasoning,e.unclassified)).collect::<Vec<_>>();
+  serde_json::to_writer(&mut output,&rows)?;
+  output.write_all(b"\n")?;
+ }
+ output.flush()
 }
 fn main(){
  if std::env::args().any(|a|a=="--catalog"){println!("{}",catalog());return;}
  if std::env::args().any(|a|a=="--capabilities"){println!("{}",serde_json::json!({"version":1,"engine":"tokscale","commit":PIN,"providers":ClientId::iter().map(|c|c.as_str()).collect::<Vec<_>>()}));return;}
- let report=scan().unwrap_or_else(|_|std::process::exit(1));let stdout=io::stdout();let mut output=io::BufWriter::new(stdout.lock());serde_json::to_writer(&mut output,&report).expect("write usage metadata");output.write_all(b"\n").ok();
+ let report=scan().unwrap_or_else(|_|std::process::exit(1));
+ let stdout=io::stdout();
+ write_report(report,std::env::args().any(|a|a=="--stream"),io::BufWriter::with_capacity(65536,stdout.lock())).unwrap_or_else(|_|std::process::exit(1));
 }
 #[cfg(test)]
 mod tests {
  use super::*;
+ #[test]fn stream_reassembles_to_the_standalone_report(){
+  fn sample()->Report {
+   let events=(0..1025).map(|i|Event{id:format!("codex:{i}"),provider:"codex".into(),timestamp_ms:i,model:"label\n2".into(),input:4,output:1,cache_read:0,cache_write:0,reasoning:0,unclassified:0}).collect();
+   Report{version:1,engine:"tokscale",commit:PIN,sources:vec![Source{provider:"codex".into(),state:"ready",records:1025}],events}
+  }
+  let mut plain=Vec::new();let mut stream=Vec::new();
+  write_report(sample(),false,&mut plain).unwrap();write_report(sample(),true,&mut stream).unwrap();
+  let mut lines=std::str::from_utf8(&stream).unwrap().lines();
+  assert_eq!(lines.next(),Some("SM2"));
+  let mut header:serde_json::Value=serde_json::from_str(lines.next().unwrap()).unwrap();
+  let events=header["events"].as_array_mut().unwrap();assert!(events.is_empty());
+  let fields=["id","provider","timestampMs","model","input","output","cacheRead","cacheWrite","reasoning","unclassified"];
+  for count in [1024,1] {
+   let batch:Vec<[serde_json::Value;10]>=serde_json::from_str(lines.next().unwrap()).unwrap();
+   assert_eq!(batch.len(),count);
+   for row in batch {
+    let object=fields.into_iter().map(String::from).zip(row).collect();
+    events.push(serde_json::Value::Object(object));
+   }
+  }
+  assert!(lines.next().is_none());
+  assert_eq!(header,serde_json::from_slice::<serde_json::Value>(&plain).unwrap());
+ }
  #[test]fn catalog_matches_every_upstream_source(){let rows=catalog();assert_eq!(rows.as_array().unwrap().len(),60);assert_eq!(ClientId::COUNT,60);assert!(rows.as_array().unwrap().iter().any(|r|r["id"]=="cursor"&&r["cached"]==true));}
  #[test]fn counter_conversion_does_not_repeat_cache_or_reasoning(){
   let row:UnifiedMessage=serde_json::from_value(serde_json::json!({"client":"cursor","model_id":"example","provider_id":"test","session_id":"PRIVATE_SESSION","timestamp":1793923200000_i64,"date":"2026-11-06","tokens":{"input":10,"output":5,"cache_read":30,"cache_write":20,"cache_write_1h":0,"reasoning":2},"cost":1,"agent":null,"dedup_key":null})).unwrap();

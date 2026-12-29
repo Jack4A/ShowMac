@@ -98,8 +98,11 @@ public struct Snapshot: Codable, Identifiable {
     }
     public var cpuTemperature: Double? { temperature(.cpu) }
     public func temperature(_ category:SensorCategory,platform:SensorNamingPlatform = .current)->Double? {
-        sensors.filter { SensorCategory.category(for:$0.key,platform:platform)==category }
-            .compactMap { HardwareSensorKind.temperature.valid($0.celsius) }.max()
+        var peak:Double?
+        for sensor in sensors where SensorCategory.category(for:sensor.key,platform:platform)==category {
+            if let value=HardwareSensorKind.temperature.valid(sensor.celsius) {peak=max(peak ?? value,value)}
+        }
+        return peak
     }
     public var limited: Bool {
         speedLimit.map { $0 < 100 } == true || schedulerLimit.map { $0 < 100 } == true ||
@@ -127,7 +130,23 @@ public enum ScopeError: LocalizedError {
 }
 
 public enum Export {
-    public static func csv(_ samples: [Snapshot]) -> String {
+    /// Only the exported columns need to live for the entire 30-minute window.
+    public struct Row {
+        public let date:Date
+        let cpuUsage:Double?,cpuTemperature:Double?,fan0:Double?,fan1:Double?
+        let speedLimit:Int?,schedulerLimit:Int?,availableCPUs:Int?,totalCPUs:Int
+        let thermalState:Int,thermalWarning:Int?,turbo:TurboState,acPower:Bool?,lowPower:Bool
+        public init(_ sample:Snapshot) {
+            date=sample.date;cpuUsage=sample.cpuUsage;cpuTemperature=sample.cpuTemperature
+            speedLimit=sample.speedLimit;schedulerLimit=sample.schedulerLimit
+            availableCPUs=sample.availableCPUs;totalCPUs=sample.totalCPUs
+            thermalState=sample.thermalState;thermalWarning=sample.thermalWarning
+            turbo=sample.turbo;acPower=sample.acPower;lowPower=sample.lowPower
+            fan0=sample.fans.first{$0.id==0}?.rpm;fan1=sample.fans.first{$0.id==1}?.rpm
+        }
+    }
+    public static func csv(_ samples:[Snapshot])->String {csv(rows:samples.map(Row.init))}
+    public static func csv(rows samples:[Row])->String {
         let iso=ISO8601DateFormatter()
         var lines=["timestamp,cpu_percent,cpu_temperature_c,speed_limit_percent,scheduler_limit_percent,available_cpus,total_cpus,thermal_state,thermal_warning,turbo_driver,ac_power,low_power,fan0_rpm,fan1_rpm"]
         func number(_ x: Double?) -> String { x.map { String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), $0) } ?? "" }
@@ -138,8 +157,8 @@ public enum Export {
             fields += [String(s.totalCPUs),String(s.thermalState),integer(s.thermalWarning),s.turbo.rawValue]
             fields.append(s.acPower.map { $0 ? "1":"0" } ?? "")
             fields.append(s.lowPower ? "1":"0")
-            fields.append(number(s.fans.first { $0.id==0 }?.rpm))
-            fields.append(number(s.fans.first { $0.id==1 }?.rpm))
+            fields.append(number(s.fan0))
+            fields.append(number(s.fan1))
             lines.append(fields.joined(separator:","))
         }
         return lines.joined(separator:"\n")+"\n"

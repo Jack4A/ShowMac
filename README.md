@@ -6,19 +6,17 @@
 
 **Check network speeds, temperature and fans in the Mac menu bar. Pick a day on the token calendar to compare usage by model.**
 
-[Download for Apple Silicon](https://github.com/Jack4A/ShowMac/releases/download/v1.18.39/showmac-1.18.39-macOS-arm64.zip) · [Download for Intel](https://github.com/Jack4A/ShowMac/releases/download/v1.18.39/showmac-1.18.39-macOS-x86_64.zip) · [Website](https://show-mac.cc/en/) · [Release notes](docs/releases/v1.18.39.md)
+[Download for Apple Silicon](https://github.com/Jack4A/ShowMac/releases/download/v1.18.40/showmac-1.18.40-macOS-arm64.zip) · [Download for Intel](https://github.com/Jack4A/ShowMac/releases/download/v1.18.40/showmac-1.18.40-macOS-x86_64.zip) · [Website](https://show-mac.cc/en/) · [Release notes](docs/releases/v1.18.40.md)
 
-**v1.18.39 (306)** · macOS 11+ · [MIT license](LICENSE) · [@Jack4A](https://github.com/Jack4A)
+**v1.18.40 (307)** · macOS 11+ · [MIT license](LICENSE) · [@Jack4A](https://github.com/Jack4A)
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.39/en/overview-dark.png"><img src="docs/screenshots/v1.18.39/en/overview-light.png" width="1000" alt="Live CPU temperature, fan speed, network rates and daily usage with sample data"></picture>
 
-### What’s new in v1.18.39
+### What’s new in v1.18.40
 
-In **Maintenance**, review files separately from app uninstalls. ShowMac skips cache folders that contain working copies, documents or unrecognized files. **Storage** protects hidden folders and document packages, and checks both the data and resource forks before grouping duplicates.
+When ShowMac starts at login, it waits until you open the main window to create it. The menu bar keeps monitoring at your chosen interval. Hidden charts do less work, and power history saves only changed records between hourly updates.
 
-The one-hour sensor chart follows the selected time window. Power charts identify partial averages. If another process replaces the sensor archive, ShowMac preserves the changed file and pauses saving.
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.39/en/care-selection-dark.png"><img src="docs/screenshots/v1.18.39/en/care-selection-light.png" width="1000" alt="Review selected cache and log files before moving them to Trash"></picture>
+Token scans pause when the window and popover are hidden and no menu bar or widget layout needs the data. Large usage reports now arrive in smaller batches to reduce memory and disk use.
 
 ### Features
 
@@ -37,10 +35,10 @@ The one-hour sensor chart follows the selected time window. Power charts identif
 2. Download the ZIP for your Mac, extract it, and move **showmac.app** to **Applications**.
 3. Launch the app and click its menu bar item for quick monitoring. Use Open main window for the full app.
 
-| Mac | v1.18.39 archive | Control support |
+| Mac | v1.18.40 archive | Control support |
 | --- | --- | --- |
-| Intel | `showmac-1.18.39-macOS-x86_64.zip` | Fan controls; Turbo Boost depends on an existing approved extension |
-| Apple Silicon | `showmac-1.18.39-macOS-arm64.zip` | Experimental, capability-gated fan controls; Turbo Boost and power-optimization controls are unavailable; closed-lid mode is supported on eligible MacBooks |
+| Intel | `showmac-1.18.40-macOS-x86_64.zip` | Fan controls; Turbo Boost depends on an existing approved extension |
+| Apple Silicon | `showmac-1.18.40-macOS-arm64.zip` | Experimental, capability-gated fan controls; Turbo Boost and power-optimization controls are unavailable; closed-lid mode is supported on eligible MacBooks |
 
 The prebuilt app needs no Xcode, Swift or Python. Read-only monitoring does not require administrator authorization. Hardware control requests authorization when first needed. For the public release, use the notarized ZIP in GitHub Releases or on the website. CI build artifacts are for testing only. See the [Intel install guide](docs/INSTALL.txt) and [Apple Silicon guide](docs/INSTALL-arm64.txt).
 
@@ -109,6 +107,8 @@ Before applying control, quit other fan controllers to avoid competing commands.
 Enable **Settings → Monitoring & power → Launch at login** to run ShowMac in the menu bar after signing in, without opening its main window. If macOS requests approval, use the System Settings button beside the switch. Combine this with an explicitly enabled closed-lid automatic rule to recheck external power after login.
 
 ### Maintenance and This Mac
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.39/en/care-selection-dark.png"><img src="docs/screenshots/v1.18.39/en/care-selection-light.png" width="1000" alt="Review selected cache and log files before moving them to Trash"></picture>
 
 **Maintenance** checks caches, system protections, startup items, applications, and files in Desktop and Downloads. Review individual files or combine results in Assistant. Confirm each app separately using **Uninstall…**. Moving files to Trash and changing launch settings also require explicit confirmation. Document versions, preference files, Mail downloads and Trash are read-only. App signature checks and system protection settings do not provide malware detection. Scanning selected locations requires a separately configured [ClamAV installation](https://docs.clamav.net/manual/Installing.html).
 
@@ -179,7 +179,7 @@ Switch between agents and models in **Breakdown**. Click a column heading to sor
 
 The **Cache hit rate** is recorded cache-read tokens ÷ input tokens. Input already includes cache reads and writes; output is excluded. Counts are summed before dividing, so larger requests carry the proper weight. When the whole period has no input, the rate is hidden. Individual rows without input show **—**. Hover for the exact numerator/denominator. Unreported cache details cannot describe a tool’s actual caching performance.
 
-The native engine reads local logs/databases/exports in offline mode, checks changes every minute and reuses cached metadata. Cursor requires a previously synced local Tokscale cache; ShowMac does not log in or sync accounts. Missing logs, web chats and other devices are outside coverage. Source settings allow pausing scans and adding folders where supported. No transcript text or credentials are cached or uploaded. [All sources and implementation](docs/TOKEN_USAGE.md).
+The native engine reads local logs, databases and exports offline. While usage is on display, ShowMac checks for changes every minute and reuses cached metadata. With only allowance metrics selected and no local budget, the hidden app skips full usage scans. Cursor requires a previously synced local Tokscale cache; ShowMac does not log in or sync accounts. Missing logs, web chats and other devices are outside coverage. Source settings allow pausing scans and adding folders where supported. No transcript text or credentials are cached or uploaded. [All sources and implementation](docs/TOKEN_USAGE.md).
 
 Use the **pin** beside Token usage or an allowance card to show it in the menu bar. Open **Menu & Widgets**, then click that component to choose the tool, Day/Week/Month/Year period, allowance window, style, icon and color. Components default to monochrome. The dashboard and popover summarize today’s usage across all tools. Click the total for usage details or the remaining quota for each tool’s allowance windows. If no current reading is available, the quota shortcut opens allowance settings.
 

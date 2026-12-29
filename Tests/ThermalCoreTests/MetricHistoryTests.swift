@@ -26,6 +26,24 @@ struct MetricHistoryTests {
         expectTrue(window.allSatisfy{$0.date>=end.addingTimeInterval(-120) && $0.date<=end})
         expectEqual(window.last?.date,end);expectEqual(window.count,61)
     }
+    func testRollingWindowBoundaries() {
+        var history=MetricHistory()
+        let base=Date(timeIntervalSince1970:1000)
+        func date(_ i:Int)->Date {base.addingTimeInterval(Double(i))}
+        for i in 0...4500 {history.append(i==4200 ? nil:Double(i),at:date(i))}
+        let frozen=history.points
+        expectEqual(frozen.count,1000);expectEqual(frozen.first?.value,3501)
+        let middle=history.window(ending:date(4201),seconds:2)
+        expectEqual(middle.map(\.value),[4199,nil,4201])
+        expectNotEqual(middle.first?.segment,middle.last?.segment)
+        expectTrue(history.window(ending:date(3500),seconds:120).isEmpty)
+        expectTrue(history.window(ending:date(4700),seconds:120).isEmpty)
+        expectEqual(history.window(ending:date(4501),seconds:1).map(\.value),[4500])
+        history.append(6300,at:date(6300))
+        expectEqual(history.points.map(\.value),[4500,6300])
+        history.append(8200,at:date(8200))
+        expectEqual(history.points.map(\.value),[8200]);expectEqual(frozen.count,1000)
+    }
     func testPlotPreservesPeaksAndSegments() {
         var h=MetricHistory();let base=Date(timeIntervalSince1970:1000)
         for n in 0..<900 {h.append(n==450 ? nil:(n==222 ? 99:(n==668 ? 1:50)),at:base.addingTimeInterval(Double(n*2)))}

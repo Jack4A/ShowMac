@@ -80,23 +80,8 @@ import WidgetUI
             self.statusItem.button?.imagePosition = .imageLeading
             self.statusItem.button?.toolTip=L("ShowMac")+" · "+L(sample.limitTitle)
         }
-        window=NSWindow(contentRect:NSRect(x:0,y:0,width:1060,height:860),styleMask:[.titled,.closable,.miniaturizable,.resizable,.fullSizeContentView],backing:.buffered,defer:false)
-        window.delegate=self
-        window.title=L("ShowMac")
-        window.titleVisibility = .hidden
-        window.subtitle=""
-        window.appearance=nil
-        window.backgroundColor = .clear
-        window.isOpaque=false
-        window.acceptsMouseMovedEvents=true
-        window.titlebarAppearsTransparent=true
-        window.toolbarStyle = .unified
-        window.minSize=ConsoleShell.minimumWindowSize
-        window.autorecalculatesKeyViewLoop=true
-        window.isReleasedWhenClosed=false
-        window.contentViewController=NSHostingController(rootView:ConsoleShell(model:model))
-        window.center()
         if CommandLine.arguments.contains("--ui-check") {
+            prepareWindow()
             // UI smoke renders never invoke hardware controls.
             let environment=ProcessInfo.processInfo.environment
             if let page=environment["THERMALSCOPE_PREVIEW_PAGE"] {
@@ -260,7 +245,28 @@ import WidgetUI
     @objc func enableTurbo() { model.changeTurbo(disable:false) }
     @objc func showPreferences() { model.tab=1;showWindow() }
     @objc func showIssue() { model.tab=0;model.navigation.page = .thermal;showWindow() }
+    // A login launch can spend its whole lifetime in the menu bar.
+    func prepareWindow() {
+        guard window==nil else{return}
+        window=NSWindow(contentRect:NSRect(x:0,y:0,width:1060,height:860),styleMask:[.titled,.closable,.miniaturizable,.resizable,.fullSizeContentView],backing:.buffered,defer:false)
+        window.delegate=self
+        window.title=L("ShowMac")
+        window.titleVisibility = .hidden
+        window.subtitle=""
+        window.appearance=nil
+        window.backgroundColor = .clear
+        window.isOpaque=false
+        window.acceptsMouseMovedEvents=true
+        window.titlebarAppearsTransparent=true
+        window.toolbarStyle = .unified
+        window.minSize=ConsoleShell.minimumWindowSize
+        window.autorecalculatesKeyViewLoop=true
+        window.isReleasedWhenClosed=false
+        window.contentViewController=NSHostingController(rootView:ConsoleShell(model:model))
+        window.center()
+    }
     @objc func showWindow() {
+        prepareWindow()
         NSApp.setActivationPolicy(.regular)
         window.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true);updateVisualVisibility()
     }
@@ -328,6 +334,7 @@ import WidgetUI
         if args.contains("--token-usage-diagnostic") {TokenUsageDiagnostic.run();return}
         if args.contains("--electricity-check") {ElectricityHistoryCheck.run();return}
         if args.contains("--stress-check") {StressBenchmark.run();return}
+        if args.contains("--menu-idle-check") {HiddenViewUpdateCheck.measureMenuIdle();return}
         if args.count==2 && args[1]=="--hidden-view-update-check" {HiddenViewUpdateCheck.run();return}
         if args.count==2 && args[1]=="--render-performance-check" {RenderPerformanceBenchmark.run();return}
         if args.count==2 && args[1]=="--cpu-warning-check" {

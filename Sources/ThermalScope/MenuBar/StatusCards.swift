@@ -37,9 +37,9 @@ enum StatusCardSource:Codable,Hashable,Identifiable {
         case .metric(let kind):value=readings.value(kind)
         case .sensor(let ref):
             if ref.isCommon {
-                value=readings.snapshot.flatMap {sample in SensorCatalog.common(SensorInventory.readings(sample),platform:.current).first{$0.id==ref.key}?.value}
+                value=readings.sensors?.common.first{$0.id==ref.key}?.value
             } else {
-                value=readings.snapshot.flatMap {SensorInventory.readings($0).first{$0.key==ref.key && $0.kind==ref.kind}?.value}
+                value=readings.sensors?.rows.first{$0.key==ref.key && $0.kind==ref.kind}?.value
             }
         }
         return value.flatMap{$0.isFinite ? $0:nil}

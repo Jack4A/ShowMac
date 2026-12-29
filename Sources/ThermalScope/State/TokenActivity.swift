@@ -19,7 +19,7 @@ struct TokenActivity {
 
     private var totals:[Date:Int64]=[:]
     private var byProvider:[TokenProvider:[Date:Int64]]=[:]
-    private let calendar:Calendar
+    let calendar:Calendar
 
     init(events:[TokenUsageEvent]=[],calendar:Calendar = .current) {
         self.calendar=calendar

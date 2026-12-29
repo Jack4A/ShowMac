@@ -36,12 +36,18 @@ public final class NativeProcessSampler {
     public private(set) var inaccessible=0
     public init(){}
     public func sample(now:Double=ProcessInfo.processInfo.systemUptime,includeNew:Bool=false)->[ProcessReading] {
-        var raw=[TSProcessSnapshot](repeating:TSProcessSnapshot(),count:4096),skipped:Int32=0
-        let count=ts_process_snapshot(&raw,Int32(raw.count),&skipped)
+        var count:Int32=0,skipped:Int32=0
+        // The C sampler initializes exactly the readable prefix.
+        let raw=Array<TSProcessSnapshot>(unsafeUninitializedCapacity:4096) {buffer,initialized in
+            count=ts_process_snapshot(buffer.baseAddress,Int32(buffer.count),&skipped)
+            initialized=max(0,Int(count))
+        }
         inaccessible=Int(skipped)
         guard count>=0 else{return []}
-        var next:[Int32:(UInt64,UInt64,UInt64,UInt64)]=[:],readings:[ProcessReading]=[]
-        for item in raw.prefix(Int(count)) {
+        var next=Dictionary<Int32,(UInt64,UInt64,UInt64,UInt64)>(minimumCapacity:raw.count)
+        var readings=[ProcessReading]()
+        readings.reserveCapacity(raw.count)
+        for item in raw {
             next[item.pid]=(item.started,item.cpu_ns,item.disk_read_bytes,item.disk_write_bytes)
             let old=previous[item.pid] ?? (0,0,0,0)
             let time=previousTime ?? now
@@ -51,7 +57,8 @@ public final class NativeProcessSampler {
             readings.append(ProcessReading(pid:item.pid,parentPID:item.parent_pid,uid:item.uid,started:item.started,name:name,cpu:cpu ?? 0,memory:item.memory_bytes,diskReadRate:ProcessCPU.rate(previous:old.2,current:item.disk_read_bytes,elapsed:now-time,sameIdentity:true),diskWriteRate:ProcessCPU.rate(previous:old.3,current:item.disk_write_bytes,elapsed:now-time,sameIdentity:true)))
         }
         previous=next;previousTime=now
-        return readings.sorted{$0.cpu>$1.cpu}
+        readings.sort{$0.cpu>$1.cpu}
+        return readings
     }
 }
 

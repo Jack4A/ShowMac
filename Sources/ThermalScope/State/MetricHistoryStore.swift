@@ -72,9 +72,9 @@ enum MetricKind:String,Identifiable,CaseIterable,Codable {
     }
 
     func record(_ sample:Snapshot,telemetry:SystemTelemetry?,network:NetworkSpeed?=nil,
-                menuSensors:[MenuSensorReference]=[],publish:Bool=true) {
+                menuSensors:[MenuSensorReference]=[],inventory:SensorInventorySnapshot?=nil,publish:Bool=true) {
         guard sample.date.timeIntervalSince1970.isFinite else{return}
-        sensorHistory.record(sample,menuSensors:menuSensors,publish:publish)
+        sensorHistory.record(sample,menuSensors:menuSensors,inventory:inventory,publish:publish)
         let telemetryDate=telemetry?.date.timeIntervalSince1970.isFinite == true ? telemetry!.date:sample.date
         end=max(latestRecordDate ?? sample.date,max(sample.date,telemetryDate))
         latestRecordDate=end
@@ -106,7 +106,7 @@ enum MetricKind:String,Identifiable,CaseIterable,Codable {
     }
     func resumeVisualUpdates(){revision &+= 1}
     private func append(_ kind:MetricKind,value:Double?,date:Date) {
-        var history=histories[kind] ?? MetricHistory(maximumGap:kind.usesSystemTelemetry ? 35:15);history.append(value,at:date);histories[kind]=history
+        histories[kind,default:MetricHistory(maximumGap:kind.usesSystemTelemetry ? 35:15)].append(value,at:date)
     }
     func points(_ kind:MetricKind,minutes:Int)->[MetricPoint] {
         if minutes>30,let id=kind.hourlyID {return sensorHistory.hourlyPoints(for:id,minutes:minutes)}

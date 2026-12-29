@@ -21,12 +21,20 @@ B08 电池/插电与睡眠恢复：相同场景复测，供电切换不混合比
 外部进程采样（无需管理员权限）
 xcrun clang -O2 tools/perf-sample.c -o /absolute/work/perf-sample
 python3 scripts/perf_capture.py --pid PID --seconds 120 --warmup 10 --scenario B01 --sampler /absolute/work/perf-sample --app /absolute/path/Test.app --out /absolute/results/B01
-每秒记录 CPU 时间、物理 footprint/RSS、包 idle/中断唤醒、磁盘字节、进程启动身份和可用能耗计数；PID 重用/倒退失败。原始 samples.csv 与 summary.json 一并保留。
+每秒记录 CPU 时间、物理 footprint/RSS、包 idle/中断唤醒、磁盘字节、进程启动身份和可用能耗计数。PID 重用/倒退失败。原始 samples.csv 与 summary.json 一并保留。
+CPU 时间按 mach_timebase_info 将 proc_pid_rusage 的 Mach 时钟计数转换为纳秒。旧版采集程序在时基非 1:1 的机器上直接将计数当成纳秒，旧报告的 CPU 百分比不可直接对比。请用同一版采集程序重测两份二进制文件。
 python3 -m unittest discover -s Tests/Performance -v 校验单位、能耗缺失、PID 复用、所有单调计数器倒退、分位数及预算判定（8 项）。
 python3 scripts/perf_assess.py /absolute/results/B01/summary.json --out /absolute/results/B01/assessment.json
 按场景生成观察预算结果，超标为 needs_investigation；短样本和缺失功耗/帧数据均不能输出正式回归通过。正式门禁需要跨场景汇总人工复核。
 ThermalScope.app/Contents/MacOS/ThermalScope --hidden-view-update-check
 独立测试夹具连续收集 120 条隐藏窗口数据，核对无视图通知、历史不丢失、恢复可见时读数与温度时间线一次追上最新；不启动监控实例或写硬件。
+
+菜单栏静默启动对照
+ThermalScope.app/Contents/MacOS/ThermalScope --ui-check --menu-idle-check 145 -sampleInterval 5
+使用同一命令附加 --eager-window 对照预先创建主窗口的开销。持续时间允许 10 到 3600 秒。命令不注册应用代理，不退出其他实例，不弹出窗口。它以正常间隔只读采集硬件与进程信息、生成菜单图像，使用模拟风扇状态，关闭用户用量日志、持久化历史和桌面小组件写入。可对这两个进程分别使用 perf_capture.py 预热 10 秒后测量 120 秒。该对照只回答静默启动时创建主窗口的影响，不能代替已打开并关闭窗口后的 B01 整包测试。
+
+功率历史回归
+每分钟保存用电汇总和功率明细进度。首次写入、按小时压缩和退出时更新 electricity-power-history.json，期间把本次压缩后变动的分钟记录写到同目录的 electricity-power-history.json.current。重启时合并更新的记录，跳过主文件已包含的旧恢复点。--electricity-check --ui-check 在临时目录中验证恢复、正常退出合并和损坏文件保留。
 
 主线程观察（仅测试副本启用）
 在测试副本 Info.plist 加 ThermalScopePerformanceDirectory=/absolute/results/loop 并重签名。通过原生“窗口→开始性能观察/结束性能观察”采集。正式包没有此字段，不安装观察器、不显示测试入口。

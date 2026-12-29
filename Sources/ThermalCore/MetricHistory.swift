@@ -1,30 +1,58 @@
 import Foundation
 
-public struct MetricPoint:Identifiable,Equatable {
+public struct MetricPoint:Identifiable,Equatable,Sendable {
     public let date:Date
     public let value:Double?
     public let segment:Int
     public var id:Date {date}
     public init(date:Date,value:Double?,segment:Int){self.date=date;self.value=value;self.segment=segment}
 }
+
+// Samples arrive in timestamp order. Advance the slice instead of shifting all
+// live elements on every tick. Periodically release the discarded prefix too.
+extension ArraySlice where Element:Identifiable,Element.ID==Date {
+    package mutating func appendRecent(_ sample:Element,limit:Int=1000) {
+        let cutoff=sample.id.addingTimeInterval(-1800)
+        while let first,first.id<cutoff {removeFirst()}
+        if count>=limit {removeFirst(count-limit+1)}
+        if startIndex>=limit {self=Array(self)[...]}
+        append(sample)
+    }
+}
+
+extension ArraySlice where Element==MetricPoint {
+    func points(from start:Date,through end:Date)->[MetricPoint] {
+        guard start<=end else{return []}
+        func boundary(_ date:Date,inclusive:Bool)->Int {
+            var low=startIndex,high=endIndex
+            while low<high {
+                let mid=(low+high)/2
+                if self[mid].date<date || (inclusive && self[mid].date==date) {low=mid+1}
+                else {high=mid}
+            }
+            return low
+        }
+        return Array(self[boundary(start,inclusive:false)..<boundary(end,inclusive:true)])
+    }
+}
+
 /// Bounded, timestamped samples. Missing values break a line, never become zero.
 public struct MetricHistory {
-    public private(set) var points:[MetricPoint]=[]
+    private var samples:ArraySlice<MetricPoint>=[]
+    public var points:[MetricPoint] {Array(samples)}
     private var segment=0
     private let maximumGap:Double
     private let allowsNegativeValues:Bool
     public init(maximumGap:Double=15,allowsNegativeValues:Bool=false){self.maximumGap=maximumGap;self.allowsNegativeValues=allowsNegativeValues}
     public mutating func append(_ value:Double?,at date:Date) {
         guard date.timeIntervalSince1970.isFinite else{return}
-        if let previous=points.last, date<=previous.date {return}
+        if let previous=samples.last, date<=previous.date {return}
         let valid=value.flatMap{$0.isFinite && (allowsNegativeValues || $0>=0) ? $0:nil}
-        if let previous=points.last,previous.value==nil || valid==nil || date.timeIntervalSince(previous.date)>maximumGap {segment+=1}
-        points.append(MetricPoint(date:date,value:valid,segment:segment))
-        points.removeAll{$0.date<date.addingTimeInterval(-1800)}
-        if points.count>1000 {points.removeFirst(points.count-1000)}
+        if let previous=samples.last,previous.value==nil || valid==nil || date.timeIntervalSince(previous.date)>maximumGap {segment+=1}
+        samples.appendRecent(MetricPoint(date:date,value:valid,segment:segment))
     }
     public func window(ending date:Date,seconds:Double)->[MetricPoint] {
-        points.filter{$0.date>=date.addingTimeInterval(-max(1,min(1800,seconds))) && $0.date<=date}
+        samples.points(from:date.addingTimeInterval(-max(1,min(1800,seconds))),through:date)
     }
 }
 

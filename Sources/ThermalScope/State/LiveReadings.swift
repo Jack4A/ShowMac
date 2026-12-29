@@ -30,13 +30,31 @@ struct BatteryPowerFlow {
     }
 }
 
+/// The inventory is shared by history, the menu bar and any open sensor views.
+/// Fan readbacks can change the values without advancing the sample date.
+struct SensorInventorySnapshot {
+    let rows:[HardwareSensorReading]
+    let common:[CommonSensorReading]
+    init(_ sample:Snapshot) {
+        rows=SensorInventory.readings(sample)
+        common=SensorCatalog.common(rows,platform:.current)
+    }
+}
+
 @MainActor final class LiveReadings:ObservableObject {
+    private var inventory:SensorInventorySnapshot?
+    var sensors:SensorInventorySnapshot? {
+        if let inventory {return inventory}
+        inventory=snapshot.map(SensorInventorySnapshot.init)
+        return inventory
+    }
     private var flow=BatteryPowerFlow()
     private(set) var snapshot:Snapshot?
     private(set) var telemetry:SystemTelemetry?
     private(set) var network:NetworkSpeed?
     func update(_ value:Snapshot,network:NetworkSpeed?=nil,publish:Bool) {
         if publish {objectWillChange.send()};snapshot=value;self.network=network
+        inventory=nil
         flow.update(value,telemetry:telemetry)
     }
     func update(_ value:SystemTelemetry,publish:Bool) {

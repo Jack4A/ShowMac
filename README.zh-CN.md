@@ -6,19 +6,17 @@
 
 **在菜单栏看网速、温度和风扇转速。打开 Token 日历，按天查看各个模型的用量。**
 
-[下载 Apple Silicon 版](https://github.com/Jack4A/ShowMac/releases/download/v1.18.39/showmac-1.18.39-macOS-arm64.zip) · [下载 Intel 版](https://github.com/Jack4A/ShowMac/releases/download/v1.18.39/showmac-1.18.39-macOS-x86_64.zip) · [官网](https://show-mac.cc/zh/) · [更新记录](docs/releases/v1.18.39.md)
+[下载 Apple Silicon 版](https://github.com/Jack4A/ShowMac/releases/download/v1.18.40/showmac-1.18.40-macOS-arm64.zip) · [下载 Intel 版](https://github.com/Jack4A/ShowMac/releases/download/v1.18.40/showmac-1.18.40-macOS-x86_64.zip) · [官网](https://show-mac.cc/zh/) · [更新记录](docs/releases/v1.18.40.md)
 
-**v1.18.39（306）** · macOS 11+ · [MIT 开源](LICENSE) · [@Jack4A](https://github.com/Jack4A)
+**v1.18.40（307）** · macOS 11+ · [MIT 开源](LICENSE) · [@Jack4A](https://github.com/Jack4A)
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.39/zh/overview-dark.png"><img src="docs/screenshots/v1.18.39/zh/overview-light.png" width="1000" alt="实时监测中的 CPU 温度、风扇转速、网速和每日用量，使用示例数据"></picture>
 
-### v1.18.39 有什么变化？
+### v1.18.40 有什么变化？
 
-**系统维护**将应用卸载与文件清理分开确认。缓存目录中含有源码工作副本、文稿或无法识别的文件时，会跳过整个目录。**空间透视**保护隐藏目录和文稿包，判断重复文件时一并比对主数据和资源分支。
+登录时自动启动 ShowMac，首次打开主窗口时才创建窗口。菜单栏仍按你设定的间隔监测。隐藏的图表减少刷新，功率明细在两次整点存档之间只保存变动的记录。
 
-传感器的一小时曲线按实际时间范围统计。功率图表会标出只涵盖部分时段的均值。如果其他程序替换了传感器存档，ShowMac 会保留变更后的文件并暂停保存。
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.39/zh/care-selection-dark.png"><img src="docs/screenshots/v1.18.39/zh/care-selection-light.png" width="1000" alt="将缓存与日志移入废纸篓前复核所选项目"></picture>
+主窗口和弹窗都隐藏时，如果菜单栏和小组件没有选用 Token 或额度指标，ShowMac 会暂停定时扫描。大批量用量记录改为分批读取，降低内存占用和磁盘写入量。
 
 ### 主要功能
 
@@ -39,10 +37,10 @@
 2. 下载适合本机芯片的 ZIP，解压后将 **showmac.app** 拖到“应用程序”。
 3. 打开应用，点击顶部菜单栏项目查看快捷监测；“打开主窗口”进入完整软件。
 
-| Mac 类型 | v1.18.39 安装包 | 控制能力 |
+| Mac 类型 | v1.18.40 安装包 | 控制能力 |
 | --- | --- | --- |
-| Intel | `showmac-1.18.39-macOS-x86_64.zip` | 风扇控制；睿频控制依赖本机已有且获系统批准的扩展 |
-| Apple Silicon | `showmac-1.18.39-macOS-arm64.zip` | 按本机能力开放实验性风扇控制；睿频与电源优化控制不可用；符合条件的 MacBook 支持合盖运行 |
+| Intel | `showmac-1.18.40-macOS-x86_64.zip` | 风扇控制；睿频控制依赖本机已有且获系统批准的扩展 |
+| Apple Silicon | `showmac-1.18.40-macOS-arm64.zip` | 按本机能力开放实验性风扇控制；睿频与电源优化控制不可用；符合条件的 MacBook 支持合盖运行 |
 
 预编译应用不需要 Xcode、Swift、Rust、Node 或 Python。只读监测无需管理员授权，首次需要硬件控制时才会请求授权。请从官网或 GitHub Releases 下载通过公证的公开版本。CI 构建附件仅用于测试。详见 [Intel 安装指南](docs/INSTALL.txt) 与 [Apple Silicon 安装指南](docs/INSTALL-arm64.txt)。
 
@@ -112,6 +110,8 @@ ShowMac 按 2 秒或 5 秒的采样间隔读取本机 Wi-Fi 和以太网接口�
 
 ### 系统维护与本机概览
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v1.18.39/zh/care-selection-dark.png"><img src="docs/screenshots/v1.18.39/zh/care-selection-light.png" width="1000" alt="将缓存与日志移入废纸篓前复核所选项目"></picture>
+
 **系统维护** 支持一次检查缓存、系统防护、启动项、应用和下载文件。可在维护助手集中复核文件。卸载应用需在应用管理中点「卸载…」，每次单独确认一个应用。**本机概览** 集中展示逐核心负载、GPU、磁盘读写、网络工具、电池与外设，提供本地监控大屏。详见[功能与权限说明](docs/MAINTENANCE.zh-CN.md)。
 
 ### 空间透视与资源管理
@@ -179,7 +179,7 @@ ShowMac 会先建立仅用于恢复休眠的开机保护，再启用系统 `disa
 
 **缓存命中率** = 日志中缓存读取 Token ÷ 输入 Token。输入已包含缓存读取与写入，不加输出；先汇总再相除，不平均每条记录的百分比。整个时段没有输入时隐藏命中率，部分行缺少输入时对应单元格显示 **—**。悬停可查看原始分子和分母。未上报缓存细分的来源无法反映实际命中情况。
 
-随包原生引擎离线读取本机日志、数据库和导出文件，每分钟检查变化并复用缓存。Cursor 需要 Tokscale 已同步到本机的用量缓存；ShowMac 不会登录或同步账户。缺失日志、网页聊天与其他设备不会自动计入。来源设置中可暂停扫描，并为上游支持的来源添加数据目录。只缓存用量元数据，不缓存或上传对话内容、登录凭据。[完整来源与实现说明](docs/TOKEN_USAGE.md)。
+随包原生引擎离线读取本机日志、数据库和导出文件。显示用量时每分钟检查变化并复用缓存。后台只显示额度且未设置本地预算时，跳过完整用量扫描。Cursor 需要 Tokscale 已同步到本机的用量缓存；ShowMac 不会登录或同步账户。缺失日志、网页聊天与其他设备不会自动计入。来源设置中可暂停扫描，并为上游支持的来源添加数据目录。只缓存用量元数据，不缓存或上传对话内容、登录凭据。[完整来源与实现说明](docs/TOKEN_USAGE.md)。
 
 点击 Token 用量旁或额度卡片上的**固定图标**，即可显示在状态栏。进入**状态栏与小组件**，点击该组件选择工具、日／周／月／年周期、额度窗口、样式、图标和颜色，默认黑白。首页和弹窗始终按当天汇总所有工具的用量。点击总量可查看明细，点击剩余额度可查看各工具的额度周期。没有有效读数时，可从这里打开“管理额度”。
 

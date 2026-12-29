@@ -29,22 +29,36 @@ struct ApplicationUsage:Identifiable {
 }
 
 @MainActor final class ProcessObserver:ObservableObject {
-    @Published private(set) var rows:[ObservedProcess]=[]
-    @Published private(set) var unavailable=0
-    @Published private(set) var activity:[SustainedActivity]=[]
-    @Published private(set) var observedSeconds:Double=0
+    private var visualUpdatesEnabled=true
+    private var sortedRows:[ObservedProcess]?
+    private var cachedUsage:[ApplicationUsage]?
+    private(set) var unavailable=0
+    private(set) var activity:[SustainedActivity]=[]
+    private(set) var observedSeconds:Double=0
     private var activityWindow=CPUActivityWindow()
-    @Published var sort:ProcessSort = .cpu {didSet{sortRows()}}
+    @Published var sort:ProcessSort = .cpu {didSet{sortedRows=nil}}
+    // The native sampler already supplies CPU order. Only sort by other
+    // columns when a view actually asks for them.
+    var rows:[ObservedProcess] {
+        if sort == .cpu {return allRows}
+        if let sortedRows {return sortedRows}
+        let result=allRows.sorted {a,b in
+            if sort == .memory {return a.reading.memory>b.reading.memory}
+            return (a.reading.diskRate ?? -1)>(b.reading.diskRate ?? -1)
+        }
+        sortedRows=result
+        return result
+    }
     private(set) var allRows:[ObservedProcess]=[]
     private(set) var diagnosticActivity:[DiagnosticSource]=[]
     private(set) var sampledAt:Date?
     @Published var actionMessage=""
     private(set) var protectedPIDs=Set<Int32>()
-    private(set) var usage=[ApplicationUsage]()
     private let sampler=NativeProcessSampler()
     private let queue=DispatchQueue(label:"local.thermalscope.processes",qos:.utility)
     private var timer:DispatchSourceTimer?
-    init() {
+    init(startSampling:Bool=true) {
+        guard startSampling else{return}
         let timer=DispatchSource.makeTimerSource(queue:queue)
         timer.schedule(deadline:.now(),repeating:5,leeway:.seconds(1))
         let sampler=self.sampler
@@ -55,7 +69,14 @@ struct ApplicationUsage:Identifiable {
         }
         self.timer=timer;timer.resume()
     }
-    private func receive(_ values:[ProcessReading],skipped:Int,now:Double,date:Date) {
+    func setVisualUpdatesEnabled(_ enabled:Bool) {
+        guard enabled != visualUpdatesEnabled else{return}
+        visualUpdatesEnabled=enabled
+        if enabled {objectWillChange.send()}
+    }
+    func receive(_ values:[ProcessReading],skipped:Int,now:Double,date:Date) {
+        if visualUpdatesEnabled {objectWillChange.send()}
+        sortedRows=nil;cachedUsage=nil;unavailable=skipped
         let protected=["com.apple.finder","com.apple.dock","com.apple.loginwindow","com.apple.systemuiserver","com.apple.WindowManager"]
         protectedPIDs=ProcessTaskGuard.protectedPIDs(values)
         let parents=Dictionary(uniqueKeysWithValues:values.map{($0.pid,$0.parentPID)})
@@ -71,7 +92,7 @@ struct ApplicationUsage:Identifiable {
             let eligible = !protectedPIDs.contains(target?.processIdentifier ?? row.pid) && row.uid==getuid() && target?.processIdentifier != getpid() && target?.activationPolicy == .regular && !protected.contains(target?.bundleIdentifier ?? "")
             return ObservedProcess(reading:row,name:direct?.localizedName ?? row.name,application:target,canQuit:eligible)
         }
-        allRows=observed;sampledAt=values.isEmpty ? nil:date;sortRows()
+        allRows=observed;sampledAt=values.isEmpty ? nil:date
         // All readable processes participate, including children outside the top 12.
         // Group an application's helpers with its owner before integrating activity.
         let sources=observed.map { row -> ActivitySource in
@@ -85,8 +106,11 @@ struct ApplicationUsage:Identifiable {
         let candidates=Array(activityWindow.rows.prefix(4))+Array(activityWindow.rows.sorted{($0.averageDiskRate ?? 0)>($1.averageDiskRate ?? 0)}.prefix(2))
         var seen=Set<String>()
         diagnosticActivity=candidates.filter{seen.insert($0.id).inserted}.map{DiagnosticSource(id:$0.id,name:$0.name,averageCPU:$0.averageCPU,currentCPU:$0.currentCPU,averageDiskRate:$0.averageDiskRate,currentDiskRate:$0.currentDiskRate,diskSeconds:$0.diskSeconds)}
+    }
+    var usage:[ApplicationUsage] {
+        if let cachedUsage {return cachedUsage}
         let averages=Dictionary(uniqueKeysWithValues:activityWindow.rows.map{($0.id,$0.averageCPU)})
-        usage=Dictionary(grouping:observed,by: { $0.groupID }).compactMap {id,group in
+        let groups:[ApplicationUsage]=Dictionary(grouping:allRows,by: { $0.groupID }).compactMap {id,group in
             guard let row=group.first else{return nil}
             let app=row.application
             return ApplicationUsage(id:id,name:app?.localizedName ?? row.name,count:group.count,
@@ -94,27 +118,17 @@ struct ApplicationUsage:Identifiable {
                 memory:group.reduce(0){$0+$1.reading.memory},
                 protected:protectedPIDs.contains(app?.processIdentifier ?? row.id))
         }
-        unavailable=skipped
-    }
-    private func sortRows() {
-        let sorted=allRows.sorted {a,b in
-            switch sort {
-            case .cpu:return a.reading.cpu>b.reading.cpu
-            case .memory:return a.reading.memory>b.reading.memory
-            case .disk:return (a.reading.diskRate ?? -1)>(b.reading.diskRate ?? -1)
-            }
-        }
-        rows=sorted
+        cachedUsage=groups
+        return groups
     }
     func setPreviewUsage(_ groups:[ApplicationUsage]) {
         guard CommandLine.arguments.contains("--ui-check") else{return}
-        usage=groups;observedSeconds=60
+        objectWillChange.send();cachedUsage=groups;sortedRows=nil;observedSeconds=60
         allRows=groups.enumerated().map {i,group in
             let sample=ProcessReading(pid:Int32(1200+i),parentPID:1,uid:501,started:1,name:group.name,
                                       cpu:group.cpu,memory:group.memory,diskReadRate:group.cpu*180_000,diskWriteRate:group.cpu*21_000)
             return ObservedProcess(reading:sample,name:group.name,application:nil,canQuit:false)
-        }
-        sortRows()
+        }.sorted{$0.reading.cpu>$1.reading.cpu}
     }
     func isProtected(_ row:ObservedProcess)->Bool {
         protectedPIDs.contains(row.application?.processIdentifier ?? row.id)

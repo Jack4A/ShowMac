@@ -4,6 +4,39 @@ import ThermalCore
 
 /// Persistence and hidden sampling use an explicit temporary file and isolated preferences.
 @MainActor enum ElectricityHistoryCheck {
+    private static func checkPowerCheckpoint(in directory:URL,defaults:UserDefaults)throws {
+        let root=directory.appendingPathComponent("checkpoints")
+        try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true)
+        let file=root.appendingPathComponent("electricity-history.json")
+        let power=root.appendingPathComponent("electricity-power-history.json")
+        let checkpoint=power.appendingPathExtension("current")
+        let start=Date(timeIntervalSince1970:1_800_000_000)
+        let range=DateInterval(start:start,duration:3600)
+        var measured=ElectricityPowerHistory()
+        measured.record(0,source:.system,at:start)
+        try JSONEncoder().encode(measured.archive).write(to:power)
+        measured.record(60,source:.system,at:start.addingTimeInterval(5))
+        measured.record(12,source:.charging,at:start.addingTimeInterval(10))
+        try JSONEncoder().encode(measured.checkpoint).write(to:checkpoint)
+        let session=ElectricityHistoryStore(fileURL:file,defaults:defaults)
+        guard session.storageIssue==nil,session.powerSeries(in:range,source:.system).sampleMean==30,
+              session.powerSeries(in:range,source:.charging).sampleMean==12 else{
+            throw ScopeError.message("Power checkpoint recovery lost samples")
+        }
+        session.shutdown()
+        let saved=try Data(contentsOf:power)
+        guard !FileManager.default.fileExists(atPath:checkpoint.path) else{
+            throw ScopeError.message("Power checkpoint was not merged at shutdown")
+        }
+        let corrupt=Data("damaged".utf8)
+        try corrupt.write(to:checkpoint)
+        let broken=ElectricityHistoryStore(fileURL:file,defaults:defaults)
+        broken.recordPower(19,source:.system,at:start.addingTimeInterval(120),publish:false)
+        broken.shutdown()
+        guard broken.storageIssue != nil,try Data(contentsOf:power)==saved,try Data(contentsOf:checkpoint)==corrupt else{
+            throw ScopeError.message("Corrupt checkpoint or the last good power file was overwritten")
+        }
+    }
     private static func checkStatistics()throws {
         let calendar=Calendar.current
         let day=calendar.startOfDay(for:Date())
@@ -56,6 +89,7 @@ import ThermalCore
         do {
             try checkStatistics()
             try SensorHistoryCheck.run(in:directory)
+            try checkPowerCheckpoint(in:directory,defaults:defaults)
             let start=Date(timeIntervalSince1970:1_800_000_000)
             let live=ElectricityHistoryStore(persistent:false,defaults:defaults)
             let window=DateInterval(start:start,duration:120)

@@ -16,6 +16,11 @@ import WidgetShared
         && ["local.jack.ThermalScope","com.jackjohn.showmac"].contains(Bundle.main.bundleIdentifier ?? "")
     private var schedule=WidgetPublishSchedule()
     private var last:WidgetSnapshot?
+    var tokenMetrics:(usage:Bool,quota:Bool) {
+        guard enabled else{return (false,false)}
+        let metrics=WidgetCardSize.allCases.flatMap{layouts[$0].metrics}
+        return (metrics.contains(.tokens),metrics.contains(.tokenQuota))
+    }
 
     init(preferences:UserDefaults?=nil) {
         self.preferences=preferences ?? (enabled ? .standard:nil)
@@ -68,6 +73,7 @@ import WidgetShared
     func save(_ updated:WidgetLayouts,model:AppModel) {
         guard layouts != updated || error != nil else{return}
         layouts=updated
+        model.updateTokenDemand()
         do {try preferences?.set(JSONEncoder().encode(updated),forKey:Self.layoutsKey)}
         catch {self.error=error.localizedDescription;return}
         guard enabled else{return}

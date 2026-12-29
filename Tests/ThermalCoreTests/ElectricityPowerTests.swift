@@ -3,6 +3,34 @@ import ThermalCore
 
 struct ElectricityPowerTests {
     let start=Date(timeIntervalSince1970:1_800_000_000)
+    func testIncrementalRestart() throws {
+        var history=ElectricityPowerHistory()
+        history.record(20,source:.system,at:start.addingTimeInterval(-60))
+        history.record(12,source:.system,at:start)
+        history.record(1,source:.charging,at:start)
+        let base=history.archive,generation=history.checkpointGeneration
+        for i in 1...24 {
+            history.record(i==7 ? 180:12,source:.system,at:start.addingTimeInterval(Double(i*5)))
+        }
+        history.record(0,source:.charging,at:start.addingTimeInterval(30))
+        let delta=history.checkpoint
+        expectEqual(history.checkpointGeneration,generation)
+        expectTrue(delta.envelopes.count<history.archive.envelopes.count)
+        var restored=try ElectricityPowerHistory(archive:base)
+        try restored.restoreCheckpoint(delta)
+        let encoded=JSONEncoder()
+        encoded.outputFormatting=[.sortedKeys]
+        let full=try encoded.encode(history.archive)
+        expectEqual(try encoded.encode(restored.archive),full)
+        try restored.restoreCheckpoint(delta)
+        expectEqual(try encoded.encode(restored.archive),full)
+        history.compact(at:start.addingTimeInterval(9*86400))
+        expectNotEqual(history.checkpointGeneration,generation)
+        expectTrue(history.checkpoint.envelopes.isEmpty)
+        var compacted=try ElectricityPowerHistory(archive:history.archive)
+        try compacted.restoreCheckpoint(delta)
+        expectTrue(compacted.archive.envelopes.allSatisfy{$0.resolution==3600})
+    }
     func testMeanSurvivesRestartAndCompaction() throws {
         var history=ElectricityPowerHistory()
         let interval=DateInterval(start:start,duration:3600)

@@ -2,6 +2,27 @@ import AppKit
 import SwiftUI
 import ThermalCore
 
+enum TokenRefreshDemand {
+    case idle,allowance,full
+
+    init(visible:Bool,usage:Bool,quota:Bool,budgets:Bool) {
+        if visible || usage || (quota && budgets) {self = .full}
+        else {self = quota ? .allowance:.idle}
+    }
+
+    func nextDelay(lastUsage:Date?,lastQuota:Date?,now:Date)->TimeInterval? {
+        guard self != .idle else{return nil}
+        guard let last=self == .full ? lastUsage:lastQuota else{return 0}
+        let elapsed=now.timeIntervalSince(last)
+        return elapsed<0 ? 0:max(0,60-elapsed)
+    }
+
+    func canEvict(saved:Bool,lastUsage:Date?,now:Date)->Bool {
+        guard self != .full,saved,let lastUsage else{return false}
+        return now.timeIntervalSince(lastUsage)>=300
+    }
+}
+
 @MainActor final class TokenUsageStore:ObservableObject {
     @Published private(set) var snapshot=TokenScanSnapshot()
     private(set) var activity=TokenActivity()
@@ -19,12 +40,24 @@ import ThermalCore
     var onChange:(()->Void)?
     @Published private(set) var hasScanned=false
     @Published private(set) var isScanning=false
-    @Published var enabled:Bool {didSet{guard persistent else{return};defaults.set(enabled,forKey:"tokenUsageEnabled");generation+=1;if enabled {refresh()}else{onChange?()}}}
+    @Published var enabled:Bool {
+        didSet {
+            guard persistent,enabled != oldValue else{return}
+            defaults.set(enabled,forKey:"tokenUsageEnabled")
+            generation+=1
+            scheduleRefresh()
+            if enabled {refresh()} else {onChange?()}
+        }
+    }
     private let defaults:UserDefaults
     private let persistent:Bool
     private let queue=DispatchQueue(label:"local.showmac.token-usage",qos:.utility)
     private let worker=Worker()
     private var timer:DispatchSourceTimer?
+    private var demand=TokenRefreshDemand.full
+    private var lastUsage:Date?
+    private var lastQuota:Date?
+    private var saved=false
     private var generation=0
     private var stopped=false
     private var custom:[String:String]
@@ -59,11 +92,34 @@ import ThermalCore
             if let data=defaults.data(forKey:"agentTokenBudgets"),let rules=try? JSONDecoder().decode([String:AgentTokenBudget].self,from:data) {
                 budgets=rules.filter{TokenProvider(rawValue:$0.key) != nil && $0.value.limit>0}
             }
-            let timer=DispatchSource.makeTimerSource(queue:.main)
-            timer.schedule(deadline:.now()+1,repeating:60)
-            timer.setEventHandler{[weak self] in MainActor.assumeIsolated{self?.refresh()}}
-            self.timer=timer;timer.resume()
+            scheduleRefresh(initialDelay:1)
         }
+    }
+    func setDemand(_ next:TokenRefreshDemand) {
+        guard next != demand else{return}
+        demand=next
+        let delay=next.nextDelay(lastUsage:lastUsage,lastQuota:lastQuota,now:Date())
+        scheduleRefresh(initialDelay:delay ?? 60)
+    }
+    // Reuse the existing sampling tick. Retain the last good in-memory copy
+    // on an I/O failure, and keep quota-only display independent of usage.
+    func trimIdleUsage(at now:Date) {
+        guard !stopped,!isScanning,!snapshot.events.isEmpty,
+              (enabled ? demand:.idle).canEvict(saved:saved,lastUsage:lastUsage,now:now) else{return}
+        lastUsage=nil;saved=false
+        reports.removeAll()
+        activity=TokenActivity()
+        hasScanned=false
+        snapshot=TokenScanSnapshot()
+        queue.async{[worker] in worker.engine=nil}
+    }
+    private func scheduleRefresh(initialDelay:Double=60) {
+        timer?.cancel();timer=nil
+        guard persistent,enabled,!stopped,demand != .idle else{return}
+        let timer=DispatchSource.makeTimerSource(queue:.main)
+        timer.schedule(deadline:.now()+initialDelay,repeating:60,leeway:.seconds(2))
+        timer.setEventHandler{[weak self] in MainActor.assumeIsolated{self?.refresh()}}
+        self.timer=timer;timer.resume()
     }
     func report(in range:DateInterval,provider:TokenProvider?=nil,period:ElectricityPeriod = .day)->TokenUsageReport {
         let query=Query(start:range.start,end:range.end,provider:provider,period:period)
@@ -192,21 +248,37 @@ import ThermalCore
     func resetDirectories(){custom=[:];saveLocations()}
     private func saveLocations(){if persistent {defaults.set(custom,forKey:"tokenUsageLocations")};generation+=1;refresh()}
     func refresh() {
-        guard persistent,enabled,!stopped,!isScanning else{return}
+        guard persistent,enabled,!stopped,!isScanning,demand != .idle else{return}
         isScanning=true
+        let full=demand == .full
         let current=generation,custom=self.custom,paths=quotaPaths,shared=useSharedQuota
         let cache=FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask).first?.appendingPathComponent("ShowMac/agent-usage-cache.json")
+        let previousEvents=snapshot.events,previousCalendar=activity.calendar
         queue.async{[weak self,worker] in
             let quotas=worker.quota(custom:custom,paths:paths,shared:shared)
-            let result=worker.scan(custom:custom,cache:cache)
-            let activity=TokenActivity(events:result.events)
+            let result=full ? worker.scan(custom:custom,cache:cache):nil
+            let saved=worker.engine?.hasSavedSnapshot==true
+            let updated=result.flatMap { scan -> TokenActivity? in
+                let calendar=Calendar.current
+                return calendar==previousCalendar && previousEvents==scan.events ? nil:TokenActivity(events:scan.events,calendar:calendar)
+            }
             DispatchQueue.main.async {
                 guard let self,!self.stopped else{return}
                 self.isScanning=false
                 guard self.enabled,self.generation==current else{self.refresh();return}
-                self.reports.removeAll(keepingCapacity:true);self.activity=activity;self.snapshot=result
-                self.quotas=quotas+activity.budgetWindows(self.budgets,at:Date())
-                self.hasScanned=true;self.onChange?()
+                let now=Date()
+                self.lastQuota=now
+                if let result {
+                    if let updated {self.reports.removeAll(keepingCapacity:true);self.activity=updated}
+                    self.snapshot=result
+                    self.hasScanned=true
+                    self.lastUsage=now
+                    self.saved=saved
+                }
+                self.quotas=quotas+self.activity.budgetWindows(self.budgets,at:now)
+                self.onChange?()
+                // A window may have opened during a quota-only read.
+                if !full,self.demand == .full {self.refresh()}
             }
         }
     }

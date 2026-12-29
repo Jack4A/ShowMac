@@ -35,6 +35,21 @@ public final class SMC {
         let number=ts_decode(&value)
         return number.isFinite ? number : nil
     }
+    fileprivate struct Format {let size:UInt32,type:UInt32}
+    fileprivate func sensorNumber(_ key:String,formats:inout [String:Format])->Double? {
+        var value=TSValue()
+        if let format=formats[key],
+           key.withCString({ts_smc_read_sensor(connection,$0,format.size,format.type,&value)})==0 {
+            let number=ts_decode(&value)
+            return number.isFinite ? number:nil
+        }
+        // Refresh the format on a read failure. Never substitute an old reading.
+        guard let current=try? raw(key) else{formats[key]=nil;return nil}
+        value=current
+        formats[key]=Format(size:value.size,type:value.type)
+        let number=ts_decode(&value)
+        return number.isFinite ? number:nil
+    }
     public func write(_ key: String, number: Double) throws {
         try write(key,number:number,beforeWrite:{})
     }
@@ -156,12 +171,14 @@ public final class HardwareSampler: @unchecked Sendable {
     private let smc=SMC()
     private var previous: CPUCounters?
     private var knownSensors: [(key:String,label:String,kind:HardwareSensorKind)]=[]
+    private let reuseSensorMetadata:Bool
+    private var formats:[String:SMC.Format]=[:]
     private var needsDiscovery=true
     private var platformSampler=PlatformSampler()
     private var ticks=0
     private var turbo: TurboState = .unknown
-    public init() {}
-    public func reset() { lock.lock();defer { lock.unlock() };previous=nil; platformSampler=PlatformSampler(); smc.reopen();knownSensors=[];needsDiscovery=true }
+    public init(reuseSensorMetadata:Bool=false) {self.reuseSensorMetadata=reuseSensorMetadata}
+    public func reset() { lock.lock();defer { lock.unlock() };previous=nil; platformSampler=PlatformSampler(); smc.reopen();knownSensors=[];formats=[:];needsDiscovery=true }
     public func readFans()->[FanReading] {
         lock.lock();defer {lock.unlock()}
         return smc.fans()
@@ -176,6 +193,7 @@ public final class HardwareSampler: @unchecked Sendable {
             previous=now
         }
         if needsDiscovery || ticks % 60 == 0 {
+            formats.removeAll(keepingCapacity:true)
             let candidates=temperatureCandidates
             let names=Dictionary(uniqueKeysWithValues:candidates)
             var discovered=smc.sensorKeys().map {item in
@@ -189,7 +207,8 @@ public final class HardwareSampler: @unchecked Sendable {
             needsDiscovery=false
         }
         let hardwareReadings=knownSensors.map {sensor in
-            HardwareSensorReading(key:sensor.key,label:sensor.label,kind:sensor.kind,value:smc.number(sensor.key))
+            let value=reuseSensorMetadata ? smc.sensorNumber(sensor.key,formats:&formats):smc.number(sensor.key)
+            return HardwareSensorReading(key:sensor.key,label:sensor.label,kind:sensor.kind,value:value)
         }
         var sensors=hardwareReadings.compactMap {reading -> SensorReading? in
             guard reading.kind == .temperature,let value=reading.value else{return nil}

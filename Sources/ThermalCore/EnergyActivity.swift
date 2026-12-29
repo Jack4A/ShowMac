@@ -21,7 +21,14 @@ public struct SustainedActivity:Identifiable {
 /// Integrates sampled CPU percentages over time. Missing/long sample gaps are not
 /// extrapolated; exited sources stop appearing, and old intervals expire.
 public struct CPUActivityWindow {
-    private struct Frame {let start:Double;let end:Double;let sources:[String:ActivitySource]}
+    private struct Frame {let start:Double;let end:Double;let sources:[ActivitySource]}
+    private struct Integral {
+        var cpu=0.0,disk=0.0,diskSeconds=0.0
+        mutating func add(_ source:ActivitySource,seconds:Double) {
+            cpu+=source.cpu*seconds
+            if let rate=source.diskRate,rate.isFinite {disk+=rate*seconds;diskSeconds+=seconds}
+        }
+    }
     private var frames:[Frame]=[]
     private var last:Double?
     public private(set) var seconds:Double=0
@@ -30,11 +37,11 @@ public struct CPUActivityWindow {
     public init(seconds:Double=60) {window=max(1,seconds)}
     public mutating func record(_ sources:[ActivitySource],at now:Double) {
         guard now.isFinite else{return}
-        var current:[String:ActivitySource]=[:]
+        var current=Dictionary<String,ActivitySource>(minimumCapacity:sources.count)
         for source in sources where source.cpu.isFinite && source.cpu>=0 {
-            let sum=(current[source.id]?.cpu ?? 0)+source.cpu
-            guard sum.isFinite else{continue}
             let previous=current[source.id]
+            let sum=(previous?.cpu ?? 0)+source.cpu
+            guard sum.isFinite else{continue}
             let disk:Double?
             if let rate=source.diskRate,rate.isFinite,rate>=0 {
                 disk=previous == nil ? rate:previous?.diskRate.map{$0+rate}
@@ -46,24 +53,25 @@ public struct CPUActivityWindow {
         guard let previous=last,now>previous,now-previous<=15 else {
             frames=[];seconds=0;rows=[];return
         }
-        frames.append(Frame(start:previous,end:now,sources:current))
+        frames.append(Frame(start:previous,end:now,sources:Array(current.values)))
         let cutoff=now-window
         frames.removeAll{$0.end<=cutoff}
-        var integrals:[String:Double]=[:],diskIntegrals:[String:Double]=[:],diskDurations:[String:Double]=[:]
+        var integrals=Dictionary<String,Integral>(minimumCapacity:current.count)
         seconds=0
         for frame in frames {
             let duration=frame.end-max(cutoff,frame.start)
             seconds+=duration
-            for source in frame.sources.values {
-                integrals[source.id,default:0]+=source.cpu*duration
-                if let rate=source.diskRate,rate.isFinite {diskIntegrals[source.id,default:0]+=rate*duration;diskDurations[source.id,default:0]+=duration}
+            for source in frame.sources {
+                integrals[source.id,default:Integral()].add(source,seconds:duration)
             }
         }
-        let total=integrals.values.reduce(0,+)
+        let total=integrals.values.reduce(0){$0+$1.cpu}
         rows=current.values.map{source in
-            let integral=integrals[source.id] ?? 0
-            let duration=diskDurations[source.id] ?? 0
-            return SustainedActivity(id:source.id,name:source.name,averageCPU:seconds>0 ? integral/seconds:0,currentCPU:source.cpu,cpuShare:total>0 ? integral/total*100:0,averageDiskRate:duration>0 ? (diskIntegrals[source.id] ?? 0)/duration:nil,currentDiskRate:source.diskRate,diskSeconds:duration)
+            let integral=integrals[source.id] ?? Integral()
+            return SustainedActivity(id:source.id,name:source.name,averageCPU:seconds>0 ? integral.cpu/seconds:0,
+                currentCPU:source.cpu,cpuShare:total>0 ? integral.cpu/total*100:0,
+                averageDiskRate:integral.diskSeconds>0 ? integral.disk/integral.diskSeconds:nil,
+                currentDiskRate:source.diskRate,diskSeconds:integral.diskSeconds)
         }.sorted{$0.averageCPU == $1.averageCPU ? $0.id<$1.id:$0.averageCPU>$1.averageCPU}
     }
 }
