@@ -148,4 +148,12 @@ body:has(dialog[open]){overflow:hidden}
 #cleanup-guide summary{cursor:pointer;font-weight:600;color:var(--accent)}
 #cleanup-guide img{display:block;margin:10px 0 18px;border-radius:14px}
 #zoom-widget-editor{border:0;background:none;margin-top:4px;padding:6px 0;color:var(--accent-strong);font-size:14px;font-weight:550}
+.runtime-preview{max-width:440px;margin-top:20px;padding:18px 20px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+.runtime-preview>div,.runtime-sample{display:flex;align-items:center;gap:6px}
+.runtime-preview>div{justify-content:space-between;flex-wrap:wrap;font-size:15px}
+.runtime-sample{font-variant-numeric:tabular-nums;font-weight:600}
+.runtime-preview p{font-size:13px;line-height:1.65;margin:9px 0;color:var(--muted)}
+.runtime-preview a,.runtime-preview small{display:inline-block;font-size:12px}
+.runtime-preview small{margin-top:4px;color:var(--muted)}
+.runtime-preview a{margin-right:12px}
 #zoom-widget-editor:hover{text-decoration:underline;text-underline-offset:4px}
