@@ -15,7 +15,32 @@ public struct WidgetFan:Codable,Equatable,Sendable {
     public init(id:Int,rpm:Double?,maximum:Double?,manual:Bool?){self.id=id;self.rpm=Self.valid(rpm);self.maximum=Self.valid(maximum);self.manual=manual}
     private static func valid(_ n:Double?)->Double? {n.flatMap{$0.isFinite && (0...30000).contains($0) ? $0:nil}}
 }
-public enum WidgetMetric:String,CaseIterable,Codable,Sendable {case cpuTemperature,cpuUsage,memory,fan,gpuTemperature,storageTemperature,battery,download,upload,power,tokens,tokenQuota}
+public enum WidgetMetric:String,CaseIterable,Codable,Sendable {case cpuTemperature,cpuUsage,memory,fan,gpuTemperature,storageTemperature,battery,batteryRuntime,download,upload,power,tokens,tokenQuota}
+
+/// An absent reading means external power or no usable battery telemetry.
+public enum WidgetBatteryRuntime:Codable,Equatable,Sendable {
+    case sampling
+    case estimate(minutes:Int,averageWatts:Double,observedMinutes:Int)
+
+    fileprivate var validated:Self? {
+        if case .estimate(let minutes,let watts,let window)=self {
+            guard (0...10080).contains(minutes),watts>0,watts<=900,(1...15).contains(window) else{return nil}
+        }
+        return self
+    }
+
+    public var compactText:String {
+        switch self {
+        case .sampling:return "…"
+        case .estimate(let minutes,_,_):
+            guard (0...10080).contains(minutes) else{return "—"}
+            if minutes==0 {return "<1m"}
+            if minutes<60 {return "\(minutes)m"}
+            if minutes.isMultiple(of:60) {return "\(minutes/60)h"}
+            return String(format:"%dh%02dm",minutes/60,minutes%60)
+        }
+    }
+}
 
 public struct WidgetTokenUsage:Codable,Equatable,Sendable {
     public let total:Int64
@@ -43,6 +68,7 @@ public struct WidgetSnapshot:Codable,Equatable,Sendable {
     public var cpuUsage:Double?
     public var memory:Double?
     public var battery:Double?
+    public var batteryRuntime:WidgetBatteryRuntime?
     public var download:Double?
     public var upload:Double?
     public var power:Double?
@@ -56,10 +82,11 @@ public struct WidgetSnapshot:Codable,Equatable,Sendable {
     public var running:Bool
     public var trends:[String:[WidgetPoint]]
     public init(date:Date,cpuTemperature:Double?,gpuTemperature:Double?,storageTemperature:Double?,cpuUsage:Double?,fans:[WidgetFan],mode:String,turbo:String,language:String,running:Bool=true,trends:[String:[WidgetPoint]]=[:],
-                memory:Double?=nil,battery:Double?=nil,download:Double?=nil,upload:Double?=nil,power:Double?=nil,tokens:WidgetTokenUsage?=nil,allowance:WidgetAllowance?=nil,layouts:WidgetLayouts?=nil) {
+                memory:Double?=nil,battery:Double?=nil,batteryRuntime:WidgetBatteryRuntime?=nil,download:Double?=nil,upload:Double?=nil,power:Double?=nil,tokens:WidgetTokenUsage?=nil,allowance:WidgetAllowance?=nil,layouts:WidgetLayouts?=nil) {
         self.date=date;self.cpuTemperature=Self.value(cpuTemperature,in:0...150);self.gpuTemperature=Self.value(gpuTemperature,in:0...150);self.storageTemperature=Self.value(storageTemperature,in:0...150);self.cpuUsage=Self.value(cpuUsage,in:0...100)
         self.memory=Self.value(memory,in:0...100)
         self.battery=Self.value(battery,in:0...100)
+        self.batteryRuntime=batteryRuntime?.validated
         self.download=Self.value(download,in:0...Double.greatestFiniteMagnitude)
         self.upload=Self.value(upload,in:0...Double.greatestFiniteMagnitude)
         self.power=Self.value(power,in:0...10000)
@@ -83,12 +110,19 @@ public struct WidgetSnapshot:Codable,Equatable,Sendable {
         case .fan:return fans.compactMap(\.rpm).max()
         case .memory:return memory
         case .battery:return battery
+        case .batteryRuntime:
+            guard case .estimate(let minutes,_,_)=runtime(at:now) else{return nil}
+            return Double(minutes)
         case .download:return download
         case .upload:return upload
         case .power:return power
         case .tokens:return Calendar.current.isDate(date,inSameDayAs:now) ? tokens.map{Double($0.total)}:nil
         case .tokenQuota:return allowance.flatMap{now<$0.expiresAt ? $0.remaining:nil}
         }
+    }
+    public var runtimeExpiration:Date? {batteryRuntime == nil ? nil:date.addingTimeInterval(301)}
+    public func runtime(at now:Date)->WidgetBatteryRuntime? {
+        freshness(at:now) == .recent ? batteryRuntime:nil
     }
     public func freshness(at now:Date)->WidgetFreshness {
         let age=now.timeIntervalSince(date)
@@ -101,7 +135,7 @@ public struct WidgetSnapshot:Codable,Equatable,Sendable {
         let raw=try JSONDecoder().decode(Self.self,from:data)
         guard raw.schema==1,raw.date.timeIntervalSince1970.isFinite else{throw WidgetDataError.invalid}
         return Self(date:raw.date,cpuTemperature:raw.cpuTemperature,gpuTemperature:raw.gpuTemperature,storageTemperature:raw.storageTemperature,cpuUsage:raw.cpuUsage,fans:raw.fans.map{WidgetFan(id:$0.id,rpm:$0.rpm,maximum:$0.maximum,manual:$0.manual)},mode:raw.mode,turbo:raw.turbo,language:raw.language,running:raw.running,trends:raw.trends.mapValues{$0.map{WidgetPoint(date:$0.date,value:$0.value,segment:$0.segment)}},
-                    memory:raw.memory,battery:raw.battery,download:raw.download,upload:raw.upload,power:raw.power,tokens:raw.tokens,allowance:raw.allowance,layouts:raw.layouts)
+                    memory:raw.memory,battery:raw.battery,batteryRuntime:raw.batteryRuntime,download:raw.download,upload:raw.upload,power:raw.power,tokens:raw.tokens,allowance:raw.allowance,layouts:raw.layouts)
     }
 }
 public enum WidgetDataError:Error {case invalid}
@@ -149,7 +183,7 @@ public struct WidgetPublishSchedule {
     public mutating func receive(date:Date,state:String)->WidgetPublishDecision {
         guard date.timeIntervalSince1970.isFinite else{return WidgetPublishDecision(write:false,reload:false)}
         let changed=state != signature
-        guard changed || date.timeIntervalSince(lastWrite)>=60 else{return WidgetPublishDecision(write:false,reload:false)}
+        guard changed || (pending && date.timeIntervalSince(lastReload)>=60) || date.timeIntervalSince(lastWrite)>=60 else{return WidgetPublishDecision(write:false,reload:false)}
         signature=state;lastWrite=date;pending = pending || changed
         let reload=date.timeIntervalSince(lastReload)>=1800 || (pending && date.timeIntervalSince(lastReload)>=60)
         if reload {lastReload=date;pending=false}

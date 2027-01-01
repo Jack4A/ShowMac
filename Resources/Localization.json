@@ -7314,7 +7314,12 @@
     "en": "Uses a flat rate. Historical cost estimates update with this rate."
   },
   "%d 小时 %d 分钟": {
-    "en": "%d h %d min"
+    "en": "%d h %d min",
+    "ja": "%d時間%d分",
+    "ko": "%d시간 %d분",
+    "de": "%d Std. %d Min.",
+    "fr": "%d h %d min",
+    "es": "%d h %d min"
   },
   "保存": {
     "en": "Save"
@@ -8330,7 +8335,12 @@
     "es": "Procesos por uso de memoria"
   },
   "%d 小时": {
-    "en": "%d hr"
+    "en": "%d hr",
+    "ja": "%d時間",
+    "ko": "%d시간",
+    "de": "%d Std.",
+    "fr": "%d h",
+    "es": "%d h"
   },
   "上一级": {
     "en": "Back"
@@ -9080,6 +9090,54 @@
   },
   "预计时间": {
     "en": "Est. time"
+  },
+  "预计续航": {
+    "en": "Time left",
+    "ja": "残り使用時間",
+    "ko": "예상 사용 시간",
+    "de": "Restlaufzeit",
+    "fr": "Autonomie restante",
+    "es": "Autonomía restante"
+  },
+  "正在估算…": {
+    "en": "Estimating…",
+    "ja": "計算中…",
+    "ko": "계산 중…",
+    "de": "Wird berechnet…",
+    "fr": "Estimation…",
+    "es": "Calculando…"
+  },
+  "不足 1 分钟": {
+    "en": "Less than 1 min",
+    "ja": "1分未満",
+    "ko": "1분 미만",
+    "de": "Unter 1 Min.",
+    "fr": "Moins de 1 min",
+    "es": "Menos de 1 min"
+  },
+  "%d 分钟均值": {
+    "en": "%d min average",
+    "ja": "%d分平均",
+    "ko": "%d분 평균",
+    "de": "%d Min. Mittel",
+    "fr": "Moyenne sur %d min",
+    "es": "Media de %d min"
+  },
+  "近 %d 分钟平均放电功率 %@ W": {
+    "en": "%2$@ W average battery draw over the last %1$d min",
+    "ja": "直近%d分の平均放電電力 %@ W",
+    "ko": "최근 %d분 평균 방전 전력 %@ W",
+    "de": "%2$@ W mittlere Entladeleistung in den letzten %1$d Min.",
+    "fr": "Décharge moyenne de %2$@ W sur les %1$d dernières min",
+    "es": "Descarga media de %2$@ W en los últimos %1$d min"
+  },
+  "采集 1 分钟放电数据后开始估算。": {
+    "en": "The estimate appears after one minute on battery power.",
+    "ja": "バッテリー駆動を開始して1分後に推定時間を表示します。",
+    "ko": "배터리로 1분 동안 사용하면 예상 시간이 표시됩니다.",
+    "de": "Die Schätzung erscheint nach einer Minute im Akkubetrieb.",
+    "fr": "L’estimation s’affiche après une minute sur batterie.",
+    "es": "La estimación aparece tras un minuto de uso con batería."
   },
   "验证应用签名": {
     "en": "Verify signatures"

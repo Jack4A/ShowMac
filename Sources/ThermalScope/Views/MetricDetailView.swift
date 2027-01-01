@@ -31,6 +31,9 @@ struct MetricDetailView:View {
                         NetworkReadings(readings:readings,kind:kind,onSelect:model.navigation.showMetric)
                     }
                 }
+                if kind == .battery || kind == .dischargingPower,let runtime=readings.batteryRuntime {
+                    BatteryRuntimeView(model:model,runtime:runtime).subtlePanel(padding:18)
+                }
                 if hasFacts {facts}
                 if kind == .cpuUsage || kind == .memory {
                     MetricProcesses(observer:model.processes,memory:kind == .memory,inspect:{model.navigation.applicationID=$0}) {

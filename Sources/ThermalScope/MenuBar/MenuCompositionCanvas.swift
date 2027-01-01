@@ -63,6 +63,7 @@ struct MenuCompositionCanvas:View {
     private var templateStyles:[MenuTileStyle] {
         switch source.metric {
         case .network:return [.stacked]
+        case .batteryRuntime:return [.icon,.value,.iconValue]
         case .tokenQuota:return [.icon,.value,.ring]
         default:return [.icon,.value,.history]
         }
@@ -141,11 +142,11 @@ struct MenuCompositionCanvas:View {
             if let source {
                 StatusMetricCard(model:model,source:source,wide:wide,onOpen:nil)
             } else {
-                // Combined network rates and agent totals have no single MetricKind.
+                // Derived readings have no single MetricKind.
                 let tile=MenuBarAppearanceRenderer.tile(component:item,model:model)
                 VStack(alignment:.leading,spacing:6) {
                     HStack(spacing:5) {
-                        AppGlyph(item.metric.symbol,tint:item.metric.isToken ? Palette.plum:Palette.jade,size:16)
+                        AppGlyph(item.metric.symbol,tint:item.metric.fallbackTint,size:16)
                         Text(item.title(in:model)).font(AppTypography.caption.weight(.medium)).foregroundColor(Palette.secondaryText)
                             .lineLimit(1).minimumScaleFactor(0.8)
                     }
@@ -200,7 +201,7 @@ struct MenuCompositionCanvas:View {
                 ForEach(MenuMetric.allCases) {metric in
                     let kind=metric.historyKind
                     libraryOption(.metric(metric),title:metric.title,symbol:kind.map(MonitorAppearance.symbol) ?? metric.symbol,
-                                  tint:kind.map(MonitorAppearance.color) ?? (metric.isToken ? Palette.plum:Palette.jade),
+                                  tint:kind.map(MonitorAppearance.color) ?? metric.fallbackTint,
                                   identifier:metric.rawValue)
                 }
                 ForEach(Self.gpuShortcuts,id:\.kind) {shortcut in

@@ -8,6 +8,7 @@ public struct SystemTelemetry:Identifiable,Codable {
     public var id:Date { date }
     public let batteryPercent:Double?
     public let batteryWatts:Double?
+    public let batteryWattHours:Double?
     public let charging:Bool?
     public let cycles:Int?
     public let memoryUsed:Double?
@@ -20,7 +21,7 @@ public struct SystemTelemetry:Identifiable,Codable {
         return v*a/1_000_000
     }
     public static func read()->SystemTelemetry {
-        var percent:Double?,watts:Double?,charging:Bool?,cycles:Int?
+        var percent:Double?,watts:Double?,wattHours:Double?,charging:Bool?,cycles:Int?
         if let info=IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),let sources=IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] {
             for source in sources {
                 guard let d=IOPSGetPowerSourceDescription(info,source)?.takeUnretainedValue() as? [String:Any],d[kIOPSTypeKey] as? String == kIOPSInternalBatteryType else { continue }
@@ -45,7 +46,10 @@ public struct SystemTelemetry:Identifiable,Codable {
                 if CFNumberGetValue(cf,.float64Type,&d) { return d }
                 return nil
             }
-            watts=Self.watts(millivolts:number("Voltage"),milliamps:number("Amperage"))
+            let voltage=number("Voltage")
+            watts=Self.watts(millivolts:voltage,milliamps:number("Amperage"))
+            wattHours=BatteryRuntimeEstimator.wattHours(milliampHours:number("AppleRawCurrentCapacity"),
+                                                       volts:voltage.map{$0/1000})
             cycles=number("CycleCount").flatMap { $0>=0 && $0<100000 ? Int($0):nil }
         }
         var vm=vm_statistics64_data_t()
@@ -61,6 +65,6 @@ public struct SystemTelemetry:Identifiable,Codable {
         var swap=xsw_usage()
         var size=MemoryLayout.size(ofValue:swap)
         let swapUsed=sysctlbyname("vm.swapusage",&swap,&size,nil,0)==0 ? Double(swap.xsu_used):nil
-        return SystemTelemetry(date:Date(),batteryPercent:percent,batteryWatts:watts,charging:charging,cycles:cycles,memoryUsed:used,memoryTotal:total,compressedMemory:compressed,swapUsed:swapUsed)
+        return SystemTelemetry(date:Date(),batteryPercent:percent,batteryWatts:watts,batteryWattHours:wattHours,charging:charging,cycles:cycles,memoryUsed:used,memoryTotal:total,compressedMemory:compressed,swapUsed:swapUsed)
     }
 }

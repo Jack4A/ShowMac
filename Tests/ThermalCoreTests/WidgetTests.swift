@@ -11,6 +11,36 @@ struct WidgetTests {
         let invalid=WidgetSnapshot(date:date,cpuTemperature:.nan,gpuTemperature:160,storageTemperature:-1,cpuUsage:101,fans:[WidgetFan(id:0,rpm:-1,maximum:.infinity,manual:nil),WidgetFan(id:0,rpm:3000,maximum:5000,manual:true)],mode:"",turbo:"",language:"")
         expectNil(invalid.cpuTemperature);expectNil(invalid.gpuTemperature);expectNil(invalid.cpuUsage);expectNil(invalid.fans.first?.rpm);expectNil(invalid.fans.first?.manual);expectEqual(invalid.fans.count,1)
     }
+    func testBatteryRuntime() throws {
+        let date=Date(timeIntervalSince1970:1000)
+        var snapshot=sample(at:date)
+        func roundTrip()throws->WidgetSnapshot {
+            try WidgetSnapshot.decode(JSONEncoder().encode(snapshot))
+        }
+        let legacy=try roundTrip()
+        expectNil(legacy.runtime(at:date))
+        expectNil(legacy.runtimeExpiration)
+        snapshot.batteryRuntime = .sampling
+        let sampling=try roundTrip()
+        expectEqual(sampling.runtime(at:date),.sampling)
+        expectNil(sampling.value(.batteryRuntime,at:date))
+        for (minutes,text) in [(0,"<1m"),(42,"42m"),(60,"1h"),(63,"1h03m"),(192,"3h12m"),(10080,"168h")] {
+            snapshot.batteryRuntime = .estimate(minutes:minutes,averageWatts:10,observedMinutes:15)
+            let saved=try roundTrip()
+            expectEqual(saved.runtime(at:date)?.compactText,text)
+            expectEqual(saved.value(.batteryRuntime,at:date),Double(minutes))
+            expectEqual(saved.runtimeExpiration,date.addingTimeInterval(301))
+            expectNil(saved.runtime(at:date.addingTimeInterval(301)))
+            expectNil(saved.value(.batteryRuntime,at:date.addingTimeInterval(-121)))
+        }
+        snapshot.running=false
+        expectNil(snapshot.runtime(at:date))
+        for (minutes,watts,window) in [(-1,10.0,15),(10081,10,15),(120,0,5),(120,10,16)] {
+            snapshot.batteryRuntime = .estimate(minutes:minutes,averageWatts:watts,observedMinutes:window)
+            let saved=try roundTrip()
+            expectNil(saved.batteryRuntime)
+        }
+    }
     func testBoundedRoundtripAndAtomicStorage() throws {
         let now=Date(timeIntervalSince1970:2000)
         let points=(0..<250).reversed().map{WidgetPoint(date:now.addingTimeInterval(Double($0-200)),value:Double($0),segment:0)}
@@ -89,7 +119,7 @@ struct WidgetTests {
         let confirmed=schedule.receive(date:base.addingTimeInterval(10),state:"performance")
         expectTrue(confirmed.write);expectFalse(confirmed.reload)
         expectFalse(schedule.receive(date:base.addingTimeInterval(20),state:"performance").write)
-        let final=schedule.receive(date:base.addingTimeInterval(70),state:"performance")
+        let final=schedule.receive(date:base.addingTimeInterval(60),state:"performance")
         expectTrue(final.write);expectTrue(final.reload)
         expectFalse(schedule.receive(date:base.addingTimeInterval(130),state:"performance").reload)
         expectTrue(schedule.receive(date:base.addingTimeInterval(1870),state:"performance").reload)

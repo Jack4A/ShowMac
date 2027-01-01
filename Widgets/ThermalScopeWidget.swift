@@ -14,7 +14,10 @@ struct StatusProvider:TimelineProvider {
         var refresh=next
         if let snapshot {
             let midnight=Calendar.current.dateInterval(of:.day,for:snapshot.date)?.end
-            for deadline in [snapshot.allowance?.expiresAt,snapshot.tokens==nil ? nil:midnight].compactMap({$0}) where deadline>now && deadline<next {
+            // Expire the displayed estimate even when macOS postpones the next read.
+            let size:WidgetCardSize=context.family == .systemSmall ? .small:(context.family == .systemMedium ? .medium:.large)
+            let showRuntime=snapshot.layouts?[size].metrics.contains(.batteryRuntime) == true
+            for deadline in [showRuntime ? snapshot.runtimeExpiration:nil,snapshot.allowance?.expiresAt,snapshot.tokens==nil ? nil:midnight].compactMap({$0}) where deadline>now && deadline<next {
                 dates.insert(deadline)
                 refresh=min(refresh,deadline)
             }

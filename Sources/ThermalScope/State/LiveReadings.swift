@@ -49,6 +49,9 @@ struct SensorInventorySnapshot {
         return inventory
     }
     private var flow=BatteryPowerFlow()
+    private var runtimeEstimator=BatteryRuntimeEstimator()
+    private var preSleepTelemetry:Date?
+    var batteryRuntime:BatteryRuntime? {runtimeEstimator.runtime}
     private(set) var snapshot:Snapshot?
     private(set) var telemetry:SystemTelemetry?
     private(set) var network:NetworkSpeed?
@@ -56,6 +59,25 @@ struct SensorInventorySnapshot {
         if publish {objectWillChange.send()};snapshot=value;self.network=network
         inventory=nil
         flow.update(value,telemetry:telemetry)
+        updateBatteryRuntime(value)
+    }
+    func resetBatteryRuntime() {
+        runtimeEstimator=BatteryRuntimeEstimator()
+        preSleepTelemetry=telemetry?.date
+    }
+    private func updateBatteryRuntime(_ sample:Snapshot) {
+        guard sample.acPower==false,telemetry?.charging != true else {runtimeEstimator=BatteryRuntimeEstimator();return}
+        // Erhai reports a synchronized pack charge, voltage and signed current on
+        // every hardware tick. Elsewhere use the slower, source-checked battery feed.
+        func sensor(_ key:String,_ kind:HardwareSensorKind)->Double? {
+            sample.additionalSensors?.first{$0.key==key && $0.kind==kind}?.value
+        }
+        if let charge=sensor("QB0Q",.capacity),let net=sensor("PB0Q",.power) {
+            let energy=BatteryRuntimeEstimator.wattHours(milliampHours:charge,volts:sensor("VB0Q",.voltage))
+            runtimeEstimator.record(dischargingWatts: -net,remainingWh:energy,at:sample.date)
+        } else if flow.date != preSleepTelemetry {
+            runtimeEstimator.record(dischargingWatts:flow.discharging,remainingWh:telemetry?.batteryWattHours,at:flow.date)
+        }
     }
     func update(_ value:SystemTelemetry,publish:Bool) {
         if publish {objectWillChange.send()};telemetry=value

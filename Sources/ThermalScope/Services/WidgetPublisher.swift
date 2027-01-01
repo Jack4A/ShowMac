@@ -66,7 +66,9 @@ import WidgetShared
         }
         let turbo=sample.turbo == .disabledDriverLoaded ? "已关闭":(sample.turbo == .driverNotLoaded ? "允许开启":"未知")
         return WidgetSnapshot(date:sample.date,cpuTemperature:sample.temperature(.cpu),gpuTemperature:sample.temperature(.gpu),storageTemperature:sample.temperature(.storage),cpuUsage:sample.cpuUsage,fans:sample.fans.map{WidgetFan(id:$0.id,rpm:$0.rpm,maximum:$0.maximum,manual:$0.manual)},mode:mode,turbo:turbo,language:language,trends:trends,
-                              memory:extra(.memory),battery:extra(.battery),download:extra(.download),upload:extra(.upload),power:selected.contains(.power) ? sample.systemWatts:nil,
+                              memory:extra(.memory),battery:extra(.battery),
+                              batteryRuntime:selected.contains(.batteryRuntime) ? readings?.batteryRuntime?.compactReading:nil,
+                              download:extra(.download),upload:extra(.upload),power:selected.contains(.power) ? sample.systemWatts:nil,
                               tokens:usage,allowance:allowance,layouts:layouts)
     }
 
@@ -86,7 +88,15 @@ import WidgetShared
 
     func record(_ sample:Snapshot,mode:String,language:String,history:MetricHistoryStore,readings:LiveReadings,model:AppModel) {
         guard enabled else{return}
-        let state=mode+"|"+sample.turbo.rawValue+"|"+language
+        var state=mode+"|"+sample.turbo.rawValue+"|"+language
+        if WidgetCardSize.allCases.contains(where:{layouts[$0].metrics.contains(.batteryRuntime)}) {
+            // Ask for a reload on power transitions, not on every change in minutes.
+            switch readings.batteryRuntime {
+            case .sampling:state+="|sampling"
+            case .estimate:state+="|estimate"
+            case nil:state+="|unavailable"
+            }
+        }
         let decision=schedule.receive(date:sample.date,state:state)
         guard decision.write else{return}
         publish(Self.snapshot(sample,mode:mode,language:language,history:history,readings:readings,model:model,layouts:layouts),reload:decision.reload)

@@ -3,9 +3,10 @@ import AppKit
 import ThermalCore
 
 enum MenuMetric:String,CaseIterable,Identifiable,Codable {
-    case cpu,temperature,gpu,battery,fan,power,charging,discharging,network,download,upload,tokens,tokenQuota
+    case cpu,temperature,gpu,battery,batteryRuntime,fan,power,charging,discharging,network,download,upload,tokens,tokenQuota
     var id:String { rawValue }
-    var title:String {switch self {case .power:return L(MetricKind.power.title);case .charging:return L(MetricKind.chargingPower.title);case .discharging:return L(MetricKind.dischargingPower.title);case .cpu:return L("CPU 使用率");case .temperature:return L("CPU 温度");case .gpu:return L("GPU 温度");case .battery:return L("电池电量");case .fan:return L("风扇转速");case .network:return L("上传 + 下载");case .download:return L(MetricKind.download.title);case .upload:return L(MetricKind.upload.title);case .tokens:return L("Token 用量");case .tokenQuota:return L("额度余量")}}
+    var title:String {switch self {case .power:return L(MetricKind.power.title);case .charging:return L(MetricKind.chargingPower.title);case .discharging:return L(MetricKind.dischargingPower.title);case .cpu:return L("CPU 使用率");case .temperature:return L("CPU 温度");case .gpu:return L("GPU 温度");case .battery:return L("电池电量");case .batteryRuntime:return L("预计续航");case .fan:return L("风扇转速");case .network:return L("上传 + 下载");case .download:return L(MetricKind.download.title);case .upload:return L(MetricKind.upload.title);case .tokens:return L("Token 用量");case .tokenQuota:return L("额度余量")}}
+    var fallbackTint:Color {self == .batteryRuntime ? MonitorAppearance.energy:(isToken ? Palette.plum:Palette.jade)}
     var symbol:String {
         switch self {
         case .power:return MonitorAppearance.symbol(.power)
@@ -15,6 +16,7 @@ enum MenuMetric:String,CaseIterable,Identifiable,Codable {
         case .temperature:return "thermometer.medium"
         case .gpu:return "display"
         case .battery:return "battery.75percent"
+        case .batteryRuntime:return "clock"
         case .fan:return "fanblades"
         case .network:return "arrow.up.arrow.down"
         case .download:return MonitorAppearance.symbol(.download)
@@ -23,7 +25,7 @@ enum MenuMetric:String,CaseIterable,Identifiable,Codable {
         case .tokenQuota:return "chart.pie"
         }
     }
-    var shortTitle:String {switch self {case .power:return "W";case .charging:return L("充电");case .discharging:return L("放电");case .cpu:return "CPU";case .temperature:return L("温度");case .gpu:return "GPU";case .battery:return L("电池");case .fan:return L("风扇");case .network:return "↑↓";case .download:return "↓";case .upload:return "↑";case .tokens:return "Token";case .tokenQuota:return L("余量")}}
+    var shortTitle:String {switch self {case .power:return "W";case .charging:return L("充电");case .discharging:return L("放电");case .cpu:return "CPU";case .temperature:return L("温度");case .gpu:return "GPU";case .battery:return L("电池");case .batteryRuntime:return title;case .fan:return L("风扇");case .network:return "↑↓";case .download:return "↓";case .upload:return "↑";case .tokens:return "Token";case .tokenQuota:return L("余量")}}
     @MainActor func value(_ readings:LiveReadings)->String {
         switch self {
         case .power,.charging,.discharging:return barValue(barNumber(readings),style:.iconValue)
@@ -31,6 +33,7 @@ enum MenuMetric:String,CaseIterable,Identifiable,Codable {
         case .temperature:return valueText(readings.snapshot?.cpuTemperature)+"°"
         case .gpu:return valueText(readings.snapshot?.temperature(.gpu))+"°"
         case .battery:return valueText(readings.telemetry?.batteryPercent)+"%"
+        case .batteryRuntime:return barValue(nil,style:.iconValue,runtime:readings.batteryRuntime)
         case .fan:return valueText(readings.snapshot?.fans.compactMap(\.rpm).max())
         case .network:return NetworkMenuRates(readings.network).text
         case .download,.upload:return NetworkRateFormat(barNumber(readings)).text

@@ -24,6 +24,7 @@ public extension WidgetMetric {
         case .fan:return "风扇转速"
         case .memory:return "内存"
         case .battery:return "电池电量"
+        case .batteryRuntime:return "预计续航"
         case .download:return "下载速度"
         case .upload:return "上传速度"
         case .power:return "实时功率"
@@ -40,6 +41,7 @@ public extension WidgetMetric {
         case .fan:return "fanblades"
         case .memory:return "memorychip"
         case .battery:return "battery.75percent"
+        case .batteryRuntime:return "clock"
         case .download:return "arrow.down.to.line"
         case .upload:return "arrow.up.to.line"
         case .power:return "bolt.fill"
@@ -75,7 +77,7 @@ public struct WidgetStatusContent:View {
         switch kind {
         case .cpuTemperature,.gpuTemperature,.storageTemperature,.fan,.upload,.memory:return ReadingColors.graphite
         case .cpuUsage,.download,.tokenQuota:return ReadingColors.jade
-        case .battery,.power:return ReadingColors.gold
+        case .battery,.batteryRuntime,.power:return ReadingColors.gold
         case .tokens:return ReadingColors.iris
         }
     }
@@ -165,9 +167,11 @@ public struct WidgetStatusContent:View {
             .appMonospacedDigit().lineLimit(1).minimumScaleFactor(0.62)
     }
     private func formatted(_ kind:WidgetMetric)->(String,String) {
+        if kind == .batteryRuntime, data?.runtime(at:date) == .sampling {return (t("正在估算…"),"")}
         guard let value=data?.value(kind,at:date) else{return ("—","")}
         let number=String(format:"%.0f",value)
         switch kind {
+        case .batteryRuntime:return (data?.runtime(at:date)?.compactText ?? "—","")
         case .power:return (String(format:"%.1f",value)," W")
         case .tokens:
             let lang=language=="system" ? Locale.current.identifier:language
@@ -187,7 +191,19 @@ public struct WidgetStatusContent:View {
         }
     }
     @ViewBuilder private func trend(_ kind:WidgetMetric)->some View {
-        if kind == .tokens {
+        if kind == .batteryRuntime {
+            // Explain the estimate in the chart slot without inventing a duration history.
+            if case .estimate(_,let watts,let window)=data?.runtime(at:date) {
+                let power=String(format:"%.1f W",watts)
+                let basis=String(format:t("%d 分钟均值"),window)
+                Text(size == .medium ? basis+"\n"+power:basis+" · "+power)
+                    .font(.system(size:size == .small ? 10:11)).foregroundColor(.secondary)
+                    .lineLimit(size == .medium ? 2:1).minimumScaleFactor(0.72)
+                    .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
+            } else if size == .medium {
+                Color.clear
+            }
+        } else if kind == .tokens {
             if data?.value(kind,at:date) != nil,let hours=data?.tokens?.hourly {
                 GeometryReader {geometry in
                     let peak=CGFloat(max(1,hours.max() ?? 0))
@@ -217,7 +233,7 @@ public struct WidgetStatusContent:View {
         let upper:Double
         switch kind {
         case .cpuUsage,.battery,.memory:upper=100
-        case .download,.upload,.power,.tokens,.tokenQuota:upper=max(1,points.compactMap(\.value).max() ?? 0)
+        case .batteryRuntime,.download,.upload,.power,.tokens,.tokenQuota:upper=max(1,points.compactMap(\.value).max() ?? 0)
         case .fan:upper=max(6000,points.compactMap(\.value).max() ?? 0)
         case .cpuTemperature,.gpuTemperature,.storageTemperature:upper=130
         }

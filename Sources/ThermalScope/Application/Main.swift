@@ -193,7 +193,8 @@ import WidgetUI
         }
         info(L("CPU 使用率")+"  "+valueText(model.snapshot?.cpuUsage)+"%",MetricKind.cpuUsage.rawValue)
         info(L("CPU 温度")+"  "+valueText(model.snapshot?.cpuTemperature)+"°C",MetricKind.cpuTemperature.rawValue)
-        info(L("电池  ")+valueText(model.telemetry?.batteryPercent)+"%",MetricKind.battery.rawValue)
+        let runtime=model.readings.batteryRuntime.map{"  ·  "+$0.summary} ?? ""
+        info(L("电池  ")+valueText(model.telemetry?.batteryPercent)+"%"+runtime,MetricKind.battery.rawValue)
         if let process=model.processes.allRows.max(by:{$0.reading.cpu<$1.reading.cpu}) {
             info(L("CPU 占用排行")+"  "+process.name+"  "+String(format:"%.1f%%",process.reading.cpu),MetricKind.cpuUsage.rawValue)
         }
@@ -238,7 +239,14 @@ import WidgetUI
     }
     func application(_ application:NSApplication,open urls:[URL]) {
         guard let url=urls.first,let route=WidgetRoute(url) else{return}
-        switch route {case .overview:navigateStatusDestination("metrics");case .thermal:navigateStatusDestination("thermal");case .metric(let kind):navigateStatusDestination(kind == .tokens ? "tokenSummary":(kind == .tokenQuota ? "tokenAllowance":kind.rawValue))}
+        switch route {
+        case .overview:navigateStatusDestination("metrics")
+        case .thermal:navigateStatusDestination("thermal")
+        case .metric(.tokens):navigateStatusDestination("tokenSummary")
+        case .metric(.tokenQuota):navigateStatusDestination("tokenAllowance")
+        case .metric(.batteryRuntime):navigateStatusDestination(MetricKind.battery.rawValue)
+        case .metric(let kind):navigateStatusDestination(kind.rawValue)
+        }
     }
     @objc func testFans() {model.navigation.showFanTroubleshooting=true;navigateStatusDestination("thermal")}
     @objc func disableTurbo() { model.changeTurbo(disable:true) }

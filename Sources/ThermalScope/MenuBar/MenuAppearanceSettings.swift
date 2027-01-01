@@ -80,6 +80,7 @@ struct MenuTileEditor:View {
     let onClose:()->Void
     private var component:MenuBarComponent {model.effectiveMenuComponents.first{$0.id==componentID} ?? MenuBarComponent(id:componentID,metric:metric,style:metric.defaultTileStyle)}
     private var styles:[MenuTileStyle] {
+        if metric == .batteryRuntime {return [.icon,.value,.iconValue]}
         let values:[MenuTileStyle]=metric == .tokenQuota ? [.icon,.value,.ring,.iconValue]:[.icon,.value,.history,.historyValue,.bars,.iconValue]
         return values.contains(component.style) ? values:values+[component.style]
     }

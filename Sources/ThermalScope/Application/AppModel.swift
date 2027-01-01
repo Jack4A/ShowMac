@@ -295,14 +295,14 @@ struct TimelineEvent: Identifiable {
         }
         observers.append(center.addObserver(forName:NSWorkspace.willSleepNotification,object:nil,queue:.main) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.electricity.suspend();self?.fanSuspending=true
+                self?.electricity.suspend();self?.readings.resetBatteryRuntime();self?.fanSuspending=true
                 self?.fanReadbackID &+= 1
                 self?.stopCooling()
             }
         })
         observers.append(center.addObserver(forName:NSWorkspace.didWakeNotification,object:nil,queue:.main) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.electricity.resume()
+                self?.electricity.resume();self?.readings.resetBatteryRuntime()
                 self?.stopCooling { [weak self] in
                     self?.fanSuspending=false;self?.resumeFanStopTimerAfterWake();self?.fanAutomationLastAttempt=nil;self?.prepareFanRestoration();self?.refresh(reset:true)
                 }

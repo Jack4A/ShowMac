@@ -106,7 +106,7 @@ struct StatusOverview:View {
             .appOverlay {StatusCardDragSurface(controller:drag,id:source.id,title:source.title(model),detail:source.displayText(source.value(readings)),onOpen:{onNavigate(source.destination)})}
     }
     private func header(hasCards:Bool)->some View {
-        HStack(spacing:8) {
+        HStack(spacing:readings.batteryRuntime == nil ? 8:4) {
             if editing {
                 Text(L("显示内容")).font(.system(size:12,weight:.semibold))
                 Spacer()
@@ -118,11 +118,16 @@ struct StatusOverview:View {
                             let tone=sample.thermalState>=3 ? Palette.criticalReading:(sample.needsStatusDetails ? Palette.warmReading:Palette.jade)
                             AppGlyph(sample.needsStatusDetails ? "exclamationmark.triangle.fill":"waveform.path.ecg",tint:tone,size:19)
                             Text(sample.limited ? L("系统正在限制性能"):L("热压力")+" · "+L(sample.thermalTitle))
-                                .font(.system(size:12,weight:.medium)).foregroundColor(tone).lineLimit(1)
+                                .font(.system(size:12,weight:.medium)).foregroundColor(tone).lineLimit(1).minimumScaleFactor(0.8)
                         }.padding(.horizontal,10).frame(height:27).appBackground(Palette.surface,in:Capsule()).contentShape(Capsule())
                     }.buttonStyle(.plain).help(L("性能诊断"))
                 }
                 Spacer(minLength:4)
+                if let runtime=readings.batteryRuntime {
+                    BatteryRuntimeButton(runtime:runtime,compact:true) {onNavigate(MetricKind.battery.rawValue)}
+                        .font(AppTypography.caption)
+                    Spacer(minLength:4)
+                }
                 if hasCards {
                     AppChoicePicker(title:L("趋势时间范围"),selection:$model.statusMinutes,
                                     choices:[AppChoice(2,L("2 分钟")),AppChoice(5,L("5 分钟")),AppChoice(10,L("10 分钟"))])

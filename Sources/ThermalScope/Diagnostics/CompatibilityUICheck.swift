@@ -452,7 +452,7 @@ import WidgetUI
                       widget.upload != nil,widget.trends["download"]?.isEmpty==false,
                       widget.power==reading.systemWatts,widget.power != nil,widget.trends["power"]?.isEmpty==false,
                       widget.tokens?.total==model.tokens.recordedUsage()?.counts.total,widget.allowance != nil,
-                      WidgetMetric.allCases.allSatisfy({$0 == .tokens || $0 == .tokenQuota || MetricKind(rawValue:$0.rawValue) != nil}) else {
+                      WidgetMetric.allCases.allSatisfy({[.tokens,.tokenQuota,.batteryRuntime].contains($0) || MetricKind(rawValue:$0.rawValue) != nil}) else {
                     throw ScopeError.message("Custom widget lost local readings, trends or destinations")
                 }
                 try checkWidgetPersistence(model,snapshot:widget,layouts:custom)
@@ -547,12 +547,69 @@ import WidgetUI
             _=try render(ConsoleShell(model:model),name:theme+"-metrics-adreno",size:ConsoleShell.minimumWindowSize);count+=1
         }
         model.electricity.recordPower(nil,source:.charging,at:end.addingTimeInterval(1),publish:false)
+        let pack=[HardwareSensorReading(key:"QB0Q",label:"Charge",kind:.capacity,value:8000),
+                  HardwareSensorReading(key:"VB0Q",label:"Voltage",kind:.voltage,value:4),
+                  HardwareSensorReading(key:"PB0Q",label:"Net power",kind:.power,value:-10)]
+        for offset in stride(from:-900,through:0,by:15) {
+            let unplugged=Snapshot(date:end.addingTimeInterval(Double(offset)),cpuUsage:portable.cpuUsage,
+                sensors:portable.sensors,fans:[],speedLimit:100,schedulerLimit:100,availableCPUs:8,totalCPUs:8,
+                thermalState:0,thermalWarning:nil,turbo:.unsupported,acPower:false,lowPower:false,smcAvailable:false,
+                memoryPressure:.normal,additionalSensors:(portable.additionalSensors ?? [])+pack)
+            model.readings.update(unplugged,network:model.readings.network,publish:false)
+        }
+        guard model.readings.batteryRuntime == .estimate(minutes:192,averageWatts:10,observedSeconds:900) else {
+            throw ScopeError.message("Tablet runtime did not use the pack charge, voltage and net power")
+        }
+        let component=MenuBarComponent.template(metric:.batteryRuntime,style:.iconValue)
+        let tile=MenuBarAppearanceRenderer.tile(component:component,model:model)
+        guard tile.number==192,tile.value=="3h12m",tile.points.isEmpty,
+              MenuBarComponent.template(metric:.batteryRuntime,style:.history).style == .iconValue,
+              MenuBarComponent.decode(try JSONEncoder().encode([component]))==[component],
+              let batterySample=model.readings.snapshot else {
+            throw ScopeError.message("Runtime was lost in the custom menu bar")
+        }
+        var layouts=WidgetLayouts()
+        for size in WidgetCardSize.allCases {
+            layouts[size]=WidgetLayout(metrics:[.batteryRuntime,.battery,.cpuUsage],showsStatus:false)
+        }
+        func widgetSnapshot(_ layouts:WidgetLayouts)->WidgetSnapshot {
+            WidgetPublisher.snapshot(batterySample,mode:model.coolingStatus,language:AppLocalization.shared.resolvedLanguage,
+                                     history:model.metricHistory,readings:model.readings,layouts:layouts)
+        }
+        let widget=widgetSnapshot(layouts)
+        guard widgetSnapshot(WidgetLayouts()).batteryRuntime==nil,widget.runtime(at:end)?.compactText==tile.value else {
+            throw ScopeError.message("Widget runtime must match the menu bar and be opt-in")
+        }
+        try checkWidgetPersistence(model,snapshot:widget,layouts:layouts)
+        for theme in ["light","dark"] {
+            model.theme=theme
+            for size in WidgetCardSize.allCases {
+                let content=WidgetStatusContent(snapshot:widget,date:end,size:size,linksEnabled:false)
+                    .padding(16).background(Palette.canvas).preferredColorScheme(model.colorScheme)
+                let frame=CGSize(width:size == .small ? 170:364,height:size == .large ? 382:170)
+                _=try render(content,name:theme+"-runtime-"+size.rawValue+"-popover",size:frame);count+=1
+            }
+            model.navigation.selectPage(.metrics)
+            _=try render(ConsoleShell(model:model),name:theme+"-runtime-home",size:ConsoleShell.minimumWindowSize);count+=1
+            let popup=StatusOverview(model:model,height:640,onNavigate:{_ in},onSettings:{},onActions:{},onResize:{_ in})
+            _=try render(popup,name:theme+"-runtime-popover",size:CGSize(width:390,height:640));count+=1
+            model.navigation.showMetric(.battery)
+            _=try render(ConsoleShell(model:model),name:theme+"-runtime-detail",size:ConsoleShell.minimumWindowSize);count+=1
+            model.navigation.selectPage(.device)
+            model.device.tab = .battery
+            _=try render(ConsoleShell(model:model),name:theme+"-runtime-device",size:ConsoleShell.minimumWindowSize);count+=1
+        }
+        model.navigation.selectPage(.metrics)
         for fans in [[first,second],[]] {
             let date=end.addingTimeInterval(fans.isEmpty ? 2:1)
             let update=Snapshot(date:date,cpuUsage:40,sensors:sample.sensors,fans:fans,speedLimit:100,schedulerLimit:100,
                                 availableCPUs:8,totalCPUs:8,thermalState:0,thermalWarning:nil,turbo:.unsupported,acPower:true,
                                 lowPower:false,smcAvailable:true,additionalSensors:sample.additionalSensors)
             model.readings.update(update,publish:false)
+            guard MenuBarAppearanceRenderer.tile(component:component,model:model).value=="—",
+                  WidgetPublisher.snapshot(update,mode:model.coolingStatus,language:"en",readings:model.readings,layouts:layouts).batteryRuntime==nil else {
+                throw ScopeError.message("A battery estimate remained after reconnecting power")
+            }
             model.metricHistory.record(update,telemetry:nil,publish:false)
             for theme in ["light","dark"] {
                 model.theme=theme

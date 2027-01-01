@@ -54,6 +54,7 @@ struct MenuIconOption:Identifiable {
         case .temperature:return [.init(symbol:"thermometer.medium",title:"温度计"),.init(symbol:"thermometer.sun",title:"温度与太阳"),.init(symbol:"flame",title:"火焰")]
         case .gpu:return [.init(symbol:"display",title:"显示器"),.init(symbol:"cpu",title:"芯片"),.init(symbol:"square.stack.3d.up",title:"图层")]
         case .fan:return [.init(symbol:"fanblades",title:"风扇"),.init(symbol:"wind",title:"风"),.init(symbol:"leaf",title:"叶片")]
+        case .batteryRuntime:return [.init(symbol:"clock",title:"时间"),.init(symbol:"hourglass",title:"预计续航"),.init(symbol:"battery.75percent",title:"电池")]
         case .battery:return [.init(symbol:"battery.75percent",title:"电池"),.init(symbol:"bolt",title:"闪电"),.init(symbol:"bolt.batteryblock",title:"电池与闪电")]
         }
     }

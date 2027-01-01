@@ -152,7 +152,7 @@ struct ConsoleShell:View {
                 }
             } else if monitorSample {
                 Spacer(minLength:0)
-                MonitorStatus(readings:model.readings,warningsEnabled:model.menuCPUWarnings) {
+                MonitorStatus(readings:model.readings,warningsEnabled:model.menuCPUWarnings,onBattery:{showMetric(.battery)}) {
                     navigation.page = .thermal
                 }
                 MonitorThermalControls(model:model,readings:model.readings,expanded:$navigation.showTemperatureTrend)

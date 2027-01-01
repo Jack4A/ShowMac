@@ -27,6 +27,9 @@ func expectThrows(_ expression:@autoclosure () throws ->Any,file:StaticString=#f
         let core=CoreTests(),cooling=CoolingTests(),history=HistoryTests(),curve=CurveTests()
         let checks:[(String,() throws ->Void)]=[
             ("Bound battery history, reject invalid values and preserve gaps",CareTests().chargeHistory),
+            ("Battery runtime uses elapsed time and ignores duplicated telemetry",BatteryRuntimeTests().testTimeWeighting),
+            ("Battery runtime clips the rolling window and uses the latest energy",BatteryRuntimeTests().testMovingWindow),
+            ("Battery runtime rejects missing charge, invalid power and sampling gaps",BatteryRuntimeTests().testInvalidAndInterruptedReadings),
             ("Local photo comparison, hidden files and cancellation",CareTests().photos),
             ("Maintenance scope, exclusions, age, read-only items and cancellation",CareTests().cleanup),
             ("Applications, running checks, nested exclusions and identity at confirmation",CareTests().apps),
@@ -142,6 +145,7 @@ func expectThrows(_ expression:@autoclosure () throws ->Any,file:StaticString=#f
             ("CPU color runs preserve transitions and actual samples",CPULoadBandsTests().testRunsKeepTransitionsAndActualSamples),
             ("Widget state transitions coalesce without losing confirmation",WidgetTests().testReloadCoalescingKeepsConfirmedState),
             ("Widget freshness, missing readings and bounded fans",WidgetTests().testFreshnessAndMissingValues),
+            ("Battery runtime survives widget storage and expires with the sample",WidgetTests().testBatteryRuntime),
             ("Widget schema, bounded histories and atomic roundtrip",WidgetTests().testBoundedRoundtripAndAtomicStorage),
             ("Custom widget layouts, legacy defaults and metric bounds",WidgetTests().testCustomLayoutsAndReadings),
             ("Widget URLs only allow safe navigation",WidgetTests().testNavigationOnlyURLs),

@@ -61,6 +61,7 @@ struct MetricsDashboard:View {
 struct MonitorStatus:View {
     @ObservedObject var readings:LiveReadings
     let warningsEnabled:Bool
+    let onBattery:()->Void
     let onMode:()->Void
 
     private var highTemperature:Bool {
@@ -71,6 +72,9 @@ struct MonitorStatus:View {
     var body:some View {
         HStack(spacing:12) {
             if let sample=readings.snapshot {
+                if let runtime=readings.batteryRuntime {
+                    BatteryRuntimeButton(runtime:runtime,action:onBattery)
+                }
                 if !ControlAvailability.isAppleSilicon,sample.turbo == .disabledDriverLoaded || sample.turbo == .driverNotLoaded {
                     Text(L("睿频")+" · "+L(sample.turbo == .disabledDriverLoaded ? "已关闭":"允许开启"))
                 }

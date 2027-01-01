@@ -191,7 +191,7 @@ struct DevicePage:View {
                 }
             }.padding(16).modifier(NeutralPanelSurface())
         }
-        if readings.telemetry?.batteryPercent != nil {
+        if readings.telemetry?.batteryPercent != nil || readings.batteryRuntime != nil {
             VStack(alignment:.leading,spacing:12) {
                 Button {model.navigation.showMetric(.battery)} label:{
                     HStack(spacing:7) {
@@ -202,11 +202,12 @@ struct DevicePage:View {
                         }
                     }
                 }.buttonStyle(OverviewButtonStyle())
+                if let runtime=readings.batteryRuntime {BatteryRuntimeView(model:model,runtime:runtime)}
                 HStack {
                     if let health=sample.health {mini("估计健康度",String(format:"%.0f%%",health))}
                     if let count=readings.telemetry?.cycles {mini("充电循环","\(count)")}
                     if let c=readings.snapshot?.temperature(.battery) {mini("电池温度",String(format:"%.1f°C",c))}
-                    if let min=sample.minutes {mini("预计时间",String(format:L("%d 分钟"),min))}
+                    if readings.batteryRuntime==nil,let min=sample.minutes {mini("预计时间",String(format:L("%d 分钟"),min))}
                 }
                 if monitor.charge.samples.count>=2 {
                     HStack {

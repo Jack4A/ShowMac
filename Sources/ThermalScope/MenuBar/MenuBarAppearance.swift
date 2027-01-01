@@ -17,11 +17,12 @@ enum MenuBarPreset:Int,CaseIterable,Identifiable {
     var background:Bool {self == .graphs}
 }
 extension MenuMetric {
-    var historyKind:MetricKind? {switch self {case .power:return .power;case .charging:return .chargingPower;case .discharging:return .dischargingPower;case .cpu:return .cpuUsage;case .temperature:return .cpuTemperature;case .gpu:return .gpuTemperature;case .fan:return .fan;case .battery:return .battery;case .download:return .download;case .upload:return .upload;case .network,.tokens,.tokenQuota:return nil}}
+    var historyKind:MetricKind? {switch self {case .power:return .power;case .charging:return .chargingPower;case .discharging:return .dischargingPower;case .cpu:return .cpuUsage;case .temperature:return .cpuTemperature;case .gpu:return .gpuTemperature;case .fan:return .fan;case .battery:return .battery;case .download:return .download;case .upload:return .upload;case .batteryRuntime,.network,.tokens,.tokenQuota:return nil}}
     var isNetwork:Bool {self == .network || historyKind?.isNetwork == true}
-    var barLabel:String {switch self {case .power:return "W";case .charging:return L("充电");case .discharging:return L("放电");case .cpu:return "CPU";case .temperature:return ["zh","ja","ko"].contains(where:{AppLocalization.shared.resolvedLanguage.hasPrefix($0)}) ? L("温度"):"TEMP";case .gpu:return "GPU";case .fan:return "RPM";case .battery:return L("电池");case .network,.download,.upload:return shortTitle;case .tokens:return "Token";case .tokenQuota:return L("余量")}}
-    var reservedValue:String {switch self {case .power,.charging,.discharging:return "999.9 W";case .cpu,.battery:return "100%";case .temperature,.gpu:return "130°";case .fan:return "30000";case .network,.download,.upload:return "9.99 MB/s";case .tokens:return "999.9M";case .tokenQuota:return "100%"}}
-    func barValue(_ number:Double?,style:MenuTileStyle)->String {
+    var barLabel:String {switch self {case .power:return "W";case .charging:return L("充电");case .discharging:return L("放电");case .cpu:return "CPU";case .temperature:return ["zh","ja","ko"].contains(where:{AppLocalization.shared.resolvedLanguage.hasPrefix($0)}) ? L("温度"):"TEMP";case .gpu:return "GPU";case .fan:return "RPM";case .battery:return L("电池");case .batteryRuntime,.network,.download,.upload:return shortTitle;case .tokens:return "Token";case .tokenQuota:return L("余量")}}
+    var reservedValue:String {switch self {case .power,.charging,.discharging:return "999.9 W";case .batteryRuntime:return "9h59m";case .cpu,.battery:return "100%";case .temperature,.gpu:return "130°";case .fan:return "30000";case .network,.download,.upload:return "9.99 MB/s";case .tokens:return "999.9M";case .tokenQuota:return "100%"}}
+    func barValue(_ number:Double?,style:MenuTileStyle,runtime:BatteryRuntime?=nil)->String {
+        if self == .batteryRuntime {return runtime?.compactReading.compactText ?? "—"}
         if self == .power || self == .charging || self == .discharging {return number.map{String(format:"%.1f W",$0)} ?? "—"}
         if historyKind?.isNetwork == true {
             let prefix=style == .iconValue ? "":shortTitle
@@ -34,6 +35,7 @@ extension MenuMetric {
         switch self {case .cpu:return .historyValue;case .network:return .stacked;default:return .iconValue}
     }
     @MainActor func barNumber(_ readings:LiveReadings)->Double? {
+        if self == .batteryRuntime,case .estimate(let minutes,_,_)=readings.batteryRuntime {return Double(minutes)}
         guard let historyKind else {return nil}
         let n=readings.value(historyKind)
         return n.flatMap{$0.isFinite && $0>=0 && (!(self == .cpu || self == .battery) || $0<=100) ? $0:nil}
@@ -141,9 +143,10 @@ enum MenuBarAppearanceRenderer {
                                networkRates:rates)
         }
         let n=metric.barNumber(model.readings)
+        let value=metric.barValue(n,style:component.style,runtime:model.readings.batteryRuntime)
         let points=metric.historyKind.map{model.metricHistory.points($0,minutes:2)} ?? []
         let upper=max(metric.historyKind?.fixedUpper ?? 1,points.compactMap(\.value).max() ?? 0,n ?? 0)
-        return MenuBarTile(metric:metric,style:component.style,label:MenuIconStore.label(component.label,fallback:metric.barLabel),value:metric.barValue(n,style:component.style),number:n,points:points,upper:upper,color:color(hex:component.colorHex),icon:MenuIconStore.icon(component.icon,metric:metric,preview:model.isFanControlPreview))
+        return MenuBarTile(metric:metric,style:component.style,label:MenuIconStore.label(component.label,fallback:metric.barLabel),value:value,number:n,points:points,upper:upper,color:color(hex:component.colorHex),icon:MenuIconStore.icon(component.icon,metric:metric,preview:model.isFanControlPreview))
     }
     static func image(tiles:[MenuBarTile],ending:Date,spacing:Double,graphWidth:Double,background:Bool,appearance:NSAppearance?=nil,warningsEnabled:Bool=true,typography:MenuTypography = .standard,dividers:Bool=false,outerPadding:Double=0,innerPadding:Double=0,regions:(([CGRect])->Void)?=nil)->NSImage {
         let small=typography.labelFont,large=typography.numberFont
@@ -162,6 +165,7 @@ enum MenuBarAppearanceRenderer {
                 return arrowWidth+max(measured(tile.metric.reservedValue,rateFont),measured(rates.upload,rateFont),measured(rates.download,rateFont))
             }
             let width=measured(tile.value,large)
+            if tile.metric == .batteryRuntime,tile.number != nil {return max(width,measured(tile.metric.reservedValue,large))}
             guard tile.metric.isNetwork else {return width}
             let prefix=tile.style == .iconValue ? "":tile.metric.shortTitle
             return max(width,measured(prefix+tile.metric.reservedValue,large))

@@ -35,6 +35,7 @@ struct MenuBarComponent:Codable,Equatable,Identifiable {
         else if style == .stacked {result.style = .iconValue}
         result.token=token?.normalized()
         if metric == .tokens,result.style == .ring {result.style = .historyValue}
+        if metric == .batteryRuntime,![.icon,.value,.iconValue].contains(result.style) {result.style = .iconValue}
         if metric == .tokenQuota,![.icon,.value,.iconValue,.ring].contains(result.style) {result.style = .ring}
         result.label=label.map{String($0.prefix(8))}
         if icon=="none",result.style == .icon {result.style = .value}

@@ -169,7 +169,7 @@ import ThermalCore
         let live=LiveReadings(),metrics=MetricHistoryStore(),electricity=ElectricityHistoryStore(persistent:false)
         func telemetry(_ date:Date,_ watts:Double)throws->SystemTelemetry {
             let data=try JSONSerialization.data(withJSONObject:["date":date.timeIntervalSinceReferenceDate,
-                "batteryWatts":watts,"charging":watts>0,"memoryTotal":16] as [String:Any])
+                "batteryWatts":watts,"batteryWattHours":24,"charging":watts>0,"memoryTotal":16] as [String:Any])
             return try JSONDecoder().decode(SystemTelemetry.self,from:data)
         }
         func record(_ seconds:Double,_ ac:Bool,_ data:SystemTelemetry) {
@@ -183,7 +183,7 @@ import ThermalCore
         record(0,true,positive)
         for seconds in [5.0,10.0] {
             record(seconds,seconds==10,positive)
-            guard live.value(.chargingPower)==nil,electricity.watts[.charging]==nil,
+            guard live.value(.chargingPower)==nil,live.batteryRuntime==nil,electricity.watts[.charging]==nil,
                   metrics.points(.chargingPower,minutes:5).last?.value==nil else {
                 throw ScopeError.message("Cached charging power survived a power-source change")
             }
@@ -191,7 +191,7 @@ import ThermalCore
         let negative=try telemetry(start.addingTimeInterval(15),-6)
         record(15,true,negative)
         let interval=DateInterval(start:start,duration:60)
-        guard live.value(.dischargingPower)==6,electricity.watts[.battery]==6,
+        guard live.value(.dischargingPower)==6,live.batteryRuntime==nil,electricity.watts[.battery]==6,
               metrics.points(.dischargingPower,minutes:5).compactMap(\.value)==[6],
               electricity.powerHistory.records(source:.battery,in:interval).compactMap(\.value)==[6] else {
             throw ScopeError.message("Battery discharge while attached disagrees between charts")
@@ -201,5 +201,22 @@ import ThermalCore
               metrics.points(.dischargingPower,minutes:5).last?.value==nil else {
             throw ScopeError.message("Stale battery reading remained visible")
         }
+        for seconds in [60.0,80,100,120] {
+            record(seconds,false,try telemetry(start.addingTimeInterval(seconds),-6))
+        }
+        guard live.batteryRuntime == .estimate(minutes:240,averageWatts:6,observedSeconds:60) else {
+            throw ScopeError.message("Runtime did not use battery-side power during hidden sampling")
+        }
+        let latest=try telemetry(start.addingTimeInterval(120),-6)
+        record(125,true,latest)
+        record(130,false,latest)
+        guard live.batteryRuntime==nil else {throw ScopeError.message("Runtime reused pre-switch telemetry")}
+        record(135,false,try telemetry(start.addingTimeInterval(135),-6))
+        guard live.batteryRuntime == .sampling else {throw ScopeError.message("Runtime crossed a plug-in interval")}
+        live.resetBatteryRuntime()
+        live.update(sample(start.addingTimeInterval(140),40,ac:false),publish:false)
+        guard live.batteryRuntime==nil else {throw ScopeError.message("Runtime was not reset for sleep")}
+        record(145,false,try telemetry(start.addingTimeInterval(145),-6))
+        guard live.batteryRuntime == .sampling else {throw ScopeError.message("No runtime sample after wake")}
     }
 }

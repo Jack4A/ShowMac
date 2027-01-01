@@ -226,6 +226,7 @@ struct WidgetLayoutEditor:View {
         }.subtlePanel(padding:layout.compactDisplayLibrary ? 14:18)
     }
     private func tint(_ kind:WidgetMetric)->Color {
+        if kind == .batteryRuntime {return MonitorAppearance.energy}
         if kind == .tokens {return Palette.plum}
         if kind == .tokenQuota {return Palette.jade}
         return MetricKind(rawValue:kind.rawValue).map(MonitorAppearance.color) ?? Palette.graphite
@@ -233,6 +234,7 @@ struct WidgetLayoutEditor:View {
     private func hint(_ kind:WidgetMetric)->String {
         let missing:Bool
         switch kind {
+        case .batteryRuntime:missing=readings.batteryRuntime==nil
         case .tokens:missing=tokens.recordedUsage()==nil
         case .tokenQuota:missing = !tokens.quotaGroups().contains{!$0.isBudget}
         default:missing=MetricKind(rawValue:kind.rawValue).flatMap{readings.value($0)}==nil
